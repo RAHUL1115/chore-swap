@@ -1,0 +1,133 @@
+/* Design canvas tokens. Light only; see docs/specs/01-core-and-demo.md (Layout and visual style). */
+@import "tailwindcss";
+
+@theme {
+  /* Fonts */
+  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+
+  /* Surfaces and text */
+  --color-canvas: #F8F7F2;
+  --color-surface: #FFFFFF;
+  --color-row-hover: #FBFBF8;
+  --color-ink: #202E29;
+  --color-muted: #53645C;
+  --color-line-strong: #79877F;
+  --color-line: #E2E7E3;
+  --color-subtle: #EDF0EE;
+  --color-subtle-hover: #E2E7E3;
+  --color-scrollbar: #C3CCC6;
+
+  /* Brand and states */
+  --color-primary: #17634F;
+  --color-primary-hover: #104D3E;
+  --color-primary-tint: #E1F2E9;
+  --color-accent: #DDF189;
+  --color-focus: #5842C1;
+  --color-danger: #A12E36;
+  --color-danger-hover: #84222A;
+  --color-danger-tint: #FDEBEC;
+  --color-danger-line: rgb(161 46 54 / 0.22);
+  --color-warn: #804500;
+  --color-warn-tint: #FFF0CE;
+  --color-info: #284F99;
+  --color-info-tint: #E9EFFF;
+  --color-lavender: #E4E9FF;
+  --color-scrim: rgb(20 35 29 / 0.32);
+
+  /* Member palette (bg / fg pairs) */
+  --color-m1-bg: #EDE2FA; --color-m1-fg: #68438C; /* Maya */
+  --color-m2-bg: #E4E9FF; --color-m2-fg: #394B91; /* Dev   (design: Alex) */
+  --color-m3-bg: #DCECE4; --color-m3-fg: #245B46; /* Priya (design: Rahul) */
+  --color-m4-bg: #FCE5D9; --color-m4-fg: #8A4828; /* Sam */
+
+  /* Type scale: size, line-height, optional weight and tracking */
+  --text-2xs: 11px;  --text-2xs--line-height: 1;
+  --text-xs: 12px;   --text-xs--line-height: 16px;
+  --text-pill: 13px; --text-pill--line-height: 20px;
+  --text-sm: 14px;   --text-sm--line-height: 20px;
+  --text-base: 15px; --text-base--line-height: 22px;
+  --text-md: 16px;   --text-md--line-height: 24px;
+  --text-lg: 18px;   --text-lg--line-height: 26px;
+  --text-xl: 22px;   --text-xl--line-height: 30px;   --text-xl--letter-spacing: -0.02em;
+  --text-2xl: 26px;  --text-2xl--line-height: 34px;  --text-2xl--letter-spacing: -0.025em;
+  --text-day: 28px;  --text-day--line-height: 34px;  --text-day--letter-spacing: -0.025em;
+  --text-3xl: 30px;  --text-3xl--line-height: 36px;  --text-3xl--letter-spacing: -0.025em;
+
+  /* Radii */
+  --radius-xs: 6px;
+  --radius-seg: 9px;
+  --radius-item: 10px;
+  --radius-sm: 12px;
+  --radius-md: 14px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+
+  /* Shadows */
+  --shadow-card: 0 2px 5px rgb(24 49 39 / 0.04), 0 0 0 1px #E2E7E3;
+  --shadow-popover: 0 12px 32px rgb(24 49 39 / 0.16), 0 0 0 1px #E2E7E3;
+  --shadow-dialog: 0 24px 64px rgb(18 39 30 / 0.16);
+  --shadow-toast: 0 12px 32px rgb(24 49 39 / 0.24);
+  --shadow-seg-on: 0 1px 3px rgb(24 49 39 / 0.16);
+  --shadow-edge-b: 0 1px 0 #E2E7E3;
+  --shadow-edge-t: 0 -1px 0 #E2E7E3;
+  --inset-shadow-ring: inset 0 0 0 1px #79877F;
+  --inset-shadow-ring-subtle: inset 0 0 0 1px #E2E7E3;
+  --inset-shadow-ring-selected: inset 0 0 0 2px #17634F;
+  --inset-shadow-ring-danger: inset 0 0 0 1px #A12E36;
+
+  /* Breakpoints (same as Tailwind defaults, listed for clarity) */
+  --breakpoint-md: 48rem;  /* 768px: desktop layout */
+  --breakpoint-lg: 64rem;  /* 1024px: wide aside */
+
+  /* Layout */
+  --container-page: 1344px;
+  --container-narrow: 864px;
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(.16, 1, .3, 1);
+  --ease-out-quint: cubic-bezier(.22, 1, .36, 1);
+  --ease-spring: cubic-bezier(.34, 1.35, .64, 1);
+  --duration-press: 80ms;     /* use as duration-(--duration-press) */
+  --duration-hover: 120ms;
+  --duration-select: 180ms;
+  --duration-dialog: 240ms;
+  --duration-sheet: 280ms;
+  --duration-bar: 320ms;
+  --duration-swap: 500ms;
+
+  --animate-fade: cs-fade 200ms both;
+  --animate-up: cs-up 160ms var(--ease-out-expo) both;
+  --animate-toast: cs-toast 180ms 240ms both;
+  --animate-scale: cs-scale 240ms var(--ease-out-expo) both;
+  --animate-sheet: cs-sheet 280ms var(--ease-out-expo) both;
+  --animate-pop: cs-pop 180ms both;
+  --animate-pop-late: cs-pop 250ms 300ms var(--ease-spring) both;
+  --animate-swap-down: cs-a 500ms var(--ease-out-quint) both;
+  --animate-swap-up: cs-b 500ms var(--ease-out-quint) both;
+  --animate-spin-in: cs-spin 500ms var(--ease-out-quint);
+  --animate-grow: cs-grow 420ms 100ms var(--ease-out-quint) both;
+
+  @keyframes cs-fade  { from { opacity: 0; } }
+  @keyframes cs-up    { from { opacity: 0; transform: translateY(4px); } }
+  @keyframes cs-toast { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes cs-scale { from { opacity: 0; transform: scale(.98); } }
+  @keyframes cs-sheet { from { transform: translateY(100%); } }
+  @keyframes cs-pop   { from { transform: scale(.9); opacity: .4; } }
+  @keyframes cs-a     { from { transform: translateY(108px); } }
+  @keyframes cs-b     { from { transform: translateY(-108px); } }
+  @keyframes cs-spin  { from { transform: rotate(-180deg); } }
+  @keyframes cs-grow  { from { width: var(--f); } }  /* set --f to the old width */
+}
+
+@layer base {
+  html { background: var(--color-canvas); color: var(--color-ink); }
+  body { font: 500 15px/22px var(--font-sans); -webkit-font-smoothing: antialiased; }
+  :focus { outline: none; }
+  :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+  * { scrollbar-width: thin; scrollbar-color: var(--color-scrollbar) transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
