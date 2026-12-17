@@ -29,7 +29,7 @@ export function Toast({ message, onDismiss }: { message: ToastMessage | null; on
 
   const error = message?.tone === "error";
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-7 z-30 flex justify-center px-3">
+    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[100px] z-30 md:bottom-7 flex justify-center px-3">
       {message && (
         <div
           key={message.id}

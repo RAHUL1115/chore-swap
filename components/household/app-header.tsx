@@ -12,6 +12,7 @@ import { Logo } from "@/components/ui/logo";
 import { button, iconButton, menuItem } from "@/components/ui/styles";
 import { Toast, type ToastMessage } from "@/components/ui/toast";
 import { useActingMember } from "./acting-member";
+import { BottomNav, HeaderNav } from "./household-nav";
 
 /** The app frame's header: Household name, the Demo label, "Viewing as" and sign out. */
 export function AppHeader() {
@@ -39,9 +40,11 @@ export function AppHeader() {
             </p>
           </div>
         </div>
+        <HeaderNav />
         {household.isDemo && <ViewingAs onToast={showToast} />}
         <SignOutButton />
       </header>
+      <BottomNav />
       <Toast message={toast} onDismiss={dismissToast} />
     </>
   );
