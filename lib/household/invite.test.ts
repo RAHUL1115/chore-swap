@@ -35,6 +35,17 @@ describe("readInvitePreview", () => {
     expect(readInvitePreview({ status: "weird", household_name: "x" })).toEqual({ status: "unknown" });
     expect(readInvitePreview({ status: "valid" })).toEqual({ status: "unknown" });
   });
+
+  it("reads the Household a used Invite joined the signed-in person to, when invite_preview gives it", () => {
+    expect(readInvitePreview({ ...valid, status: "used", household_id: "h2" })).toEqual({
+      status: "used",
+      householdName: "Flat 4B",
+      email: "sam@example.test",
+      inviterName: "Rahul",
+      joinedHouseholdId: "h2",
+    });
+    expect(readInvitePreview({ ...valid, household_id: 7 })).not.toHaveProperty("joinedHouseholdId");
+  });
 });
 
 describe("inviteView", () => {
@@ -76,8 +87,8 @@ describe("inviteView", () => {
   });
 
   it("offers to open the Household to the person who used the Invite", () => {
-    const used = readInvitePreview({ ...valid, status: "used" });
-    expect(inviteView(used, { email: "sam@example.test" }, "h2")).toEqual({
+    const used = readInvitePreview({ ...valid, status: "used", household_id: "h2" });
+    expect(inviteView(used, { email: "sam@example.test" })).toEqual({
       kind: "closed",
       reason: "used",
       householdName: "Flat 4B",
@@ -88,8 +99,10 @@ describe("inviteView", () => {
   it("offers nothing to open for a used Invite to anyone else, or to a signed-out visitor", () => {
     const used = readInvitePreview({ ...valid, status: "used" });
     const closed = { kind: "closed", reason: "used", householdName: "Flat 4B" };
-    expect(inviteView(used, { email: "ana@example.test" }, null)).toEqual(closed);
-    expect(inviteView(used, null, "h2")).toEqual(closed);
+    expect(inviteView(used, { email: "ana@example.test" })).toEqual(closed);
+    expect(inviteView(used, null)).toEqual(closed);
+    // A stale preview can't offer it to a signed-out visitor.
+    expect(inviteView(readInvitePreview({ ...valid, status: "used", household_id: "h2" }), null)).toEqual(closed);
   });
 
   it("says an unknown link isn't valid", () => {

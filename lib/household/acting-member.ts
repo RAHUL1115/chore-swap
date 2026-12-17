@@ -7,7 +7,7 @@ export interface HouseholdMember {
   /** A Demo member's fixed place in the sample data; null for real Members. */
   demoSlot: DemoSlot | null;
   /** True for a real Household's Admin, who alone creates and cancels Invites. */
-  isAdmin?: boolean;
+  isAdmin: boolean;
 }
 
 export type DemoSlot = "you" | "dev" | "priya" | "sam";

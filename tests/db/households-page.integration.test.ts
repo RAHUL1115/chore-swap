@@ -1,26 +1,19 @@
 /**
  * Seam 2: what the Households page reads (spec 2, S2-T2) — every Household the
- * signed-in person can see, its Member count and whether they are its Admin —
- * through supabase-js as signed-in test Accounts.
+ * signed-in person can see, its Member count, whether they are its Admin and,
+ * for the Admin, its pending Invites — through supabase-js as signed-in test Accounts.
  */
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Database } from "@/lib/database.types";
+import { loadHouseholds } from "@/lib/household/load-households";
 import { adminClient, createTestAccount, deleteTestAccounts, type TestAccount } from "../helpers/supabase";
 
 /** The Households page's query (app/households/page.tsx). */
 async function households(account: TestAccount) {
-  const { data, error } = await account.client
-    .from("households")
-    .select("id, name, is_demo, members(count), mine:members(is_admin)")
-    .eq("mine.account_id", account.id)
-    .order("created_at");
-  expect(error).toBeNull();
-  return data!.map((h) => ({
-    id: h.id,
-    name: h.name,
-    isDemo: h.is_demo,
-    memberCount: h.members[0]?.count ?? 0,
-    isAdmin: h.mine.some((m: { is_admin: boolean }) => m.is_admin),
-  }));
+  const listing = await loadHouseholds(account.client as SupabaseClient<Database>, account.id, new Date());
+  expect(listing).not.toBeNull();
+  return listing!;
 }
 
 describe("the Households page", () => {
@@ -53,6 +46,7 @@ describe("the Households page", () => {
       isDemo: false,
       memberCount: 1,
       isAdmin: true,
+      pendingInviteCount: 0,
     });
   });
 
@@ -74,5 +68,29 @@ describe("the Households page", () => {
 
     expect((await households(admin)).find((h) => h.id === flat)).toMatchObject({ memberCount: 2, isAdmin: true });
     expect((await households(joiner)).find((h) => h.id === flat)).toMatchObject({ memberCount: 2, isAdmin: false });
+  });
+
+  it("counts the Admin's pending Invites: not used, cancelled or expired; nobody else sees any", async () => {
+    const { data: me } = await admin.client
+      .from("members")
+      .select("id")
+      .eq("household_id", flat)
+      .eq("account_id", admin.id)
+      .single();
+    const invite = (email: string) => admin.client.rpc("create_invite", { p_actor: me!.id, p_email: email });
+    const before = (await households(admin)).find((h) => h.id === flat)!.pendingInviteCount;
+
+    expect((await invite("pending-1@example.test")).error).toBeNull();
+    expect((await invite("pending-2@example.test")).error).toBeNull();
+    const cancelled = await invite("pending-cancelled@example.test");
+    await admin.client.rpc("cancel_invite", { p_actor: me!.id, p_invite: (cancelled.data as { id: string }).id });
+    const expired = await invite("pending-expired@example.test");
+    await adminClient()
+      .from("invites")
+      .update({ expires_at: new Date(Date.now() - 1000).toISOString() })
+      .eq("id", (expired.data as { id: string }).id);
+
+    expect((await households(admin)).find((h) => h.id === flat)!.pendingInviteCount).toBe(before + 2);
+    expect((await households(joiner)).find((h) => h.id === flat)!.pendingInviteCount).toBe(0);
   });
 });

@@ -11,7 +11,18 @@ export const NOT_ALLOWED = "You can't make changes as this member. Reload the pa
  */
 export function byErrorCode<T>(codes: Readonly<Record<string, T>>, fallback: T) {
   return (error: { message: string } | null): T => {
-    const code = error?.message.trim();
+    const code = errorCode(error);
     return code !== undefined && Object.hasOwn(codes, code) ? codes[code] : fallback;
   };
+}
+
+/** True when the database error carries one of `codes`. */
+export function hasErrorCode(error: { message: string } | null, ...codes: string[]): boolean {
+  const code = errorCode(error);
+  return code !== undefined && codes.includes(code);
+}
+
+/** The database function's error code: its message, without surrounding space. */
+export function errorCode(error: { message: string } | null): string | undefined {
+  return error?.message.trim();
 }

@@ -2,7 +2,9 @@
 
 import { createContext, use, useCallback, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { hasErrorCode } from "@/lib/errors/codes";
 import { householdActionError } from "@/lib/household/errors";
+import { adminsRealHousehold } from "@/lib/household/households";
 import { expiresLabel, INVITE_LIST_COLUMNS, inviteLink, pendingInvites, type PendingInvite } from "@/lib/household/invites";
 import { Field, FormAlert } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icons";
@@ -34,7 +36,7 @@ export function useInvites(): Invites {
  */
 export function InvitesProvider({ children }: { children: ReactNode }) {
   const { household, member } = useActingMember();
-  const canInvite = !household.isDemo && Boolean(member?.isAdmin);
+  const canInvite = adminsRealHousehold(household, member);
   const [isOpen, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -134,6 +136,8 @@ function InvitesBody({
   const list = useLiveData(load, dataVersion);
   const loadedAt = list.data?.loadedAt ?? new Date(0);
 
+  const focusEmail = () => form.current?.querySelector<HTMLInputElement>('[name="email"]')?.focus();
+
   async function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const email = String(new FormData(e.currentTarget).get("email") ?? "").trim();
@@ -141,8 +145,8 @@ function InvitesBody({
     setFormError(undefined);
     setNotice(null);
     if (!email) {
-      setEmailError("Enter the email of the person you're inviting.");
-      form.current?.querySelector<HTMLInputElement>('[name="email"]')?.focus();
+      setEmailError("Enter the email to send the Invite to.");
+      focusEmail();
       return;
     }
     setCreating(true);
@@ -152,9 +156,9 @@ function InvitesBody({
     onBusy(false);
     if (error || !data) {
       const message = householdActionError(error);
-      if (error?.message === "invalid_email" || error?.message === "already_member") {
+      if (hasErrorCode(error, "invalid_email", "already_member")) {
         setEmailError(message);
-        form.current?.querySelector<HTMLInputElement>('[name="email"]')?.focus();
+        focusEmail();
       } else {
         setFormError(message);
       }

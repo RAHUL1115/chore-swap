@@ -9,6 +9,8 @@ export interface HouseholdListing {
   memberCount: number;
   /** The signed-in person is this Household's Admin. */
   isAdmin: boolean;
+  /** Invites not yet used, cancelled or expired. Only the Admin can see any. */
+  pendingInviteCount: number;
 }
 
 /** One card on the Households page. */
@@ -20,6 +22,8 @@ export interface HouseholdCard {
   isDemo: boolean;
   /** Shows the Admin mark: only ever on a real Household. */
   isAdmin: boolean;
+  /** "2 pending Invites", for the Admin only; null when there are none. */
+  pendingInvitesLabel: string | null;
 }
 
 export interface HouseholdsView {
@@ -28,17 +32,34 @@ export interface HouseholdsView {
   offerDemo: boolean;
 }
 
+/**
+ * The Admin of a real Household: the only person who sees any Invites (a Demo
+ * household has none). `member` is the signed-in person's Member, or null.
+ */
+export function adminsRealHousehold(household: { isDemo: boolean }, member: { isAdmin: boolean } | null): boolean {
+  return !household.isDemo && Boolean(member?.isAdmin);
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 /** What the Households page shows for the Households the person can see: the Demo household first, then by name. */
 export function householdsView(households: HouseholdListing[]): HouseholdsView {
   return {
-    cards: [...households].sort(byDemoThenName).map((h) => ({
-      id: h.id,
-      href: householdPath(h.id),
-      name: h.name,
-      membersLabel: `${h.memberCount} ${h.memberCount === 1 ? "Member" : "Members"}`,
-      isDemo: h.isDemo,
-      isAdmin: h.isAdmin && !h.isDemo,
-    })),
+    cards: [...households].sort(byDemoThenName).map((h) => {
+      const isAdmin = adminsRealHousehold(h, h);
+      return {
+        id: h.id,
+        href: householdPath(h.id),
+        name: h.name,
+        membersLabel: count(h.memberCount, "Member", "Members"),
+        isDemo: h.isDemo,
+        isAdmin,
+        pendingInvitesLabel:
+          isAdmin && h.pendingInviteCount > 0
+            ? count(h.pendingInviteCount, "pending Invite", "pending Invites")
+            : null,
+      };
+    }),
     offerDemo: !households.some((h) => h.isDemo),
   };
 }

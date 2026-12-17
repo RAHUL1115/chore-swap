@@ -46,14 +46,7 @@ async function Invite({ params }: { params: PageProps<"/invite/[token]">["params
     preview = readInvitePreview(data);
   }
 
-  // For a used Invite, accept_invite gives the person who used it their Household back
-  // (writing nothing) and refuses everyone else with invite_used.
-  let usedByViewerFor: string | null = null;
-  if (viewer && preview.status === "used") {
-    const { data } = await supabase.rpc("accept_invite", { p_token: token });
-    usedByViewerFor = data ?? null;
-  }
-
-  const view = inviteView(preview, viewer, usedByViewerFor);
+  // For a used Invite, invite_preview names the Household only to the person who used it.
+  const view = inviteView(preview, viewer);
   return <InvitePanel token={token} signedIn={viewer !== null} view={view} />;
 }

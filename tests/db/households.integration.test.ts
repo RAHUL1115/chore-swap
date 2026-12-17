@@ -279,11 +279,52 @@ describe("real Households and Invites", () => {
       await adminClient().from("invites").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", expired.id);
       expect((await anon.rpc("invite_preview", { p_token: expired.token })).data.status).toBe("expired");
 
+      // A signed-out visitor never learns which Household a used Invite was for.
+      expect((await anon.rpc("invite_preview", { p_token: used.token })).data).not.toHaveProperty("household_id");
+
       for (const token of ["0".repeat(64), "not-a-token", ""]) {
         const { data, error } = await anon.rpc("invite_preview", { p_token: token });
         expect(error).toBeNull();
         expect(data).toEqual({ status: "unknown" });
       }
+    });
+
+    it("gives the Household's id only to the signed-in person who used the Invite, while they're still a Member", async () => {
+      const user = await createTestAccount("Used By");
+      const house = await createHousehold(admin.client, "Preview house");
+      const houseAdmin = (await myMember(admin, house)).id;
+      const invite = await createInvite(admin.client, houseAdmin, user.email);
+
+      // Before it's used, nobody gets the id: not even the person it's for.
+      expect((await user.client.rpc("invite_preview", { p_token: invite.token })).data).not.toHaveProperty("household_id");
+
+      expect((await user.client.rpc("accept_invite", { p_token: invite.token })).error).toBeNull();
+      const { data, error } = await user.client.rpc("invite_preview", { p_token: invite.token });
+      expect(error).toBeNull();
+      expect(data).toEqual({
+        status: "used",
+        household_name: "Preview house",
+        email: user.email,
+        inviter_name: "Rahul",
+        household_id: house,
+      });
+
+      // Reading it writes nothing.
+      const before = (await activityKinds(admin.client, house)).length;
+      await user.client.rpc("invite_preview", { p_token: invite.token });
+      expect((await activityKinds(admin.client, house)).length).toBe(before);
+
+      // Anyone else, signed in or not, gets nothing extra.
+      for (const client of [stranger.client, admin.client, anonClient()]) {
+        const other = await client.rpc("invite_preview", { p_token: invite.token });
+        expect(other.data).not.toHaveProperty("household_id");
+      }
+
+      // No longer a Member (their Member record no longer belongs to their Account): nothing extra either.
+      const { error: removeError } = await adminClient()
+        .from("members").update({ account_id: null }).eq("household_id", house).eq("account_id", user.id);
+      expect(removeError).toBeNull();
+      expect((await user.client.rpc("invite_preview", { p_token: invite.token })).data).not.toHaveProperty("household_id");
     });
   });
 

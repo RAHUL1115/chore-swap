@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
+import { errorCode } from "@/lib/errors/codes";
 import { acceptInviteError } from "@/lib/household/errors";
 
 export type JoinResult =
@@ -20,7 +21,7 @@ export async function joinHousehold(
   const { data, error } = await client.rpc("accept_invite", { p_token: token });
   await client.rpc("create_my_demo", { p_today: today });
   if (error || !data) {
-    return { ok: false, code: error?.message.trim(), message: acceptInviteError(error) };
+    return { ok: false, code: errorCode(error), message: acceptInviteError(error) };
   }
   return { ok: true, householdId: data };
 }

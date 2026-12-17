@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { HOUSEHOLDS_PATH, householdPath, SIGN_IN_PATH } from "@/lib/auth/routes";
+import { ASK_FOR_NEW_INVITE } from "@/lib/household/errors";
 import type { InviteView } from "@/lib/household/invite";
 import { joinHousehold } from "@/lib/household/join";
 import { localToday } from "@/lib/household/today";
@@ -13,8 +14,6 @@ import { SignInForm } from "@/components/auth/sign-in-form";
 import { SignUpForm } from "@/components/auth/sign-up-form";
 import { FormAlert } from "@/components/ui/field";
 import { button } from "@/components/ui/styles";
-
-const ASK_AGAIN = "Ask the Household's Admin for a new Invite.";
 
 const CLOSED_TITLE = {
   used: "This Invite has already been used",
@@ -87,7 +86,7 @@ export function InvitePanel({ token, signedIn, view }: { token: string; signedIn
               </>
             ) : (
               <p>
-                It was for {view.householdName}. {ASK_AGAIN}
+                It was for {view.householdName}. {ASK_FOR_NEW_INVITE}
               </p>
             )}
           </div>

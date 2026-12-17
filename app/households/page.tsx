@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
 import { householdsView } from "@/lib/household/households";
+import { loadHouseholds } from "@/lib/household/load-households";
 import { AccountMenu } from "@/components/account/account-menu";
 import { HouseholdCards } from "@/components/households/household-cards";
 import { CreateDemo } from "@/components/households/create-demo";
@@ -47,21 +48,12 @@ async function HouseholdList() {
   const accountId = auth?.claims?.sub;
   if (!accountId) redirect(SIGN_IN_PATH);
 
-  // `mine`: only the signed-in person's own Member record, for the Admin mark.
-  const { data, error } = await supabase
-    .from("households")
-    .select("id, name, is_demo, members(count), mine:members(is_admin)")
-    .eq("mine.account_id", accountId)
-    .order("created_at");
-  if (error || !data) {
+  const households = await loadHouseholds(supabase, accountId, new Date());
+  if (!households) {
     return <FormAlert>We couldn&apos;t load your Households. Check your connection and reload the page.</FormAlert>;
   }
 
-  const view = householdsView(
-    data.map((h) => ({ id: h.id, name: h.name, isDemo: h.is_demo, memberCount: h.members[0]?.count ?? 0,
-      isAdmin: h.mine.some((m) => m.is_admin),
-    })),
-  );
+  const view = householdsView(households);
   return (
     <div className="flex flex-col gap-6">
       {view.offerDemo && <CreateDemo />}

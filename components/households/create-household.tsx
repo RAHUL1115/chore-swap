@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { householdPath, SIGN_IN_PATH } from "@/lib/auth/routes";
+import { hasErrorCode } from "@/lib/errors/codes";
 import { householdActionError } from "@/lib/household/errors";
 import { checkHouseholdName } from "@/lib/household/households";
 import { Field, FormAlert } from "@/components/ui/field";
@@ -32,8 +33,8 @@ export function CreateHousehold() {
     const { data, error } = await createClient().rpc("create_household", { p_name: checked.name });
     if (error || !data) {
       setBusy(false);
-      if (error?.message === "not_allowed") return router.replace(SIGN_IN_PATH);
-      if (error?.message === "invalid_name") return setNameError(householdActionError(error));
+      if (hasErrorCode(error, "not_allowed")) return router.replace(SIGN_IN_PATH);
+      if (hasErrorCode(error, "invalid_name")) return setNameError(householdActionError(error));
       return setFailed(householdActionError(error));
     }
     router.push(householdPath(data));
@@ -49,7 +50,7 @@ export function CreateHousehold() {
           Create a Household
         </h2>
         <p className="text-muted">
-          For the home you share. You&apos;ll be its Admin and can invite the people you live with.
+          For the Household you share. You&apos;ll be its Admin and can invite the people you live with.
         </p>
       </div>
       <form noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">

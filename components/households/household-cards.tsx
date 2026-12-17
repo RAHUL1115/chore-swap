@@ -28,7 +28,10 @@ export function HouseholdCards({ cards }: { cards: HouseholdCard[] }) {
                   </span>
                 )}
               </div>
-              <span className="text-sm text-muted tabular-nums">{card.membersLabel}</span>
+              <span className="text-sm text-muted tabular-nums">
+                {card.membersLabel}
+                {card.pendingInvitesLabel && <> · {card.pendingInvitesLabel}</>}
+              </span>
               {card.isDemo && (
                 <span className="text-sm text-muted">Sample data. Switch between people to try every side of a swap.</span>
               )}

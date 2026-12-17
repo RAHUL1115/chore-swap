@@ -13,6 +13,11 @@ export type InvitePreview =
       householdName: string;
       email: string;
       inviterName: string;
+      /**
+       * Only for a used Invite, and only when the signed-in person is the one
+       * who used it and is still a Member: the Household it joined them to.
+       */
+      joinedHouseholdId?: string;
     };
 
 const KNOWN = new Set(["valid", "used", "cancelled", "expired"]);
@@ -20,7 +25,7 @@ const KNOWN = new Set(["valid", "used", "cancelled", "expired"]);
 /** Reads invite_preview's jsonb. Anything unexpected counts as an unknown Invite. */
 export function readInvitePreview(data: unknown): InvitePreview {
   const d = (data ?? {}) as Record<string, unknown>;
-  const { status, household_name, email, inviter_name } = d;
+  const { status, household_name, email, inviter_name, household_id } = d;
   if (
     typeof status !== "string" ||
     !KNOWN.has(status) ||
@@ -35,6 +40,7 @@ export function readInvitePreview(data: unknown): InvitePreview {
     householdName: household_name,
     email,
     inviterName: inviter_name,
+    ...(typeof household_id === "string" && { joinedHouseholdId: household_id }),
   };
 }
 
@@ -51,16 +57,8 @@ export type InviteView =
       open?: { id: string; name: string };
     };
 
-/**
- * Decides the Invite page from the preview, who is signed in (null when
- * nobody is) and, for a used Invite, the Household it joined the signed-in
- * person to (accept_invite gives it back to the person who used it).
- */
-export function inviteView(
-  preview: InvitePreview,
-  viewer: { email: string } | null,
-  usedByViewerFor: string | null = null,
-): InviteView {
+/** Decides the Invite page from the preview and who is signed in (null when nobody is). */
+export function inviteView(preview: InvitePreview, viewer: { email: string } | null): InviteView {
   if (preview.status === "unknown") return { kind: "unknown" };
   const { householdName, email, inviterName } = preview;
 
@@ -72,8 +70,8 @@ export function inviteView(
   }
 
   const closed: InviteView = { kind: "closed", reason: preview.status, householdName };
-  if (preview.status === "used" && viewer && usedByViewerFor) {
-    return { ...closed, open: { id: usedByViewerFor, name: householdName } };
+  if (preview.status === "used" && viewer && preview.joinedHouseholdId) {
+    return { ...closed, open: { id: preview.joinedHouseholdId, name: householdName } };
   }
   return closed;
 }

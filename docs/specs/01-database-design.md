@@ -110,3 +110,4 @@ Plain SQL in `supabase/migrations/` (`<timestamp>_name.sql`), applied with `npm 
   - A new Invite that replaces a pending one logs `invite_cancelled` for the old one, then `invite_created`.
   - Error codes: `not_admin` (not the Admin, or a Demo household), `invalid_email`, `invalid_name`, plus `not_allowed` for signed-out callers.
   - Summaries: "Rahul created Flat 5", "Rahul invited x@y", "Rahul cancelled the Invite for x@y", "Sam joined Flat 5".
+  - `invite_preview` also returns `household_id`, but only when the signed-in Account is the Invite's `used_by` and is still a Member of that Household. Nobody else, and no signed-out visitor, gets it. The Invite page uses it to offer "Open <Household>" without calling `accept_invite` while it renders.
