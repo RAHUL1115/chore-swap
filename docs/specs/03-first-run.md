@@ -64,7 +64,7 @@ A new person signs in and lands in a Household full of strangers: Maya, Dev, Pri
 30. As a person replaying the tour after the sample data has changed, I want it to offer to reset the demo first (with the usual confirmation) or carry on with only the steps that still make sense, so that the replay works.
 31. As a keyboard user, I want the tour to move focus to each step, keep Tab within the step's controls and the highlighted control, and close with Escape (which counts as Skip after a confirmation), so that the tour is fully usable without a mouse.
 32. As a screen-reader user, I want each step announced with its title and text, and its position ("Step 3 of 10"), so that I can follow along.
-33. As a phone user, I want each step shown as a card at the bottom of the screen that never covers the highlighted control, with touch targets of at least 44 px, so that the tour works one-handed.
+33. As a phone user, I want each step shown as a card at the bottom of the screen (or at the top, or as a slim bar, when the highlighted control is near the bottom) that never covers the highlighted control, with touch targets of at least 44 px, so that the tour works one-handed.
 34. As a user who prefers reduced motion, I want the highlight and card to appear without movement, so that the tour is comfortable.
 35. As a demo owner with two tabs open, I want the tour to run only in the tab where it started, so that two tabs don't both show it.
 
@@ -113,7 +113,7 @@ The spec 1 demo script keeps its numbers, because the new request touches no Cho
 
 Your own reply count starts at 1.
 
-**Landing.** After sign-in, the person goes to their Demo household, as now. It's created if it's missing. The guided tour starts there on first visit. The Households page is reached from a link in the app frame and from the root page when signed in. Spec 2 may change where people land once real Households exist.
+**Landing.** After sign-in, the person goes to their Demo household, as now. It's created if it's missing. The guided tour starts there on first visit. The Households page is reached from a link in the app frame, and a signed-in visit to the root page redirects to it. Spec 2 may change where people land once real Households exist.
 
 **Households page.**
 - A page listing every Household the person can see (Member of, or owner of the demo), with name, number of Members and a Demo badge plus its explanation.
@@ -144,7 +144,7 @@ Your own reply count starts at 1.
 - **Tour progress module (pure, no React or Supabase).** Input:
   - the step list
   - the current step
-  - observed facts: current page, acting Member, the relevant Swap requests and their status, and the latest Activity log entries
+  - observed facts: current page, acting Member, and the relevant Swap requests and their status. The Activity log step moves on by page, so log entries aren't needed.
 
   Output: the step to show, whether it's complete, and whether the tour can't continue without a reset. It skips steps whose action is already done. It never moves backwards on its own.
 - **Facts come from data the app already loads** (board, Requests, Activity log) and from live updates, so the tour reacts to actions taken anywhere, including a second tab.
