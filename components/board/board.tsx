@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useActingMember } from "@/components/household/acting-member";
+import { useInvites } from "@/components/household/invites";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import { FormAlert } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icons";
@@ -53,6 +54,7 @@ export interface BoardProps {
 export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProps) {
   const { household, members: householdMembers, member, dataVersion } = useActingMember();
   const { status, data, refetch } = useBoardData(household.id, dataVersion);
+  const invites = useInvites();
 
   const [whose, setWhose] = useState<Whose>("everyone");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -344,14 +346,26 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
               title={`Welcome to ${household.name}.`}
               text="It's just you so far. Invite the people you live with, then add the chores you share."
               action={
-                <button
-                  type="button"
-                  className={button.primary}
-                  onClick={(e) => open({ kind: "add" }, e.currentTarget)}
-                >
-                  <Icon name="plus" />
-                  Add a chore
-                </button>
+                <div className="flex flex-wrap justify-center gap-3">
+                  {invites.canInvite && (
+                    <button
+                      type="button"
+                      className={button.primary}
+                      onClick={(e) => invites.open(e.currentTarget)}
+                    >
+                      <Icon name="invite" />
+                      Invite people
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={invites.canInvite ? button.secondary : button.primary}
+                    onClick={(e) => open({ kind: "add" }, e.currentTarget)}
+                  >
+                    <Icon name="plus" />
+                    Add a chore
+                  </button>
+                </div>
               }
             />
           )}
