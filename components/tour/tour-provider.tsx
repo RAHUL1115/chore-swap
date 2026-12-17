@@ -19,11 +19,15 @@ import {
   setTourState,
   skip,
   start,
+  tabHello,
+  tabReply,
+  takesNewId,
   tourFacts,
   tourSteps,
   type DemoSlot,
   type TourNeeds,
   type TourPage,
+  type TabSelf,
   type TourRecord,
 } from "@/lib/tour";
 import { GuidedTour } from "./guided-tour";
@@ -75,21 +79,61 @@ function subscribe(onChange: () => void) {
   };
 }
 
-let cachedTabId: string | null = null;
-function tabId(): string {
-  if (cachedTabId) return cachedTabId;
+// A duplicated tab copies sessionStorage, tab id included. Before this tab
+// uses its id it asks the other tabs (lib/tour/tab.ts); if a live tab already
+// has it, this one takes a new id. Until then the tab id is null and the tour
+// stays hidden here.
+const TAB_CHANNEL = "chore-swap:tabs";
+const TAB_CHECK_MS = 250;
+let confirmedTab: string | null = null;
+let tabCheckStarted = false;
+const tabListeners = new Set<() => void>();
+
+function storedTabId(fresh: boolean): string {
+  let id: string | null = null;
   try {
-    cachedTabId = window.sessionStorage.getItem(TAB_KEY);
-    if (!cachedTabId) {
-      cachedTabId = crypto.randomUUID();
-      window.sessionStorage.setItem(TAB_KEY, cachedTabId);
+    id = fresh ? null : window.sessionStorage.getItem(TAB_KEY);
+    if (!id) {
+      id = crypto.randomUUID();
+      window.sessionStorage.setItem(TAB_KEY, id);
     }
   } catch {
-    cachedTabId ??= crypto.randomUUID();
+    id ??= crypto.randomUUID();
   }
-  return cachedTabId;
+  return id;
 }
-const noSubscribe = () => () => {};
+
+function startTabCheck() {
+  if (tabCheckStarted) return;
+  tabCheckStarted = true;
+  const self: TabSelf = { tab: storedTabId(false), load: crypto.randomUUID() };
+  const confirm = () => {
+    if (confirmedTab === self.tab) return;
+    confirmedTab = self.tab;
+    for (const listener of tabListeners) listener();
+  };
+  if (typeof BroadcastChannel === "undefined") return confirm();
+  const channel = new BroadcastChannel(TAB_CHANNEL);
+  channel.onmessage = (event) => {
+    const reply = tabReply(event.data, self);
+    if (reply) channel.postMessage(reply);
+    else if (takesNewId(event.data, self)) {
+      self.tab = storedTabId(true);
+      if (confirmedTab !== null) confirm();
+    }
+  };
+  channel.postMessage(tabHello(self));
+  window.setTimeout(confirm, TAB_CHECK_MS);
+}
+
+function subscribeTab(onChange: () => void) {
+  tabListeners.add(onChange);
+  startTabCheck();
+  return () => {
+    tabListeners.delete(onChange);
+  };
+}
+const currentTab = () => confirmedTab;
 
 /** Runs the guided tour in a Demo household. Anywhere else it just renders its children. */
 export function TourProvider({ children }: { children: ReactNode }) {
@@ -106,7 +150,7 @@ function DemoTour({ children }: { children: ReactNode }) {
   const key = storageKey(accountId);
 
   const raw = useSyncExternalStore(subscribe, () => read(key), () => null);
-  const tab = useSyncExternalStore(noSubscribe, tabId, () => null);
+  const tab = useSyncExternalStore(subscribeTab, currentTab, () => null);
   const record = useMemo(() => parseTourRecord(raw), [raw]);
   // Bumped on every replay, so the tour's own notices start fresh.
   const [run, setRun] = useState(0);
