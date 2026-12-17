@@ -10,18 +10,13 @@ import { Avatar } from "@/components/ui/avatar";
 import { Icon } from "@/components/ui/icons";
 import { Logo } from "@/components/ui/logo";
 import { button, iconButton, menuItem } from "@/components/ui/styles";
-import { Toast, type ToastMessage } from "@/components/ui/toast";
+import { useToast } from "@/components/ui/toast";
 import { useActingMember } from "./acting-member";
 import { BottomNav, HeaderNav } from "./household-nav";
 
 /** The app frame's header: Household name, the Demo label, "Viewing as" and sign out. */
 export function AppHeader() {
   const { household } = useActingMember();
-  const [toast, setToast] = useState<ToastMessage | null>(null);
-  const showToast = useCallback((text: string, tone?: ToastMessage["tone"]) => {
-    setToast({ id: Date.now(), text, tone });
-  }, []);
-  const dismissToast = useCallback(() => setToast(null), []);
 
   return (
     <>
@@ -41,16 +36,16 @@ export function AppHeader() {
           </div>
         </div>
         <HeaderNav />
-        {household.isDemo && <ViewingAs onToast={showToast} />}
+        {household.isDemo && <ViewingAs />}
         <SignOutButton />
       </header>
       <BottomNav />
-      <Toast message={toast} onDismiss={dismissToast} />
     </>
   );
 }
 
-function ViewingAs({ onToast }: { onToast: (text: string, tone?: ToastMessage["tone"]) => void }) {
+function ViewingAs() {
+  const toast = useToast();
   const { household, members, member, setMemberId, refetchAll } = useActingMember();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -87,17 +82,18 @@ function ViewingAs({ onToast }: { onToast: (text: string, tone?: ToastMessage["t
     setResetting(false);
     setConfirming(false);
     if (error) {
-      onToast(
-        error.message === "invalid_today"
-          ? "Couldn't reset the demo: check your device's date and time."
-          : "Couldn't reset the demo. Nothing changed, so please try again.",
-        "error",
-      );
+      toast.show({
+        tone: "error",
+        text:
+          error.message === "invalid_today"
+            ? "Couldn't reset the demo: check your device's date and time."
+            : "Couldn't reset the demo. Nothing changed, so please try again.",
+      });
       return;
     }
     refetchAll();
     router.refresh();
-    onToast("Demo restored to its starting point.");
+    toast.show({ text: "Demo restored to its starting point." });
   }
 
   if (!member) return null;

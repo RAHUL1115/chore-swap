@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useActingMember } from "@/components/household/acting-member";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import { FormAlert } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icons";
 import { button } from "@/components/ui/styles";
-import { Toast, type ToastMessage } from "@/components/ui/toast";
+import { useToast } from "@/components/ui/toast";
 import {
   boardWeeks,
   buildBoard,
@@ -58,7 +58,7 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
   const [chosenWeek, setChosenWeek] = useState<IsoDate | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [busyChore, setBusyChore] = useState<string | null>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const { show: showToast, dismiss: dismissToast } = useToast();
   const returnFocus = useRef<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -67,9 +67,6 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
     [householdMembers],
   );
   const actingMemberId = member?.id ?? null;
-
-  const showToast = useCallback((t: Omit<ToastMessage, "id">) => setToast({ id: Date.now(), ...t }), []);
-  const dismissToast = useCallback(() => setToast(null), []);
 
   if (!data) {
     return (
@@ -113,7 +110,7 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
 
   function open(next: Dialog, from: HTMLElement | null) {
     returnFocus.current = from;
-    setToast(null);
+    dismissToast();
     setDialog(next);
   }
 
@@ -530,8 +527,6 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
           complete will cancel the request.
         </p>
       </AlertDialog>
-
-      <Toast message={toast} onDismiss={dismissToast} />
     </BoardMain>
   );
 }

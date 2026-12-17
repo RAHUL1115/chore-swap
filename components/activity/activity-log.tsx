@@ -8,7 +8,7 @@ import { useLiveData } from "@/components/household/live-updates";
 import { Avatar } from "@/components/ui/avatar";
 import { FormAlert } from "@/components/ui/field";
 import { Icon, type IconName } from "@/components/ui/icons";
-import { Toast, type ToastMessage } from "@/components/ui/toast";
+import { useToast } from "@/components/ui/toast";
 import { button } from "@/components/ui/styles";
 import { choreSaveError } from "@/lib/board/errors";
 import { activityEntries, groupByDay, type ActivityEntry, type ActivityRow } from "@/lib/activity/activity";
@@ -78,14 +78,12 @@ export function ActivityLog() {
     [data, members],
   );
   const [restoring, setRestoring] = useState<string | null>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
-  const showToast = useCallback((t: Omit<ToastMessage, "id">) => setToast({ id: Date.now(), ...t }), []);
-  const dismissToast = useCallback(() => setToast(null), []);
+  const { show: showToast, dismiss: dismissToast } = useToast();
 
   async function restore(choreId: string, choreName: string) {
     if (!member) return;
     setRestoring(choreId);
-    setToast(null);
+    dismissToast();
     const { error } = await createClient().rpc("restore_chore", { p_actor: member.id, p_chore: choreId });
     await refetch();
     setRestoring(null);
@@ -154,8 +152,6 @@ export function ActivityLog() {
       {data && data.rows.length === LIMIT && (
         <p className="mt-6 text-center text-sm text-muted">Showing the latest {LIMIT} entries.</p>
       )}
-
-      <Toast message={toast} onDismiss={dismissToast} />
     </main>
   );
 }

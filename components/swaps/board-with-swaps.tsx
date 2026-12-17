@@ -6,7 +6,7 @@ import { Board } from "@/components/board/board";
 import { useActingMember } from "@/components/household/acting-member";
 import { Icon } from "@/components/ui/icons";
 import { button } from "@/components/ui/styles";
-import { Toast, type ToastMessage } from "@/components/ui/toast";
+import { useToast } from "@/components/ui/toast";
 import type { BoardChore } from "@/lib/board";
 import { requestHash, requestsPath } from "@/lib/requests";
 import { SwapFlow } from "./swap-flow";
@@ -16,15 +16,14 @@ export function BoardWithSwaps() {
   const { household, refetchAll } = useActingMember();
   const router = useRouter();
   const [start, setStart] = useState<BoardChore | null>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const toast = useToast();
   const returnFocus = useRef<HTMLElement | null>(null);
-  const dismissToast = useCallback(() => setToast(null), []);
 
   const open = useCallback((chore: BoardChore, from: HTMLElement | null) => {
     returnFocus.current = from;
-    setToast(null);
+    toast.dismiss();
     setStart(chore);
-  }, []);
+  }, [toast]);
 
   function close(sent = false) {
     setStart(null);
@@ -59,15 +58,13 @@ export function BoardWithSwaps() {
             close(true);
             // The board, its badges and the Requests count all re-fetch.
             refetchAll();
-            setToast({
-              id: Date.now(),
+            toast.show({
               text: `Request sent to ${recipientName}. Nothing changes until ${recipientName} accepts.`,
               action: { label: "View", onClick: () => router.push(requestHref(requestId)) },
             });
           }}
         />
       )}
-      <Toast message={toast} onDismiss={dismissToast} />
     </>
   );
 }

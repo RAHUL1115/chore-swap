@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/household/app-header";
 import { LiveUpdatesProvider } from "@/components/household/live-updates";
 import { RequestsProvider } from "@/components/requests/requests-provider";
 import { Logo } from "@/components/ui/logo";
+import { ToastProvider } from "@/components/ui/toast";
 
 /**
  * The app frame for one Household: header, Demo label, "Viewing as". The
@@ -63,8 +64,10 @@ async function HouseholdFrame({
     >
       <LiveUpdatesProvider householdId={household.id}>
         <RequestsProvider>
-          <AppHeader />
-          {children}
+          <ToastProvider>
+            <AppHeader />
+            {children}
+          </ToastProvider>
         </RequestsProvider>
       </LiveUpdatesProvider>
     </ActingMemberProvider>

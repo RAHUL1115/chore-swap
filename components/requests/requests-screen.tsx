@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useActingMember } from "@/components/household/acting-member";
 import { FormAlert } from "@/components/ui/field";
 import { button } from "@/components/ui/styles";
-import { Toast, type ToastMessage } from "@/components/ui/toast";
+import { useToast } from "@/components/ui/toast";
 import {
   acceptOutcome,
   groupRequests,
@@ -51,11 +51,9 @@ export function RequestsScreen() {
   const [busy, setBusy] = useState<{ id: string; action: CardAction } | null>(null);
   const [refusals, setRefusals] = useState<Record<string, { message: string; rows: ChangedRow[] }>>({});
   const [accepted, setAccepted] = useState<{ request: SwapRequestView; totals: SwapTotals } | null>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const { show: showToast } = useToast();
   const heading = useRef<HTMLHeadingElement>(null);
   const focusedHash = useRef<string | null>(null);
-  const dismissToast = useCallback(() => setToast(null), []);
-  const showToast = useCallback((t: Omit<ToastMessage, "id">) => setToast({ id: Date.now(), ...t }), []);
 
   const groups = useMemo(() => groupRequests(data?.requests ?? [], me), [data, me]);
   const targetId = hash.startsWith("#request-") ? hash.slice("#request-".length) : null;
@@ -241,7 +239,6 @@ export function RequestsScreen() {
           }}
         />
       )}
-      <Toast message={toast} onDismiss={dismissToast} />
     </main>
   );
 }
