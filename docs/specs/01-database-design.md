@@ -77,3 +77,7 @@ Plain SQL in `supabase/migrations/` (`<timestamp>_name.sql`), applied with `npm 
 - A stale Accept leaves the request pending. The recipient can still decline it.
 - Cancelled requests keep `changed_fields` for completions and deletions as well as edits. A repeated Accept returns the totals again.
 - The `swap_cancelled` log entry names who caused the cancellation ("Sam's swap was cancelled because Dev completed Wash towels: …"). The details are in the request's `changed_fields`.
+
+**Restore (T10, stretch goal):**
+- `restore_chore(p_actor, p_chore)`: any Member may restore. It clears `deleted_at`, putting the Chore back exactly as it was, even if its due date is now in a past week. Later edits follow the normal date rules.
+- It writes a `chore_restored` log entry. It never brings back a request that the deletion cancelled. Restoring a Chore that isn't deleted does nothing.
