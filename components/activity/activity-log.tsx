@@ -13,31 +13,44 @@ import { button } from "@/components/ui/styles";
 import { choreSaveError } from "@/lib/board/errors";
 import { activityEntries, groupByDay, type ActivityEntry, type ActivityRow } from "@/lib/activity/activity";
 
-// Enough for any Demo household; older entries stay in the database.
-const LIMIT = 200;
+// Entries per "Load older".
+const PAGE_SIZE = 50;
 
 interface ActivityData {
+  /** Every loaded entry, newest first, with no gaps: Restore is decided across all of them. */
   rows: ActivityRow[];
+  /** Whether there are entries older than the oldest loaded one. */
+  hasOlder: boolean;
+  /** The `floor` these rows were loaded down to (null: the newest page). */
+  floor: number | null;
   /** Chores deleted right now, so their deletion entries offer Restore. */
   deletedChoreIds: Set<string>;
 }
 
-async function load(householdId: string): Promise<ActivityData> {
+const COLUMNS = "id, kind, summary, changes, snapshot, chore_id, actor_member_id, created_at";
+
+/**
+ * Loads the newest page, or once older pages have been asked for, every entry
+ * from `floor` (an Activity id) up, so live updates refresh all of them.
+ */
+async function load(householdId: string, floor: number | null): Promise<ActivityData> {
   // Row-level security limits the reads to Households this person can see.
   const supabase = createClient();
-  const [activity, deleted] = await Promise.all([
-    supabase
-      .from("activity")
-      .select("id, kind, summary, changes, snapshot, chore_id, actor_member_id, created_at")
-      .eq("household_id", householdId)
-      .order("id", { ascending: false })
-      .limit(LIMIT),
+  const newest = () =>
+    supabase.from("activity").select(COLUMNS).eq("household_id", householdId).order("id", { ascending: false });
+  const [activity, older, deleted] = await Promise.all([
+    floor == null ? newest().limit(PAGE_SIZE + 1) : newest().gte("id", floor),
+    floor == null
+      ? null
+      : supabase.from("activity").select("id").eq("household_id", householdId).lt("id", floor).limit(1),
     supabase.from("chores").select("id").eq("household_id", householdId).not("deleted_at", "is", null),
   ]);
   if (activity.error) throw activity.error;
+  if (older?.error) throw older.error;
   if (deleted.error) throw deleted.error;
+  const rows = floor == null ? activity.data.slice(0, PAGE_SIZE) : activity.data;
   return {
-    rows: activity.data.map((r) => ({
+    rows: rows.map((r) => ({
       id: r.id,
       kind: r.kind,
       summary: r.summary,
@@ -47,8 +60,23 @@ async function load(householdId: string): Promise<ActivityData> {
       actorMemberId: r.actor_member_id,
       createdAt: r.created_at,
     })),
+    hasOlder: older ? older.data.length > 0 : activity.data.length > PAGE_SIZE,
+    floor,
     deletedChoreIds: new Set(deleted.data.map((c) => c.id)),
   };
+}
+
+/** The id to load down to for one more page below `oldest`. */
+async function olderFloor(householdId: string, oldest: number): Promise<number> {
+  const { data, error } = await createClient()
+    .from("activity")
+    .select("id")
+    .eq("household_id", householdId)
+    .lt("id", oldest)
+    .order("id", { ascending: false })
+    .limit(PAGE_SIZE);
+  if (error) throw error;
+  return data.at(-1)?.id ?? oldest;
 }
 
 const BADGES: Record<string, { icon: IconName; className: string }> = {
@@ -69,16 +97,31 @@ const BADGES: Record<string, { icon: IconName; className: string }> = {
 /** The Activity log: every change in the Household, newest first, grouped by day. */
 export function ActivityLog() {
   const { household, members, member, dataVersion } = useActingMember();
+  const [floor, setFloor] = useState<number | null>(null);
+  const [olderFailed, setOlderFailed] = useState(false);
   const { status, data, refetch } = useLiveData(
-    useCallback(() => load(household.id), [household.id]),
+    useCallback(() => load(household.id, floor), [household.id, floor]),
     dataVersion,
   );
+  // Waiting for the re-fetch that includes the page asked for.
+  const loadingOlder = data != null && data.floor !== floor && status !== "error";
   const days = useMemo(
     () => (data ? groupByDay(activityEntries(data.rows, members, data.deletedChoreIds)) : []),
     [data, members],
   );
   const [restoring, setRestoring] = useState<string | null>(null);
   const { show: showToast, dismiss: dismissToast } = useToast();
+
+  async function loadOlder() {
+    const oldest = data?.rows.at(-1)?.id;
+    if (oldest == null) return;
+    setOlderFailed(false);
+    try {
+      setFloor(await olderFloor(household.id, oldest));
+    } catch {
+      setOlderFailed(true);
+    }
+  }
 
   async function restore(choreId: string, choreName: string) {
     if (!member) return;
@@ -149,8 +192,13 @@ export function ActivityLog() {
         </section>
       ))}
 
-      {data && data.rows.length === LIMIT && (
-        <p className="mt-6 text-center text-sm text-muted">Showing the latest {LIMIT} entries.</p>
+      {data?.hasOlder && (
+        <div className="mt-6 flex flex-col items-center gap-3">
+          {olderFailed && <FormAlert>We couldn&apos;t load older entries. Check your connection and try again.</FormAlert>}
+          <button type="button" className={button.secondary} disabled={loadingOlder} onClick={() => void loadOlder()}>
+            {loadingOlder ? "Loading older…" : "Load older"}
+          </button>
+        </div>
       )}
     </main>
   );
