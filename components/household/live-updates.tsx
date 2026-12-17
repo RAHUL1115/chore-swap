@@ -14,7 +14,7 @@ import {
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import { connectionNotice, initialConnection, nextConnection } from "@/lib/live/connection";
+import { connectionNotice, initialConnection, nextConnection, reconnectDelay } from "@/lib/live/connection";
 import { latestOnly } from "@/lib/live/latest-only";
 import { Icon } from "@/components/ui/icons";
 
@@ -39,7 +39,9 @@ let subscriptionCount = 0;
  * swap requests, activity and members, filtered to the Household. Any change
  * re-fetches every screen that registered with `useLiveRefetch`. Also
  * re-fetches after subscribing, after reconnecting and when the window
- * regains focus, and shows a connection-lost message with Retry.
+ * regains focus, and shows a connection-lost message with Retry. If the
+ * channel can't be signed in, it says the connection is lost and tries again
+ * with backoff.
  */
 export function LiveUpdatesProvider({ householdId, children }: { householdId: string; children: ReactNode }) {
   const router = useRouter();
@@ -47,6 +49,8 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
   const [connection, dispatch] = useReducer(nextConnection, initialConnection);
   // Bumped to drop the channel and subscribe again (Retry, back online).
   const [attempt, setAttempt] = useState(0);
+  // Failed sign-ins in a row, for the backoff before subscribing again.
+  const failures = useRef(0);
 
   const refetchAll = useCallback(async () => {
     const results = await Promise.all([...refetchers.current].map((refetch) => refetch().catch(() => false)));
@@ -65,12 +69,25 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
     const filter = `household_id=eq.${householdId}`;
     let active = true;
     let channel: RealtimeChannel | null = null;
+    let again: ReturnType<typeof setTimeout> | undefined;
 
     void (async () => {
       // Join with the signed-in session's token. Without it the channel can
       // join as anon before the session is loaded from cookies, and row-level
-      // security then hides every change.
-      await supabase.realtime.setAuth().catch(() => {});
+      // security then hides every change, so a failure here is a lost
+      // connection: say so and try again.
+      try {
+        await supabase.realtime.setAuth();
+      } catch {
+        if (!active) return;
+        dispatch({ type: "disconnected" });
+        failures.current += 1;
+        again = setTimeout(() => {
+          dispatch({ type: "retry" });
+          setAttempt((a) => a + 1);
+        }, reconnectDelay(failures.current));
+        return;
+      }
       if (!active) return;
       channel = supabase
         .channel(`household:${householdId}:${++subscriptionCount}`)
@@ -85,6 +102,7 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
         .subscribe((status) => {
           if (!active) return;
           if (status === "SUBSCRIBED") {
+            failures.current = 0;
             dispatch({ type: "subscribed" });
             void refetchAll();
           } else {
@@ -97,6 +115,7 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
 
     return () => {
       active = false;
+      clearTimeout(again);
       if (channel) void supabase.removeChannel(channel);
     };
   }, [householdId, attempt, router, scheduleRefetch, refetchAll]);
@@ -110,7 +129,13 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
   useEffect(() => {
     const onFocus = () => void refetchAll();
     const onVisible = () => {
-      if (document.visibilityState === "visible") void refetchAll();
+      if (document.visibilityState !== "visible") return;
+      // A background tab's socket can die quietly: subscribe again if it's gone.
+      if (!createClient().realtime.isConnected()) {
+        dispatch({ type: "disconnected" });
+        setAttempt((a) => a + 1);
+      }
+      void refetchAll();
     };
     const onOffline = () => dispatch({ type: "offline" });
     const onOnline = () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { connectionNotice, initialConnection, nextConnection, type ConnectionEvent } from "./connection";
+import { connectionNotice, initialConnection, nextConnection, reconnectDelay, type ConnectionEvent } from "./connection";
 
 const run = (...events: ConnectionEvent[]) => events.reduce(nextConnection, initialConnection);
 
@@ -56,5 +56,18 @@ describe("live connection", () => {
     const offline = run({ type: "subscribed" }, { type: "refetched", ok: true }, { type: "offline" });
     expect(connectionNotice(offline)?.kind).toBe("lost");
     expect(connectionNotice(nextConnection(offline, { type: "online" }))?.kind).toBe("checking");
+  });
+
+  it("shows the message when the first connect can't even start (signing the channel in failed)", () => {
+    const failed = run({ type: "disconnected" });
+    expect(connectionNotice(failed)).toEqual({ kind: "lost", canRetry: true });
+    // Trying again on its own counts as checking until data comes back over a channel.
+    expect(connectionNotice(nextConnection(failed, { type: "retry" }))?.kind).toBe("checking");
+  });
+});
+
+describe("reconnect delay", () => {
+  it("backs off 2s, 4s, 8s… and never waits more than 30s", () => {
+    expect([1, 2, 3, 4, 5, 6, 20].map(reconnectDelay)).toEqual([2000, 4000, 8000, 16000, 30000, 30000, 30000]);
   });
 });

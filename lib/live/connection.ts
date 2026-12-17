@@ -50,3 +50,10 @@ export function connectionNotice(state: Connection): ConnectionNotice | null {
   if (state.status === "checking") return { kind: "checking", canRetry: false };
   return null;
 }
+
+const MAX_RECONNECT_DELAY_MS = 30_000;
+
+/** How long to wait before subscribing again after the `failures`th failed attempt in a row. */
+export function reconnectDelay(failures: number): number {
+  return Math.min(1000 * 2 ** failures, MAX_RECONNECT_DELAY_MS);
+}
