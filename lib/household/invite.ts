@@ -5,11 +5,6 @@ export function isInviteToken(value: string): boolean {
   return TOKEN.test(value);
 }
 
-/** Where an Invite link opens. */
-export function invitePath(token: string): string {
-  return `/invite/${token}`;
-}
-
 /** What invite_preview says about a token (docs/specs/01-database-design.md, "Spec 2 decisions"). */
 export type InvitePreview =
   | { status: "unknown" }
@@ -52,20 +47,19 @@ export type InviteView =
       kind: "closed";
       reason: "used" | "cancelled" | "expired";
       householdName: string;
-      /** For a used Invite: the person's own Household it was for, when that's clear. */
+      /** For an Invite the signed-in person used: the Household it joined them to. */
       open?: { id: string; name: string };
     };
 
 /**
  * Decides the Invite page from the preview, who is signed in (null when
- * nobody is) and the real Households that person belongs to. invite_preview
- * gives no Household id, so a used Invite is matched to the person's
- * Households by name, and only when exactly one has it.
+ * nobody is) and, for a used Invite, the Household it joined the signed-in
+ * person to (accept_invite gives it back to the person who used it).
  */
 export function inviteView(
   preview: InvitePreview,
   viewer: { email: string } | null,
-  myHouseholds: { id: string; name: string }[],
+  usedByViewerFor: string | null = null,
 ): InviteView {
   if (preview.status === "unknown") return { kind: "unknown" };
   const { householdName, email, inviterName } = preview;
@@ -78,9 +72,8 @@ export function inviteView(
   }
 
   const closed: InviteView = { kind: "closed", reason: preview.status, householdName };
-  if (preview.status === "used" && viewer) {
-    const matches = myHouseholds.filter((h) => h.name === householdName);
-    if (matches.length === 1) return { ...closed, open: matches[0] };
+  if (preview.status === "used" && viewer && usedByViewerFor) {
+    return { ...closed, open: { id: usedByViewerFor, name: householdName } };
   }
   return closed;
 }

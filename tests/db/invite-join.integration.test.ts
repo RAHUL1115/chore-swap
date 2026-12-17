@@ -70,9 +70,10 @@ describe("joining through an Invite", () => {
     const token = await invite(ana.email);
     expect(await joinHousehold(ana.client, token, serverToday())).toEqual({ ok: true, householdId: flat });
 
-    // Opening the used link again either says it's used or, for its own user, opens the Household.
-    const again = await joinHousehold(ana.client, token, serverToday());
-    expect(again.ok ? again.householdId : again.code).toBe(again.ok ? flat : "invite_used");
+    // The person who used the link gets the Household back; anyone else is told it's used.
+    expect(await joinHousehold(ana.client, token, serverToday())).toEqual({ ok: true, householdId: flat });
+    const eve = await createTestAccount("Eve");
+    expect(await joinHousehold(eve.client, token, serverToday())).toMatchObject({ ok: false, code: "invite_used" });
     const { count } = await admin.client
       .from("members")
       .select("id", { count: "exact", head: true })
@@ -82,7 +83,7 @@ describe("joining through an Invite", () => {
   });
 
   it("refuses an Invite meant for another email, or an expired one, saying why", async () => {
-    const eve = await createTestAccount("Eve");
+    const eve = await createTestAccount("Eve2");
     const forSomeoneElse = await invite("someone-else@example.test");
     expect(await joinHousehold(eve.client, forSomeoneElse, serverToday())).toEqual({
       ok: false,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { invitePath, inviteView, isInviteToken, readInvitePreview } from "./invite";
+import { inviteView, isInviteToken, readInvitePreview } from "./invite";
 
 const TOKEN = "0123456789abcdef".repeat(4);
 const valid = {
@@ -9,17 +9,13 @@ const valid = {
   inviter_name: "Rahul",
 } as const;
 
-describe("isInviteToken and invitePath", () => {
+describe("isInviteToken", () => {
   it("accepts only 64 lowercase hex characters", () => {
     expect(isInviteToken(TOKEN)).toBe(true);
     expect(isInviteToken(TOKEN.toUpperCase())).toBe(false);
     expect(isInviteToken(TOKEN.slice(1))).toBe(false);
     expect(isInviteToken(`${TOKEN}0`)).toBe(false);
     expect(isInviteToken("not-a-token")).toBe(false);
-  });
-
-  it("puts the token under /invite", () => {
-    expect(invitePath(TOKEN)).toBe(`/invite/${TOKEN}`);
   });
 });
 
@@ -45,7 +41,7 @@ describe("inviteView", () => {
   const preview = readInvitePreview(valid);
 
   it("asks a signed-out visitor to sign up or sign in with the Invite's email", () => {
-    expect(inviteView(preview, null, [])).toEqual({
+    expect(inviteView(preview, null)).toEqual({
       kind: "join",
       signedIn: false,
       householdName: "Flat 4B",
@@ -55,11 +51,11 @@ describe("inviteView", () => {
   });
 
   it("offers to join when the signed-in Account's email matches, whatever its case", () => {
-    expect(inviteView(preview, { email: "Sam@Example.TEST" }, [])).toMatchObject({ kind: "join", signedIn: true });
+    expect(inviteView(preview, { email: "Sam@Example.TEST" })).toMatchObject({ kind: "join", signedIn: true });
   });
 
   it("says the Invite is for another email when the signed-in Account's differs", () => {
-    expect(inviteView(preview, { email: "ana@example.test" }, [])).toEqual({
+    expect(inviteView(preview, { email: "ana@example.test" })).toEqual({
       kind: "wrong-email",
       householdName: "Flat 4B",
       email: "sam@example.test",
@@ -70,8 +66,8 @@ describe("inviteView", () => {
   it("explains a cancelled or expired Invite, signed in or not", () => {
     for (const status of ["cancelled", "expired"] as const) {
       const closed = readInvitePreview({ ...valid, status });
-      expect(inviteView(closed, null, [])).toEqual({ kind: "closed", reason: status, householdName: "Flat 4B" });
-      expect(inviteView(closed, { email: "sam@example.test" }, [])).toEqual({
+      expect(inviteView(closed, null)).toEqual({ kind: "closed", reason: status, householdName: "Flat 4B" });
+      expect(inviteView(closed, { email: "sam@example.test" })).toEqual({
         kind: "closed",
         reason: status,
         householdName: "Flat 4B",
@@ -79,13 +75,9 @@ describe("inviteView", () => {
     }
   });
 
-  it("offers to open the Household when a used Invite's Household is one the person belongs to", () => {
+  it("offers to open the Household to the person who used the Invite", () => {
     const used = readInvitePreview({ ...valid, status: "used" });
-    const mine = [
-      { id: "h1", name: "Other place" },
-      { id: "h2", name: "Flat 4B" },
-    ];
-    expect(inviteView(used, { email: "sam@example.test" }, mine)).toEqual({
+    expect(inviteView(used, { email: "sam@example.test" }, "h2")).toEqual({
       kind: "closed",
       reason: "used",
       householdName: "Flat 4B",
@@ -93,20 +85,14 @@ describe("inviteView", () => {
     });
   });
 
-  it("offers nothing to open when the used Invite's Household isn't (clearly) one of theirs", () => {
+  it("offers nothing to open for a used Invite to anyone else, or to a signed-out visitor", () => {
     const used = readInvitePreview({ ...valid, status: "used" });
-    expect(inviteView(used, null, [])).toEqual({ kind: "closed", reason: "used", householdName: "Flat 4B" });
-    expect(inviteView(used, { email: "sam@example.test" }, [{ id: "h1", name: "Elsewhere" }])).not.toHaveProperty(
-      "open",
-    );
-    const twoNamedAlike = [
-      { id: "h1", name: "Flat 4B" },
-      { id: "h2", name: "Flat 4B" },
-    ];
-    expect(inviteView(used, { email: "sam@example.test" }, twoNamedAlike)).not.toHaveProperty("open");
+    const closed = { kind: "closed", reason: "used", householdName: "Flat 4B" };
+    expect(inviteView(used, { email: "ana@example.test" }, null)).toEqual(closed);
+    expect(inviteView(used, null, "h2")).toEqual(closed);
   });
 
   it("says an unknown link isn't valid", () => {
-    expect(inviteView({ status: "unknown" }, null, [])).toEqual({ kind: "unknown" });
+    expect(inviteView({ status: "unknown" }, null)).toEqual({ kind: "unknown" });
   });
 });
