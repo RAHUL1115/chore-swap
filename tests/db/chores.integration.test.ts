@@ -439,4 +439,76 @@ describe("Chore functions", () => {
       expect((await chore(id)).deleted_at).toBeNull();
     });
   });
+
+  describe("restore_chore", () => {
+    const restore = (choreId: string, actor = member.Dev, client: SupabaseClient = c()) =>
+      client.rpc("restore_chore", { p_actor: actor, p_chore: choreId });
+
+    it("lets any Member put a deleted Chore back exactly as it was and logs it", async () => {
+      const id = await added({ p_name: "Dust shelves", p_assignee: member.Priya, p_room: "Living room", p_notes: "top ones too" });
+      const before = await chore(id);
+      await c().rpc("delete_chore", { p_actor: member.Sam, p_chore: id });
+
+      expect((await restore(id)).error).toBeNull();
+
+      const after = await chore(id);
+      expect(after.deleted_at).toBeNull();
+      expect(after).toMatchObject({
+        name: "Dust shelves",
+        room: "Living room",
+        notes: "top ones too",
+        due_date: before.due_date,
+        effort: 2,
+        assignee_id: member.Priya,
+        done: false,
+      });
+      expect(await lastActivity()).toMatchObject({
+        kind: "chore_restored",
+        chore_id: id,
+        actor_member_id: member.Dev,
+        actor_account_id: owner.id,
+        summary: "Dev restored Dust shelves",
+      });
+    });
+
+    it("does nothing to a Chore that isn't deleted, and logs nothing", async () => {
+      const id = await added();
+      const before = await activityCount();
+      expect((await restore(id)).error).toBeNull();
+      expect((await chore(id)).deleted_at).toBeNull();
+      expect(await activityCount()).toBe(before);
+    });
+
+    it("never brings back a request the deletion cancelled", async () => {
+      const due = addDays(thisMonday, 3);
+      const sams = await added({ p_name: "Wipe doors", p_assignee: member.Sam, p_due_date: due });
+      const priyas = await added({ p_name: "Bleach sink", p_assignee: member.Priya, p_due_date: due });
+      const sent = await c().rpc("request_swap", {
+        p_actor: member.Sam, p_offered_chore: sams, p_requested_chore: priyas, p_note: null,
+      });
+      expect(sent.error).toBeNull();
+      await c().rpc("delete_chore", { p_actor: member.Priya, p_chore: priyas });
+
+      expect((await restore(priyas)).error).toBeNull();
+
+      const { data } = await c().from("swap_requests").select("status, cancel_reason").eq("id", sent.data as string).single();
+      expect(data).toMatchObject({ status: "cancelled", cancel_reason: "chore_deleted" });
+    });
+
+    it("refuses a Chore in someone else's demo", async () => {
+      const id = await added();
+      await c().rpc("delete_chore", { p_actor: member.Sam, p_chore: id });
+      const result = await restore(id, otherMaya, other.client);
+      expect(result.error?.message).toBe("chore_not_found");
+      expect((await chore(id)).deleted_at).not.toBeNull();
+    });
+
+    it("refuses to act as a Member of someone else's demo", async () => {
+      const id = await added();
+      await c().rpc("delete_chore", { p_actor: member.Sam, p_chore: id });
+      const result = await restore(id, member.Dev, other.client);
+      expect(result.error?.message).toBe("not_allowed");
+      expect((await chore(id)).deleted_at).not.toBeNull();
+    });
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityEntry, groupByDay, type ActivityRow } from "./activity";
+import { activityEntries, activityEntry, groupByDay, type ActivityRow } from "./activity";
 
 const MAYA = { id: "m-maya", displayName: "Maya", colour: "m1" };
 const DEV = { id: "m-dev", displayName: "Dev", colour: "m2" };
@@ -15,6 +15,7 @@ function row(overrides: Partial<ActivityRow>): ActivityRow {
     summary: "",
     changes: null,
     snapshot: null,
+    choreId: null,
     actorMemberId: MAYA.id,
     createdAt: at(2026, 11, 17, 9, 40),
     ...overrides,
@@ -126,6 +127,39 @@ describe("activityEntry", () => {
     expect(entry.deleted).toContainEqual({ label: "Status", value: "Done" });
     expect(entry.deleted).toContainEqual({ label: "Effort", value: "1 pt" });
     expect(entry.deleted).toContainEqual({ label: "Room", value: "None" });
+  });
+});
+
+describe("activityEntries", () => {
+  const deletion = (id: number, choreId: string) =>
+    row({
+      id,
+      kind: "chore_deleted",
+      summary: "Dev deleted Clean oven",
+      actorMemberId: DEV.id,
+      choreId,
+      snapshot: { name: "Clean oven", due_date: "2026-12-19", effort: 3, assignee_id: null, done: false, room: null, notes: null },
+    });
+
+  it("offers Restore on the deletion of a Chore that is still deleted", () => {
+    const entries = activityEntries([deletion(2, "c1"), deletion(1, "c2")], members, new Set(["c1"]));
+    expect(entries.map((e) => e.restore?.choreId)).toEqual(["c1", undefined]);
+    expect(entries[0].restore?.choreName).toBe("Clean oven");
+  });
+
+  it("offers Restore only on a Chore's latest deletion, newest first", () => {
+    const rows = [
+      deletion(3, "c1"),
+      row({ id: 2, kind: "chore_restored", summary: "Sam restored Clean oven", actorMemberId: SAM.id, choreId: "c1" }),
+      deletion(1, "c1"),
+    ];
+    const entries = activityEntries(rows, members, new Set(["c1"]));
+    expect(entries.map((e) => e.restore?.choreId)).toEqual(["c1", undefined, undefined]);
+  });
+
+  it("offers Restore on nothing but deletions", () => {
+    const rows = [row({ id: 1, kind: "chore_added", summary: "Maya added Clean oven", choreId: "c1" })];
+    expect(activityEntries(rows, members, new Set(["c1"]))[0].restore).toBeUndefined();
   });
 });
 

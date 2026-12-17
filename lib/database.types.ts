@@ -195,6 +195,9 @@ isOneToOne: false
 "reset_demo":
 { Args: { "p_household": string,"p_today": string }; Returns: undefined
                            },
+"restore_chore":
+{ Args: { "p_actor": string,"p_chore": string }; Returns: undefined
+                           },
 "set_done":
 { Args: { "p_actor": string,"p_chore": string,"p_done": boolean }; Returns: undefined
                            }

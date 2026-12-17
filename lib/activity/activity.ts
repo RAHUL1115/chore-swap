@@ -26,6 +26,8 @@ export interface ActivityRow {
   changes: unknown;
   /** The full Chore row, for deletions. */
   snapshot: unknown;
+  /** The Chore the entry is about, if any. */
+  choreId: string | null;
   /** Empty for a demo reset. */
   actorMemberId: string | null;
   createdAt: string;
@@ -53,6 +55,8 @@ export interface ActivityEntry {
   changes?: { label: string; from: string; to: string }[];
   /** Deletions: the deleted Chore's full details. */
   deleted?: { label: string; value: string }[];
+  /** Set on a still-deleted Chore's latest deletion: the Chore that Restore brings back. */
+  restore?: { choreId: string; choreName: string };
 }
 
 type Json = Record<string, unknown>;
@@ -126,6 +130,27 @@ export function activityEntry(row: ActivityRow, members: readonly ActivityMember
   }
 
   return entry;
+}
+
+/**
+ * Turns log rows (newest first) into entries, offering Restore on the latest
+ * deletion of each Chore in `deletedChoreIds` (those still deleted now).
+ */
+export function activityEntries(
+  rows: readonly ActivityRow[],
+  members: readonly ActivityMember[],
+  deletedChoreIds: ReadonlySet<string>,
+): ActivityEntry[] {
+  const offered = new Set<string>();
+  return rows.map((row) => {
+    const entry = activityEntry(row, members);
+    if (row.kind === "chore_deleted" && row.choreId && deletedChoreIds.has(row.choreId) && !offered.has(row.choreId)) {
+      offered.add(row.choreId);
+      const name = isObject(row.snapshot) ? String(row.snapshot.name) : "This chore";
+      entry.restore = { choreId: row.choreId, choreName: name };
+    }
+    return entry;
+  });
 }
 
 export interface ActivityDay {

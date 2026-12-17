@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useActingMember } from "@/components/household/acting-member";
@@ -8,30 +8,47 @@ import { useLiveData } from "@/components/household/live-updates";
 import { Avatar } from "@/components/ui/avatar";
 import { FormAlert } from "@/components/ui/field";
 import { Icon, type IconName } from "@/components/ui/icons";
+import { Toast, type ToastMessage } from "@/components/ui/toast";
 import { button } from "@/components/ui/styles";
-import { activityEntry, groupByDay, type ActivityEntry, type ActivityRow } from "@/lib/activity/activity";
+import { choreSaveError } from "@/lib/board/errors";
+import { activityEntries, groupByDay, type ActivityEntry, type ActivityRow } from "@/lib/activity/activity";
 
 // Enough for any Demo household; older entries stay in the database.
 const LIMIT = 200;
 
-async function load(householdId: string): Promise<ActivityRow[]> {
-  // Row-level security limits the read to Households this person can see.
-  const { data, error } = await createClient()
-    .from("activity")
-    .select("id, kind, summary, changes, snapshot, actor_member_id, created_at")
-    .eq("household_id", householdId)
-    .order("id", { ascending: false })
-    .limit(LIMIT);
-  if (error) throw error;
-  return data.map((r) => ({
-    id: r.id,
-    kind: r.kind,
-    summary: r.summary,
-    changes: r.changes,
-    snapshot: r.snapshot,
-    actorMemberId: r.actor_member_id,
-    createdAt: r.created_at,
-  }));
+interface ActivityData {
+  rows: ActivityRow[];
+  /** Chores deleted right now, so their deletion entries offer Restore. */
+  deletedChoreIds: Set<string>;
+}
+
+async function load(householdId: string): Promise<ActivityData> {
+  // Row-level security limits the reads to Households this person can see.
+  const supabase = createClient();
+  const [activity, deleted] = await Promise.all([
+    supabase
+      .from("activity")
+      .select("id, kind, summary, changes, snapshot, chore_id, actor_member_id, created_at")
+      .eq("household_id", householdId)
+      .order("id", { ascending: false })
+      .limit(LIMIT),
+    supabase.from("chores").select("id").eq("household_id", householdId).not("deleted_at", "is", null),
+  ]);
+  if (activity.error) throw activity.error;
+  if (deleted.error) throw deleted.error;
+  return {
+    rows: activity.data.map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      summary: r.summary,
+      changes: r.changes,
+      snapshot: r.snapshot,
+      choreId: r.chore_id,
+      actorMemberId: r.actor_member_id,
+      createdAt: r.created_at,
+    })),
+    deletedChoreIds: new Set(deleted.data.map((c) => c.id)),
+  };
 }
 
 const BADGES: Record<string, { icon: IconName; className: string }> = {
@@ -51,15 +68,37 @@ const BADGES: Record<string, { icon: IconName; className: string }> = {
 
 /** The Activity log: every change in the Household, newest first, grouped by day. */
 export function ActivityLog() {
-  const { household, members, dataVersion } = useActingMember();
+  const { household, members, member, dataVersion } = useActingMember();
   const { status, data, refetch } = useLiveData(
     useCallback(() => load(household.id), [household.id]),
     dataVersion,
   );
   const days = useMemo(
-    () => (data ? groupByDay(data.map((row) => activityEntry(row, members))) : []),
+    () => (data ? groupByDay(activityEntries(data.rows, members, data.deletedChoreIds)) : []),
     [data, members],
   );
+  const [restoring, setRestoring] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const showToast = useCallback((t: Omit<ToastMessage, "id">) => setToast({ id: Date.now(), ...t }), []);
+  const dismissToast = useCallback(() => setToast(null), []);
+
+  async function restore(choreId: string, choreName: string) {
+    if (!member) return;
+    setRestoring(choreId);
+    setToast(null);
+    const { error } = await createClient().rpc("restore_chore", { p_actor: member.id, p_chore: choreId });
+    await refetch();
+    setRestoring(null);
+    if (error) {
+      const text =
+        error.message === "not_allowed" || error.message === "invalid_today"
+          ? choreSaveError(error).message
+          : `We couldn't restore ${choreName}. Check your connection and try again.`;
+      showToast({ tone: "error", text, action: { label: "Try again", onClick: () => void restore(choreId, choreName) } });
+      return;
+    }
+    showToast({ text: `${choreName} is back on the board.` });
+  }
 
   return (
     <main id="main" className="mx-auto w-full max-w-[864px] flex-1 px-4 pt-[18px] pb-28 md:px-8 md:pt-8 md:pb-12">
@@ -85,7 +124,7 @@ export function ActivityLog() {
         </p>
       )}
 
-      {data && data.length === 0 && (
+      {data && data.rows.length === 0 && (
         <div className="mt-6 flex flex-col items-center gap-3 rounded-lg bg-surface px-6 py-10 text-center shadow-card">
           <h2 className="text-xl font-bold">Your household activity will appear here.</h2>
           <Link href={`/h/${household.id}`} className={`${button.primary} mt-2`}>
@@ -101,20 +140,35 @@ export function ActivityLog() {
           </h2>
           <ol className="rounded-lg bg-surface px-5 py-1 shadow-card">
             {day.entries.map((entry) => (
-              <Entry key={entry.id} entry={entry} />
+              <Entry
+                key={entry.id}
+                entry={entry}
+                restoring={entry.restore != null && restoring === entry.restore.choreId}
+                onRestore={member ? restore : undefined}
+              />
             ))}
           </ol>
         </section>
       ))}
 
-      {data && data.length === LIMIT && (
+      {data && data.rows.length === LIMIT && (
         <p className="mt-6 text-center text-sm text-muted">Showing the latest {LIMIT} entries.</p>
       )}
+
+      <Toast message={toast} onDismiss={dismissToast} />
     </main>
   );
 }
 
-function Entry({ entry }: { entry: ActivityEntry }) {
+function Entry({
+  entry,
+  restoring,
+  onRestore,
+}: {
+  entry: ActivityEntry;
+  restoring: boolean;
+  onRestore?: (choreId: string, choreName: string) => void;
+}) {
   const badge = BADGES[entry.kind] ?? { icon: "hist", className: "bg-subtle text-muted" };
   return (
     <li className="flex items-start gap-3 border-line py-3 not-first:border-t">
@@ -152,6 +206,18 @@ function Entry({ entry }: { entry: ActivityEntry }) {
         <p className="text-sm text-muted tabular-nums">
           <time dateTime={entry.day}>{entry.time}</time>
         </p>
+        {entry.restore && onRestore && (
+          <button
+            type="button"
+            className={`${button.secondary} mt-2`}
+            disabled={restoring}
+            aria-label={`Restore ${entry.restore.choreName}`}
+            onClick={() => onRestore(entry.restore!.choreId, entry.restore!.choreName)}
+          >
+            <Icon name="undo" small />
+            {restoring ? "Restoring…" : "Restore"}
+          </button>
+        )}
       </div>
       <span aria-hidden="true" className={`inline-flex size-8 flex-none items-center justify-center rounded-full ${badge.className}`}>
         <Icon name={badge.icon} small />
