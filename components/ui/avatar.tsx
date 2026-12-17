@@ -4,6 +4,10 @@ const PALETTE: Record<string, string> = {
   m2: "bg-m2-bg text-m2-fg",
   m3: "bg-m3-bg text-m3-fg",
   m4: "bg-m4-bg text-m4-fg",
+  m5: "bg-m5-bg text-m5-fg",
+  m6: "bg-m6-bg text-m6-fg",
+  m7: "bg-m7-bg text-m7-fg",
+  m8: "bg-m8-bg text-m8-fg",
 };
 
 const SIZES = {

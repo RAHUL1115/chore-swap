@@ -39,6 +39,11 @@
   --color-m2-bg: #E4E9FF; --color-m2-fg: #394B91; /* Dev   (design: Alex) */
   --color-m3-bg: #DCECE4; --color-m3-fg: #245B46; /* Priya (design: Rahul) */
   --color-m4-bg: #FCE5D9; --color-m4-fg: #8A4828; /* Sam */
+  /* m5–m8: not in the design; same style (light tint, dark foreground), for real Households */
+  --color-m5-bg: #D9EDF5; --color-m5-fg: #1D5770; /* blue */
+  --color-m6-bg: #FBE3EC; --color-m6-fg: #8A2F55; /* rose */
+  --color-m7-bg: #F6EBC8; --color-m7-fg: #6B5208; /* ochre */
+  --color-m8-bg: #E8EBDA; --color-m8-fg: #4C5A22; /* olive */
 
   /* Type scale: size, line-height, optional weight and tracking */
   --text-2xs: 11px;  --text-2xs--line-height: 1;

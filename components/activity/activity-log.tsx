@@ -92,6 +92,10 @@ const BADGES: Record<string, { icon: IconName; className: string }> = {
   swap_declined: { icon: "x", className: "bg-subtle text-muted" },
   swap_cancelled: { icon: "x", className: "bg-subtle text-muted" },
   demo_reset: { icon: "hist", className: "bg-subtle text-muted" },
+  household_created: { icon: "household", className: "bg-subtle text-muted" },
+  invite_created: { icon: "plus", className: "bg-subtle text-muted" },
+  invite_cancelled: { icon: "x", className: "bg-subtle text-muted" },
+  member_joined: { icon: "user", className: "bg-subtle text-muted" },
 };
 
 /** The Activity log: every change in the Household, newest first, grouped by day. */

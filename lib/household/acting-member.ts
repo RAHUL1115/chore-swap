@@ -1,4 +1,4 @@
-/** A Member as the screens need it. `colour` is a palette key (m1–m4) for the `--color-mN-*` tokens. */
+/** A Member as the screens need it. `colour` is a palette key (m1–m8) for the `--color-mN-*` tokens. */
 export interface HouseholdMember {
   id: string;
   displayName: string;
