@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { localToday } from "@/lib/household/today";
-import { SIGN_IN_PATH } from "@/lib/auth/routes";
+import { HOUSEHOLDS_PATH, SIGN_IN_PATH } from "@/lib/auth/routes";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { Icon } from "@/components/ui/icons";
@@ -14,26 +15,39 @@ import { useToast } from "@/components/ui/toast";
 import { useActingMember } from "./acting-member";
 import { BottomNav, HeaderNav } from "./household-nav";
 
-/** The app frame's header: Household name, the Demo label, "Viewing as" and sign out. */
+/** The app frame's header: a link back to the Households page, the Household name, the Demo label, "Viewing as" and sign out. */
 export function AppHeader() {
   const { household } = useActingMember();
 
   return (
     <>
       <header className="flex h-15 items-center gap-1 bg-surface pr-2 pl-4 shadow-edge-b md:h-18 md:gap-8 md:px-[max(32px,calc((100%-1280px)/2))]">
-        <div className="flex min-w-0 flex-1 items-center gap-3 md:gap-5">
+        <div className="flex min-w-0 flex-1 items-center gap-1 md:gap-5">
           <Logo wordmarkClassName="max-md:sr-only" />
-          {/* Phone: the Demo label sits above the name so the whole name fits. */}
-          <div className="flex min-w-0 flex-col items-start md:flex-row md:items-center md:gap-2">
-            {household.isDemo && (
-              <span className="flex-none rounded-full bg-warn-tint px-2 text-xs leading-5 font-semibold text-warn md:px-2.5 md:text-pill">
-                Demo
-              </span>
-            )}
-            <p className="max-w-full truncate text-sm font-bold md:text-base" title={household.name}>
-              {household.name}
-            </p>
-          </div>
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center md:gap-2">
+            {/* Phone: a 44px back chevron; desktop: the word "Households". */}
+            <Link
+              href={HOUSEHOLDS_PATH}
+              className="inline-flex size-11 flex-none items-center justify-center rounded-sm text-muted transition-[background] duration-(--duration-hover) hover:bg-subtle hover:text-ink md:w-auto md:gap-1 md:pr-2.5 md:pl-1.5 md:text-sm md:font-semibold"
+            >
+              <Icon name="left" />
+              <span className="max-md:sr-only">Households</span>
+            </Link>
+            <span aria-hidden="true" className="text-line-strong max-md:hidden">
+              /
+            </span>
+            {/* Phone: the Demo label sits above the name so the whole name fits. */}
+            <div aria-current="page" className="flex min-w-0 flex-col items-start md:flex-row md:items-center md:gap-2">
+              {household.isDemo && (
+                <span className="flex-none rounded-full bg-warn-tint px-2 text-xs leading-5 font-semibold text-warn md:px-2.5 md:text-pill">
+                  Demo
+                </span>
+              )}
+              <p className="max-w-full truncate text-sm font-bold md:text-base" title={household.name}>
+                {household.name}
+              </p>
+            </div>
+          </nav>
         </div>
         <HeaderNav />
         {household.isDemo && <ViewingAs />}
@@ -175,7 +189,8 @@ function ViewingAs() {
   );
 }
 
-function SignOutButton() {
+/** Signs out and returns to the sign-in page. */
+export function SignOutButton() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   return (
