@@ -52,9 +52,11 @@ export interface TourStep {
   needs: TourNeeds;
   title: string;
   text: string;
+  /** Action steps: what to do, in a few words. */
+  todo?: string;
 }
 
-type StepShape = Omit<TourStep, "id" | "title" | "text">;
+type StepShape = Omit<TourStep, "id" | "title" | "text" | "todo">;
 
 const SHAPES: Record<TourStepId, StepShape> = {
   welcome: { kind: "info", target: null, needs: { page: "board" } },
@@ -69,47 +71,52 @@ const SHAPES: Record<TourStepId, StepShape> = {
   "where-next": { kind: "info", target: "demo-tools", needs: {} },
 };
 
-function words(name: string): Record<TourStepId, { title: string; text: string }> {
+function words(name: string): Record<TourStepId, { title: string; text: string; todo?: string }> {
   return {
     welcome: {
       title: `Hi ${name}, welcome to your demo`,
-      text: "This Household is just for you to play in. Dev, Priya and Sam are sample housemates, so nothing here is real. Let's try a swap together.",
+      text: "This Household is yours to play with. Dev, Priya and Sam are sample housemates, so nothing here is real and nothing can break. Let's try a swap together: it takes about two minutes.",
     },
     "weekly-totals": {
       title: "Weekly totals",
-      text: "Each person's total adds up the Effort of their Chores this week. The bar shows what's done and what's still to do, so you can see at a glance if things are fair.",
+      text: "Each person's Chores add up to a Weekly total of Effort points. Solid is done and outlined is still to do, so you can see at a glance whether things are fair.",
     },
     "your-chores": {
       title: "Your Chores",
-      text: "These are yours. Open a Chore's menu to mark it done or ask someone to swap.",
+      text: "This one is yours. Tick the circle when it's done, or open its menu (the three dots) to edit it or propose a swap.",
     },
     "open-requests": {
       title: "Priya is waiting",
-      text: "Priya has asked you for a swap. Open Requests to see it.",
+      text: "Priya has asked to swap one of her Chores for one of yours. Requests is where you answer.",
+      todo: "Open Requests",
     },
     "answer-priya": {
       title: "Accept or decline",
-      text: "Check the before and after: her Mop kitchen is heavier than your Take out bins. Either answer is fine.",
+      text: "Priya offers her Mop kitchen (3 points) for your Take out bins (1 point). The before and after shows what accepting would do to both Weekly totals. Either answer is fine.",
+      todo: "Accept or decline Priya's request",
     },
     "ask-dev": {
       title: "Ask Dev for a swap",
-      text: "Now it's your turn. Open your Clean bathroom's menu and ask Dev to swap it for his Vacuum.",
+      text: "Now it's your turn to ask. Nothing changes on the board until Dev says yes.",
+      todo: "Swap your Clean bathroom for Dev's Vacuum",
     },
     "switch-to-dev": {
       title: "Play Dev",
-      text: `In your demo you can act as anyone. Switch "Viewing as" to Dev.`,
+      text: `In your demo you can act as anyone, so you can answer your own request.`,
+      todo: `Choose Dev under "Viewing as"`,
     },
     "accept-as-dev": {
       title: "Accept as Dev",
-      text: `You're Dev now. Accept the request ${name} just sent.`,
+      text: `You're Dev now, and ${name}'s request is waiting for you.`,
+      todo: `Accept ${name}'s request`,
     },
     "swap-done": {
       title: "Swapped",
-      text: "Both Chores changed hands and both Weekly totals moved. The Activity log keeps a record of every change.",
+      text: "Clean bathroom is Dev's now and Vacuum is yours, and both Weekly totals moved. Activity keeps a record of every change.",
     },
     "where-next": {
       title: "You're all set",
-      text: "Reset demo brings the sample data back whenever you like. The Households page lists every Household you're in. Take the tour replays this any time. Ready to be you again?",
+      text: "Reset demo puts the sample data back whenever you like, and Take the tour runs this again: both are in the Viewing as menu. Households lists every Household you're in.",
     },
   };
 }

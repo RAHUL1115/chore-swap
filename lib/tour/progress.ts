@@ -48,9 +48,11 @@ export interface TourProgress {
   waitingFor: TourNeeds | null;
 }
 
-const isPriyaRequest = (r: TourRequest) =>
+/** The seeded request the tour asks you to answer: Priya's Mop kitchen for your Take out bins. */
+export const isPriyaRequest = (r: Omit<TourRequest, "status">) =>
   r.from === "priya" && r.to === "you" && r.offered === "Mop kitchen" && r.requested === "Take out bins";
-const isDevRequest = (r: TourRequest) =>
+/** The request the tour asks you to send: your Clean bathroom for Dev's Vacuum. */
+export const isDevRequest = (r: Omit<TourRequest, "status">) =>
   r.from === "you" && r.to === "dev" && r.offered === "Clean bathroom" && r.requested === "Vacuum";
 
 /** Whether an action step's action is done. A missing Priya request counts as answered: there's nothing to answer. */

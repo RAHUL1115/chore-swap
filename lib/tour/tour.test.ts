@@ -192,8 +192,12 @@ describe("guided tour steps", () => {
     expect(steps[0].title).toContain("Asha");
   });
 
+  it("tells you what to do on every step that needs an action, and only there", () => {
+    for (const step of tourSteps("Asha")) expect(Boolean(step.todo)).toBe(step.kind === "action");
+  });
+
   it("calls them Households, never homes", () => {
-    const all = tourSteps("Asha").map((s) => `${s.title} ${s.text}`).join(" ");
+    const all = tourSteps("Asha").map((s) => `${s.title} ${s.text} ${s.todo ?? ""}`).join(" ");
     expect(all).not.toMatch(/\bhomes?\b/i);
   });
 });
