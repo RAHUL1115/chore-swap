@@ -92,7 +92,7 @@ Plain SQL in `supabase/migrations/` (`<timestamp>_name.sql`), applied with `npm 
 
 ## Spec 2 decisions (17 Dec 2026)
 
-- **`create_household(p_name)`** is the second exception to "acting Member only" (no Member exists yet). It creates a real Household (name 1–60, trimmed), makes the caller its only Member with `is_admin = true` and their display name (user metadata, trimmed to 30; email's local part if missing), writes `household_created` and returns the Household id.
+- **`create_household(p_name)`** is the second exception to "acting Member only" (no Member exists yet). It creates a real Household (name 1–60, trimmed), makes the caller its only Member with `is_admin = true` and their display name (user metadata, trimmed to 30), writes `household_created` and returns the Household id.
 - **`invites`**: `id`, `household_id`, `email` (lower-cased, trimmed), `token_hash` (SHA-256 of 32 random bytes, unique), `created_by` (Member), `created_at`, `expires_at` (7 days), `used_at`, `used_by` (Account), `cancelled_at`.
   - Only the Admin of the Household can read its Invites. Nobody can read `token_hash` (column privileges exclude it).
   - The raw token appears only in `create_invite`'s return value; the link is `/invite/<token>`.
@@ -104,3 +104,9 @@ Plain SQL in `supabase/migrations/` (`<timestamp>_name.sql`), applied with `npm 
 - **Activity kinds** added: `household_created`, `invite_created`, `invite_cancelled`, `member_joined`. Summaries may name the invited email ("Rahul invited sam@example.com"); tokens never appear.
 - **Realtime**: `invites` is added to the publication.
 - **Landing (not database)**: after sign-in, open the Household used last in this browser; otherwise the Demo household. `/` still redirects to the Households page.
+- **Follow-ups (agreed after S2-T1):**
+  - A person must have a name: if the Account has no display name, `create_household` and `accept_invite` raise `name_required`. There is no fallback.
+  - The person who used an Invite can open it again: `accept_invite` returns the Household id and writes nothing. Anyone else gets `invite_used`.
+  - A new Invite that replaces a pending one logs `invite_cancelled` for the old one, then `invite_created`.
+  - Error codes: `not_admin` (not the Admin, or a Demo household), `invalid_email`, `invalid_name`, plus `not_allowed` for signed-out callers.
+  - Summaries: "Rahul created Flat 5", "Rahul invited x@y", "Rahul cancelled the Invite for x@y", "Sam joined Flat 5".

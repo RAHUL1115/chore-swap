@@ -104,14 +104,15 @@ describe("real Households and Invites", () => {
       ]);
     });
 
-    it("uses the email's local part when the Account has no display name", async () => {
+    it("refuses with name_required when the Account has no display name", async () => {
       const db = adminClient();
-      await db.auth.admin.updateUserById(stranger.id, { user_metadata: { display_name: null } });
-      const nameless = await stranger.newClient();
-      const household = await createHousehold(nameless, "Nameless flat");
-      const { data } = await nameless.from("members").select("display_name").eq("household_id", household).single();
-      expect(data!.display_name).toBe(stranger.email.split("@")[0].slice(0, 30));
-      await db.auth.admin.updateUserById(stranger.id, { user_metadata: { display_name: "Eve" } });
+      await db.auth.admin.updateUserById(stranger.id, { user_metadata: { display_name: "  " } });
+      try {
+        const nameless = await stranger.newClient();
+        expectRpcError(await nameless.rpc("create_household", { p_name: "Nameless flat" }), "name_required");
+      } finally {
+        await db.auth.admin.updateUserById(stranger.id, { user_metadata: { display_name: "Eve" } });
+      }
     });
 
     it("refuses an empty or over-long name, and signed-out visitors", async () => {
@@ -319,6 +320,25 @@ describe("real Households and Invites", () => {
       const invite = await createInvite(admin.client, houseAdmin, "twice-join@example.test");
       const db = adminClient();
       await db.from("invites").update({ used_at: new Date().toISOString() }).eq("id", invite.id);
+      expectRpcError(await joiner.client.rpc("accept_invite", { p_token: invite.token }), "invite_used");
+    });
+
+    it("takes the person who used an Invite back in, without a second Member or log entry", async () => {
+      const again = await createTestAccount("Again");
+      const own = await createHousehold(admin.client, "Again house");
+      const ownAdmin = (await myMember(admin, own)).id;
+      const invite = await createInvite(admin.client, ownAdmin, again.email);
+      const first = await again.client.rpc("accept_invite", { p_token: invite.token });
+      expect(first.error).toBeNull();
+      const before = (await activityKinds(admin.client, own)).length;
+      const second = await again.client.rpc("accept_invite", { p_token: invite.token });
+      expect(second.error).toBeNull();
+      expect(second.data).toBe(first.data);
+      const { count } = await adminClient().from("members").select("id", { count: "exact", head: true })
+        .eq("household_id", own).eq("account_id", again.id);
+      expect(count).toBe(1);
+      expect((await activityKinds(admin.client, own)).length).toBe(before);
+      // Anyone else still can't use it.
       expectRpcError(await joiner.client.rpc("accept_invite", { p_token: invite.token }), "invite_used");
     });
 
