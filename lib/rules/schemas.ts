@@ -3,8 +3,9 @@ import { addDays, isIsoDate, weekStart, type IsoDate } from "./dates";
 import type { Effort } from "./types";
 
 /**
- * Every input limit in one place. These are proposals still being confirmed
- * with the product owner; change them here and the schemas follow.
+ * Every input limit in one place, as agreed in docs/specs/01-database-design.md
+ * (§8). The database functions enforce the same limits (see
+ * private.clean_chore_fields in supabase/migrations); change both together.
  */
 export const INPUT_LIMITS = {
   choreNameMax: 60,
@@ -15,6 +16,7 @@ export const INPUT_LIMITS = {
   displayNameMax: 30,
 } as const;
 
+/** Mirrors the chores.room check and private.clean_chore_fields. */
 export const ROOMS = [
   "Kitchen",
   "Bathroom",

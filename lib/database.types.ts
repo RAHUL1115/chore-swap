@@ -159,7 +159,13 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "can_act_as":
+            "add_chore":
+{ Args: { "p_actor": string,"p_assignee"?: string,"p_due_date": string,"p_effort": number,"p_name": string,"p_notes"?: string,"p_room"?: string,"p_today": string }; Returns: string
+                           },
+"assign_chore":
+{ Args: { "p_actor": string,"p_assignee": string,"p_chore": string }; Returns: undefined
+                           },
+"can_act_as":
 { Args: { "p_member": string }; Returns: boolean
                            },
 "can_see_household":
@@ -168,8 +174,17 @@ isOneToOne: false
 "create_my_demo":
 { Args: { "p_today": string }; Returns: string
                            },
+"delete_chore":
+{ Args: { "p_actor": string,"p_chore": string }; Returns: undefined
+                           },
+"edit_chore":
+{ Args: { "p_actor": string,"p_chore": string,"p_due_date": string,"p_effort": number,"p_name": string,"p_notes": string,"p_room": string,"p_today": string }; Returns: undefined
+                           },
 "reset_demo":
 { Args: { "p_household": string,"p_today": string }; Returns: undefined
+                           },
+"set_done":
+{ Args: { "p_actor": string,"p_chore": string,"p_done": boolean }; Returns: undefined
                            }
           }
           Enums: {
