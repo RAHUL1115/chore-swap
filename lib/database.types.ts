@@ -159,7 +159,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "add_chore":
+            "accept_swap":
+{ Args: { "p_actor": string,"p_request": string }; Returns: Json
+                           },
+"add_chore":
 { Args: { "p_actor": string,"p_assignee"?: string,"p_due_date": string,"p_effort": number,"p_name": string,"p_notes"?: string,"p_room"?: string,"p_today": string }; Returns: string
                            },
 "assign_chore":
@@ -171,14 +174,23 @@ isOneToOne: false
 "can_see_household":
 { Args: { "p_household": string }; Returns: boolean
                            },
+"cancel_swap":
+{ Args: { "p_actor": string,"p_request": string }; Returns: undefined
+                           },
 "create_my_demo":
 { Args: { "p_today": string }; Returns: string
+                           },
+"decline_swap":
+{ Args: { "p_actor": string,"p_request": string }; Returns: undefined
                            },
 "delete_chore":
 { Args: { "p_actor": string,"p_chore": string }; Returns: undefined
                            },
 "edit_chore":
 { Args: { "p_actor": string,"p_chore": string,"p_due_date": string,"p_effort": number,"p_name": string,"p_notes": string,"p_room": string,"p_today": string }; Returns: undefined
+                           },
+"request_swap":
+{ Args: { "p_actor": string,"p_note"?: string,"p_offered_chore": string,"p_requested_chore": string }; Returns: string
                            },
 "reset_demo":
 { Args: { "p_household": string,"p_today": string }; Returns: undefined

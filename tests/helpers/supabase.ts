@@ -33,6 +33,8 @@ export interface TestAccount {
   email: string;
   displayName: string;
   client: SupabaseClient;
+  /** A second, independent client signed in as the same Account (two tabs). */
+  newClient: () => Promise<SupabaseClient>;
 }
 
 const created: string[] = [];
@@ -50,10 +52,13 @@ export async function createTestAccount(displayName = "Tester"): Promise<TestAcc
   if (error || !data.user) throw error ?? new Error("createUser returned no user");
   created.push(data.user.id);
 
-  const client = createClient(url(), publishableKey(), noSession);
-  const signIn = await client.auth.signInWithPassword({ email, password });
-  if (signIn.error) throw signIn.error;
-  return { id: data.user.id, email, displayName, client };
+  const newClient = async () => {
+    const client = createClient(url(), publishableKey(), noSession);
+    const signIn = await client.auth.signInWithPassword({ email, password });
+    if (signIn.error) throw signIn.error;
+    return client;
+  };
+  return { id: data.user.id, email, displayName, client: await newClient(), newClient };
 }
 
 /** Deletes every Account this run created (and, by cascade, their Demo households). */
