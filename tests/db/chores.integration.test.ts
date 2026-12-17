@@ -511,4 +511,33 @@ describe("Chore functions", () => {
       expect((await chore(id)).deleted_at).not.toBeNull();
     });
   });
+
+  describe("a stranger acting as one of our Members", () => {
+    it("is refused by every writing function, and nothing changes", async () => {
+      const id = await added({ p_assignee: member.Sam });
+      const before = await chore(id);
+      const activity = await activityCount();
+      const s = other.client;
+      const calls = [
+        add({ p_name: "Sneak" }, s),
+        s.rpc("edit_chore", {
+          p_actor: member.Maya,
+          p_today: today,
+          p_chore: id,
+          p_name: "Sneak",
+          p_due_date: before.due_date,
+          p_effort: 1,
+          p_room: null,
+          p_notes: null,
+        }),
+        s.rpc("assign_chore", { p_actor: member.Maya, p_chore: id, p_assignee: member.Maya }),
+        s.rpc("set_done", { p_actor: member.Sam, p_chore: id, p_done: true }),
+        s.rpc("delete_chore", { p_actor: member.Sam, p_chore: id }),
+        s.rpc("restore_chore", { p_actor: member.Sam, p_chore: id }),
+      ];
+      for (const result of await Promise.all(calls)) expect(result.error?.message).toBe("not_allowed");
+      expect(await chore(id)).toEqual(before);
+      expect(await activityCount()).toBe(activity);
+    });
+  });
 });
