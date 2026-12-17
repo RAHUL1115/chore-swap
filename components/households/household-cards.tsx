@@ -22,8 +22,16 @@ export function HouseholdCards({ cards }: { cards: HouseholdCard[] }) {
                 {card.isDemo && (
                   <span className="rounded-full bg-warn-tint px-2.5 text-pill leading-5 font-semibold text-warn">Demo</span>
                 )}
+                {card.isAdmin && (
+                  <span className="rounded-full bg-primary-tint px-2.5 text-pill leading-5 font-semibold text-primary">
+                    Admin
+                  </span>
+                )}
               </div>
-              <span className="text-sm text-muted tabular-nums">{card.membersLabel}</span>
+              <span className="text-sm text-muted tabular-nums">
+                {card.membersLabel}
+                {card.pendingInvitesLabel && <> · {card.pendingInvitesLabel}</>}
+              </span>
               {card.isDemo && (
                 <span className="text-sm text-muted">Sample data. Switch between people to try every side of a swap.</span>
               )}

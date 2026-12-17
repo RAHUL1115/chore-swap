@@ -5,14 +5,17 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { householdPath, SIGN_IN_PATH } from "@/lib/auth/routes";
 import { localToday } from "@/lib/household/today";
+import { browserStore, lastHousehold } from "@/lib/household/last-used";
 import { FormAlert } from "@/components/ui/field";
 import { Logo } from "@/components/ui/logo";
 import { button } from "@/components/ui/styles";
 
 /**
- * Opens the signed-in person's Demo household. `create_my_demo` creates it on
- * first use (with this browser's date) and returns the existing one after
- * that, so this is safe to run on every sign-in.
+ * Where sign-in lands: the Household this Account used last in this browser,
+ * if the person can still see it; otherwise their Demo household.
+ * `create_my_demo` creates the Demo household on first use (with this
+ * browser's date) and returns the existing one after that, so this is safe
+ * to run on every sign-in.
  */
 export function OpenMyHousehold() {
   const router = useRouter();
@@ -20,7 +23,16 @@ export function OpenMyHousehold() {
 
   const open = useCallback(async () => {
     setFailed(null);
-    const { data, error } = await createClient().rpc("create_my_demo", { p_today: localToday() });
+    const supabase = createClient();
+    const { data: auth } = await supabase.auth.getClaims();
+    const accountId = auth?.claims?.sub;
+    const last = accountId ? lastHousehold(browserStore, accountId) : null;
+    if (last) {
+      // Row-level security returns nothing for a Household they've left or can't see.
+      const { data: visible } = await supabase.from("households").select("id").eq("id", last).maybeSingle();
+      if (visible) return router.replace(householdPath(visible.id));
+    }
+    const { data, error } = await supabase.rpc("create_my_demo", { p_today: localToday() });
     if (error || !data) {
       if (error?.message === "not_allowed") return router.replace(SIGN_IN_PATH);
       return setFailed(
@@ -50,7 +62,7 @@ export function OpenMyHousehold() {
         </div>
       ) : (
         <p role="status" className="text-muted">
-          Opening your Demo household…
+          Opening your Household…
         </p>
       )}
     </main>

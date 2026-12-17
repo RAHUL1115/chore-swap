@@ -41,6 +41,8 @@ export interface BoardInput {
   weekStart: IsoDate;
   whose: Whose;
   status: StatusFilter;
+  /** A Demo household never gets the new Household prompt. */
+  isDemo: boolean;
 }
 
 export interface RowBadge {
@@ -84,8 +86,12 @@ export interface Board {
   progress: { done: number; count: number; effortAssigned: number };
   /** Every Chore due in the week is done. */
   allDone: boolean;
-  /** Why nothing is shown, or null when something is. */
-  empty: null | "empty-week" | "mine-clear" | "no-match";
+  /**
+   * Why nothing is shown, or null when something is. "new-household": a real
+   * Household with only one Member and no Chores in either week, so the board
+   * prompts to invite people and add Chores.
+   */
+  empty: null | "new-household" | "empty-week" | "mine-clear" | "no-match";
 }
 
 /** The board's Chores as the shared rules module reads them (the board never holds deleted ones). */
@@ -144,7 +150,8 @@ export function buildBoard(input: BoardInput): Board {
   const shownCount = shown.length;
 
   let empty: Board["empty"] = null;
-  if (inWeek.length === 0) empty = "empty-week";
+  if (input.chores.length === 0 && !input.isDemo && input.members.length === 1) empty = "new-household";
+  else if (inWeek.length === 0) empty = "empty-week";
   else if (shownCount === 0) empty = input.whose === "mine" && input.status !== "done" ? "mine-clear" : "no-match";
 
   return {

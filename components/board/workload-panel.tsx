@@ -6,12 +6,25 @@ import { button } from "@/components/ui/styles";
 import { points, type Board } from "@/lib/board";
 import { TOUR_HOOK } from "@/lib/tour";
 
-const FG: Record<string, string> = { m1: "bg-m1-fg", m2: "bg-m2-fg", m3: "bg-m3-fg", m4: "bg-m4-fg" };
+const FG: Record<string, string> = {
+  m1: "bg-m1-fg",
+  m2: "bg-m2-fg",
+  m3: "bg-m3-fg",
+  m4: "bg-m4-fg",
+  m5: "bg-m5-fg",
+  m6: "bg-m6-fg",
+  m7: "bg-m7-fg",
+  m8: "bg-m8-fg",
+};
 const BG: Record<string, string> = {
   m1: "bg-m1-bg inset-shadow-[0_0_0_1.5px_var(--color-m1-fg)]",
   m2: "bg-m2-bg inset-shadow-[0_0_0_1.5px_var(--color-m2-fg)]",
   m3: "bg-m3-bg inset-shadow-[0_0_0_1.5px_var(--color-m3-fg)]",
   m4: "bg-m4-bg inset-shadow-[0_0_0_1.5px_var(--color-m4-fg)]",
+  m5: "bg-m5-bg inset-shadow-[0_0_0_1.5px_var(--color-m5-fg)]",
+  m6: "bg-m6-bg inset-shadow-[0_0_0_1.5px_var(--color-m6-fg)]",
+  m7: "bg-m7-bg inset-shadow-[0_0_0_1.5px_var(--color-m7-fg)]",
+  m8: "bg-m8-bg inset-shadow-[0_0_0_1.5px_var(--color-m8-fg)]",
 };
 
 /**

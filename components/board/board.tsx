@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useActingMember } from "@/components/household/acting-member";
+import { useInvites } from "@/components/household/invites";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import { FormAlert } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icons";
@@ -53,6 +54,7 @@ export interface BoardProps {
 export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProps) {
   const { household, members: householdMembers, member, dataVersion } = useActingMember();
   const { status, data, refetch } = useBoardData(household.id, dataVersion);
+  const invites = useInvites();
 
   const [whose, setWhose] = useState<Whose>("everyone");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -104,6 +106,7 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
     weekStart: week,
     whose,
     status: statusFilter,
+    isDemo: household.isDemo,
   });
   const tourHooks = household.isDemo
     ? choreHooks([...board.days.flatMap((d) => d.rows), ...board.unassigned.rows], householdMembers)
@@ -307,7 +310,7 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
 
         {/* Chores */}
         <section aria-label="Chores" className="flex flex-col gap-5 md:col-start-1">
-          {board.empty !== "empty-week" && (
+          {board.empty !== "empty-week" && board.empty !== "new-household" && (
             <div className="flex flex-wrap gap-3">
               <div role="group" aria-label="Whose chores" className="flex flex-1 rounded-sm bg-subtle p-1 md:flex-none">
                 {(["everyone", "mine"] as const).map((v) => (
@@ -338,6 +341,34 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
             </div>
           )}
 
+          {board.empty === "new-household" && (
+            <EmptyCard
+              title={`Welcome to ${household.name}.`}
+              text="It's just you so far. Invite the people you live with, then add the chores you share."
+              action={
+                <div className="flex flex-wrap justify-center gap-3">
+                  {invites.canInvite && (
+                    <button
+                      type="button"
+                      className={button.primary}
+                      onClick={(e) => invites.open(e.currentTarget)}
+                    >
+                      <Icon name="invite" />
+                      Invite people
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={invites.canInvite ? button.secondary : button.primary}
+                    onClick={(e) => open({ kind: "add" }, e.currentTarget)}
+                  >
+                    <Icon name="plus" />
+                    Add a chore
+                  </button>
+                </div>
+              }
+            />
+          )}
           {board.empty === "empty-week" && (
             <EmptyCard
               title="A fresh week awaits."
@@ -547,7 +578,7 @@ function BoardMain({ children }: { children: ReactNode }) {
 function EmptyCard({ title, text, action }: { title: string; text: string; action: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-lg bg-surface px-6 py-10 text-center shadow-card">
-      <h2 className="text-xl font-bold">{title}</h2>
+      <h2 className="text-xl font-bold [overflow-wrap:anywhere]">{title}</h2>
       <p className="text-muted">{text}</p>
       <div className="mt-2">{action}</div>
     </div>

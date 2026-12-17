@@ -8,6 +8,7 @@ import { AppHeader } from "@/components/household/app-header";
 import { DemoResetProvider } from "@/components/household/demo-reset";
 import { TourProvider } from "@/components/tour/tour-provider";
 import { LiveUpdatesProvider } from "@/components/household/live-updates";
+import { InvitesProvider } from "@/components/household/invites";
 import { RequestsProvider } from "@/components/requests/requests-provider";
 import { Logo } from "@/components/ui/logo";
 import { ToastProvider } from "@/components/ui/toast";
@@ -45,7 +46,7 @@ async function HouseholdFrame({
     supabase.from("households").select("id, name, is_demo").eq("id", householdId).maybeSingle(),
     supabase
       .from("members")
-      .select("id, display_name, colour, account_id, demo_slot")
+      .select("id, display_name, colour, account_id, demo_slot, is_admin")
       .eq("household_id", householdId)
       .order("created_at")
       .order("colour"),
@@ -58,6 +59,7 @@ async function HouseholdFrame({
     colour: m.colour,
     accountId: m.account_id,
     demoSlot: m.demo_slot as DemoSlot | null,
+    isAdmin: m.is_admin,
   }));
 
   return (
@@ -71,8 +73,10 @@ async function HouseholdFrame({
           <ToastProvider>
             <DemoResetProvider>
               <TourProvider>
-                <AppHeader />
-                {children}
+                <InvitesProvider>
+                  <AppHeader />
+                  {children}
+                </InvitesProvider>
               </TourProvider>
             </DemoResetProvider>
           </ToastProvider>

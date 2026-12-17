@@ -2,20 +2,20 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import { HOUSEHOLDS_PATH, SIGN_IN_PATH } from "@/lib/auth/routes";
+import { HOUSEHOLDS_PATH } from "@/lib/auth/routes";
 import { TOUR_HOOK, viewingAsHook } from "@/lib/tour";
 import { useTour } from "@/components/tour/tour-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { Icon } from "@/components/ui/icons";
 import { Logo } from "@/components/ui/logo";
-import { button, iconButton, menuItem } from "@/components/ui/styles";
+import { button, menuItem } from "@/components/ui/styles";
+import { AccountMenu } from "@/components/account/account-menu";
 import { useActingMember } from "./acting-member";
 import { useDemoReset } from "./demo-reset";
 import { BottomNav, HeaderNav } from "./household-nav";
+import { InvitesButton } from "./invites";
 
-/** The app frame's header: a link back to the Households page, the Household name, the Demo label, "Viewing as" and sign out. */
+/** The app frame's header: a link back to the Households page, the Household name, the Demo label, "Viewing as", Invite (the Admin only) and the Account menu (Change password, Sign out). */
 export function AppHeader() {
   const { household } = useActingMember();
 
@@ -52,7 +52,8 @@ export function AppHeader() {
         </div>
         <HeaderNav />
         {household.isDemo && <ViewingAs />}
-        <SignOutButton />
+        <InvitesButton />
+        <AccountMenu />
       </header>
       <BottomNav />
     </>
@@ -163,28 +164,5 @@ function ViewingAs() {
         </div>
       )}
     </div>
-  );
-}
-
-/** Signs out and returns to the sign-in page. */
-export function SignOutButton() {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  return (
-    <button
-      type="button"
-      className={iconButton}
-      aria-label="Sign out"
-      title="Sign out"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        await createClient().auth.signOut();
-        router.replace(SIGN_IN_PATH);
-        router.refresh();
-      }}
-    >
-      <Icon name="signOut" />
-    </button>
   );
 }

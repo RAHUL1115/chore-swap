@@ -83,6 +83,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"invites": {
+                  Row: {
+                    "cancelled_at": string | null,"created_at": string,"created_by": string,"email": string,"expires_at": string,"household_id": string,"id": string,"token_hash": string,"used_at": string | null,"used_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancelled_at"?: string | null,"created_at"?: string,"created_by": string,"email": string,"expires_at"?: string,"household_id": string,"id"?: string,"token_hash": string,"used_at"?: string | null,"used_by"?: string | null
+                  }
+                  Update: {
+                    "cancelled_at"?: string | null,"created_at"?: string,"created_by"?: string,"email"?: string,"expires_at"?: string,"household_id"?: string,"id"?: string,"token_hash"?: string,"used_at"?: string | null,"used_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "invites_creator_in_household"
+      columns: ["household_id","created_by"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "invites_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"members": {
                   Row: {
                     "account_id": string | null,"colour": string,"created_at": string,"demo_slot": string | null,"display_name": string,"household_id": string,"id": string,"is_admin": boolean
@@ -159,7 +185,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "accept_swap":
+            "accept_invite":
+{ Args: { "p_token": string }; Returns: string
+                           },
+"accept_swap":
 { Args: { "p_actor": string,"p_request": string }; Returns: Json
                            },
 "add_chore":
@@ -174,8 +203,17 @@ isOneToOne: false
 "can_see_household":
 { Args: { "p_household": string }; Returns: boolean
                            },
+"cancel_invite":
+{ Args: { "p_actor": string,"p_invite": string }; Returns: undefined
+                           },
 "cancel_swap":
 { Args: { "p_actor": string,"p_request": string }; Returns: undefined
+                           },
+"create_household":
+{ Args: { "p_name": string }; Returns: string
+                           },
+"create_invite":
+{ Args: { "p_actor": string,"p_email": string }; Returns: Json
                            },
 "create_my_demo":
 { Args: { "p_today": string }; Returns: string
@@ -188,6 +226,12 @@ isOneToOne: false
                            },
 "edit_chore":
 { Args: { "p_actor": string,"p_chore": string,"p_due_date": string,"p_effort": number,"p_name": string,"p_notes": string,"p_room": string,"p_today": string }; Returns: undefined
+                           },
+"invite_preview":
+{ Args: { "p_token": string }; Returns: Json
+                           },
+"is_household_admin":
+{ Args: { "p_household": string }; Returns: boolean
                            },
 "request_swap":
 { Args: { "p_actor": string,"p_note"?: string,"p_offered_chore": string,"p_requested_chore": string }; Returns: string

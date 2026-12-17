@@ -4,9 +4,11 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
 import { householdsView } from "@/lib/household/households";
-import { SignOutButton } from "@/components/household/app-header";
+import { loadHouseholds } from "@/lib/household/load-households";
+import { AccountMenu } from "@/components/account/account-menu";
 import { HouseholdCards } from "@/components/households/household-cards";
 import { CreateDemo } from "@/components/households/create-demo";
+import { CreateHousehold } from "@/components/households/create-household";
 import { FormAlert } from "@/components/ui/field";
 import { Logo } from "@/components/ui/logo";
 
@@ -20,7 +22,7 @@ export default function HouseholdsPage() {
         <div className="flex-1">
           <Logo />
         </div>
-        <SignOutButton />
+        <AccountMenu />
       </header>
       <main id="main" className="mx-auto w-full max-w-narrow flex-1 px-4 pt-[18px] pb-12 md:px-8 md:pt-8">
         <h1 className="mb-5 text-[26px] leading-[34px] font-bold tracking-[-0.025em] md:mb-6 md:text-3xl md:leading-[38px]">
@@ -43,23 +45,20 @@ export default function HouseholdsPage() {
 async function HouseholdList() {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
-  if (!auth?.claims?.sub) redirect(SIGN_IN_PATH);
+  const accountId = auth?.claims?.sub;
+  if (!accountId) redirect(SIGN_IN_PATH);
 
-  const { data, error } = await supabase
-    .from("households")
-    .select("id, name, is_demo, members(count)")
-    .order("created_at");
-  if (error || !data) {
+  const households = await loadHouseholds(supabase, accountId, new Date());
+  if (!households) {
     return <FormAlert>We couldn&apos;t load your Households. Check your connection and reload the page.</FormAlert>;
   }
 
-  const view = householdsView(
-    data.map((h) => ({ id: h.id, name: h.name, isDemo: h.is_demo, memberCount: h.members[0]?.count ?? 0 })),
-  );
+  const view = householdsView(households);
   return (
     <div className="flex flex-col gap-6">
       {view.offerDemo && <CreateDemo />}
       <HouseholdCards cards={view.cards} />
+      <CreateHousehold />
     </div>
   );
 }

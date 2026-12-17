@@ -12,7 +12,7 @@ export function AuthCard({
   title: string;
   intro?: string;
   children: ReactNode;
-  footer: ReactNode;
+  footer?: ReactNode;
 }) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4 py-10">
@@ -24,7 +24,7 @@ export function AuthCard({
         {intro && <p className="mt-2 text-muted">{intro}</p>}
         <div className="mt-6">{children}</div>
       </div>
-      <p className="text-center text-muted">{footer}</p>
+      {footer && <p className="text-center text-muted">{footer}</p>}
     </main>
   );
 }
@@ -39,4 +39,11 @@ export function TextLink({ href, children }: { href: string; children: ReactNode
       {children}
     </Link>
   );
+}
+
+/** For a form used on the Invite page: the email is fixed, and what happens once signed in is up to the page. */
+export interface AuthFormProps {
+  inviteEmail?: string;
+  /** Replaces opening the Demo household. The form stays busy until it settles. */
+  onSignedIn?: () => Promise<void>;
 }

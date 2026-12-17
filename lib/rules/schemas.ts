@@ -14,6 +14,7 @@ export const INPUT_LIMITS = {
   effortMax: 3,
   swapNoteMax: 200,
   displayNameMax: 30,
+  householdNameMax: 60,
 } as const;
 
 /** Mirrors the chores.room check and private.clean_chore_fields. */

@@ -14,7 +14,11 @@ export type ActivityKind =
   | "swap_accepted"
   | "swap_declined"
   | "swap_cancelled"
-  | "demo_reset";
+  | "demo_reset"
+  | "household_created"
+  | "invite_created"
+  | "invite_cancelled"
+  | "member_joined";
 
 /** One Activity log row as read from the database. */
 export interface ActivityRow {
