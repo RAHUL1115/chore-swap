@@ -19,6 +19,7 @@ import {
   type SwapRequestView,
   type SwapTotals,
 } from "@/lib/requests";
+import { requestHook } from "@/lib/tour";
 import { RequestCard } from "./request-card";
 import { useRequests } from "./requests-provider";
 import { SwapAccepted } from "./swap-accepted";
@@ -185,6 +186,7 @@ export function RequestsScreen() {
                     type="button"
                     className={segment(tab === t)}
                     aria-pressed={tab === t}
+                    data-tour={`requests-tab-${t}`}
                     onClick={() => pickTab(t)}
                   >
                     {label}
@@ -217,6 +219,7 @@ export function RequestsScreen() {
                     highlighted={r.id === targetId}
                     busy={busy?.id === r.id ? busy.action : null}
                     refusal={refusals[r.id] ?? null}
+                    tourHook={household.isDemo ? requestHook(r, members) : null}
                     onAction={(action, from) => void act(r, action, from)}
                   />
                 ))

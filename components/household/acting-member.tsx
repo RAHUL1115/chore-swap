@@ -13,6 +13,8 @@ export interface HouseholdSummary {
 
 export interface ActingMemberValue {
   household: HouseholdSummary;
+  /** The signed-in Account. */
+  accountId: string;
   /** Every Member of the Household, in display order. */
   members: readonly HouseholdMember[];
   /** Who this tab acts as: pass `member.id` as `p_actor` to every writing function. */
@@ -99,8 +101,17 @@ export function ActingMemberProvider({
   const refetchAll = useCallback(() => setDataVersion((v) => v + 1), []);
 
   const value = useMemo<ActingMemberValue>(
-    () => ({ household, members, member, canSwitch: household.isDemo, setMemberId, dataVersion, refetchAll }),
-    [household, members, member, setMemberId, dataVersion, refetchAll],
+    () => ({
+      household,
+      accountId,
+      members,
+      member,
+      canSwitch: household.isDemo,
+      setMemberId,
+      dataVersion,
+      refetchAll,
+    }),
+    [household, accountId, members, member, setMemberId, dataVersion, refetchAll],
   );
 
   return <ActingMemberContext value={value}>{children}</ActingMemberContext>;

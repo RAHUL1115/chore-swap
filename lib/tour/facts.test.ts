@@ -75,6 +75,14 @@ describe("tour hooks on real controls", () => {
     expect(choreHooks(rows, members)).toEqual({ c2: "your-chores", c3: "ask-to-swap" });
   });
 
+  it("prefers a Chore of yours that's still to do, so ticking it makes sense", () => {
+    const rows = [
+      { chore: { id: "c1", name: "Grocery run", assigneeId: "m-you", done: true } },
+      { chore: { id: "c2", name: "Take out bins", assigneeId: "m-you", done: false } },
+    ];
+    expect(choreHooks(rows, members)).toEqual({ c2: "your-chores" });
+  });
+
   it("one Chore can carry both marks when your Clean bathroom comes first", () => {
     const rows = [{ chore: { id: "c3", name: "Clean bathroom", assigneeId: "m-you", done: false } }];
     expect(choreHooks(rows, members)).toEqual({ c3: "your-chores ask-to-swap" });

@@ -79,7 +79,7 @@ function words(name: string): Record<TourStepId, { title: string; text: string; 
     },
     "weekly-totals": {
       title: "Weekly totals",
-      text: "Each person's Chores add up to a Weekly total of Effort points. Solid is done and outlined is still to do, so you can see at a glance whether things are fair.",
+      text: "Everyone's Chores add up to a Weekly total of Effort points, split into done and still to do, so you can see at a glance whether things are fair.",
     },
     "your-chores": {
       title: "Your Chores",
@@ -103,7 +103,7 @@ function words(name: string): Record<TourStepId, { title: string; text: string; 
     "switch-to-dev": {
       title: "Play Dev",
       text: `In your demo you can act as anyone, so you can answer your own request.`,
-      todo: `Choose Dev under "Viewing as"`,
+      todo: `Open "Viewing as" (your name at the top) and choose Dev`,
     },
     "accept-as-dev": {
       title: "Accept as Dev",
@@ -116,7 +116,7 @@ function words(name: string): Record<TourStepId, { title: string; text: string; 
     },
     "where-next": {
       title: "You're all set",
-      text: "Reset demo puts the sample data back whenever you like, and Take the tour runs this again: both are in the Viewing as menu. Households lists every Household you're in.",
+      text: "Reset demo puts the sample data back whenever you like, and Take the tour runs this again: both are in the Viewing as menu. The Households link, top left, lists every Household you're in.",
     },
   };
 }

@@ -17,9 +17,12 @@ export function ChoreRow({
   busy,
   canRequestSwap,
   requestHref,
+  tourHook,
   onAction,
 }: {
   row: BoardRow;
+  /** Demo household: the guided tour's hook(s) on this row, space-separated. */
+  tourHook?: string;
   busy: boolean;
   /** T8 turns this on once the swap flow exists. */
   canRequestSwap: boolean;
@@ -33,7 +36,7 @@ export function ChoreRow({
   const who = assignee ? `${assignee.displayName}${isMine ? " (you)" : ""}` : "Unassigned";
 
   return (
-    <li className="flex items-center gap-1 py-2 pr-2 pl-1 md:gap-2 md:pr-3 md:pl-2">
+    <li data-tour={tourHook} className="flex items-center gap-1 py-2 pr-2 pl-1 md:gap-2 md:pr-3 md:pl-2">
       {canComplete ? (
         <button
           type="button"
@@ -127,6 +130,7 @@ export function ChoreRow({
         <button
           type="button"
           className={`${button.ghost} px-3 max-md:size-11 max-md:px-0`}
+          data-tour="swap-button"
           onClick={(e) => onAction("request-swap", e.currentTarget)}
           aria-label={isMine ? `Swap ${chore.name}` : `Ask to swap for ${chore.name}`}
         >
@@ -238,6 +242,7 @@ function RowMenu({
         ref={triggerRef}
         type="button"
         className={iconButton}
+        data-tour="chore-menu"
         aria-label={`More options for ${chore.name}`}
         aria-expanded={open}
         aria-controls={menuId}
@@ -249,6 +254,7 @@ function RowMenu({
       {open && (
         <div
           id={menuId}
+          data-tour-popover=""
           className="absolute top-[calc(100%+4px)] right-0 z-20 w-60 animate-up rounded-lg bg-surface p-2 shadow-popover"
         >
           {items.map((item) => (

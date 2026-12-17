@@ -40,12 +40,13 @@ export function placeCard(input: {
   card: { width: number; height: number };
   /** What the card sits next to; null for a step that points at nothing. */
   anchor: Rect | null;
-  /** What the card must not cover: the highlighted controls and any menu open from them. */
-  avoid: Rect | null;
+  /** What the card must not cover: each highlighted control and any menu open from them. */
+  avoid: readonly Rect[] | null;
 }): CardPlacement {
   const { viewport, phone, card, anchor } = input;
   if (!anchor) return phone ? { kind: "sheet", edge: "bottom", compact: false } : { kind: "center" };
-  const avoid = input.avoid ?? anchor;
+  const avoidRects = input.avoid?.length ? input.avoid : [anchor];
+  const covered = (r: Rect) => avoidRects.reduce((sum, a) => sum + overlap(r, a), 0);
 
   if (phone) {
     const band = (edge: "top" | "bottom", height: number): Rect => ({
@@ -57,7 +58,7 @@ export function placeCard(input: {
     for (const compact of [false, true]) {
       const height = compact ? COMPACT_HEIGHT : card.height;
       for (const edge of ["bottom", "top"] as const) {
-        if (overlap(band(edge, height), avoid) === 0) return { kind: "sheet", edge, compact };
+        if (covered(band(edge, height)) === 0) return { kind: "sheet", edge, compact };
       }
     }
     return { kind: "sheet", edge: "bottom", compact: true };
@@ -77,7 +78,7 @@ export function placeCard(input: {
   const fits = (p: { top: number; left: number }) =>
     p.top >= m && p.left >= m && p.top <= maxTop && p.left <= maxLeft;
   const asRect = (p: { top: number; left: number }): Rect => ({ ...p, width: card.width, height: card.height });
-  const clear = sides.find((p) => fits(p) && overlap(asRect(p), avoid) === 0 && overlap(asRect(p), anchor) === 0);
+  const clear = sides.find((p) => fits(p) && covered(asRect(p)) === 0 && overlap(asRect(p), anchor) === 0);
   if (clear) return { kind: "popover", ...clear };
 
   // Nowhere clear: the window corner that covers least, never the anchor if it can help it.
@@ -87,7 +88,7 @@ export function placeCard(input: {
     { top: m, left: maxLeft },
     { top: m, left: m },
   ];
-  const cost = (p: { top: number; left: number }) => overlap(asRect(p), avoid) + 10 * overlap(asRect(p), anchor);
+  const cost = (p: { top: number; left: number }) => covered(asRect(p)) + 10 * overlap(asRect(p), anchor);
   const best = corners.reduce((a, b) => (cost(b) < cost(a) ? b : a));
   return { kind: "popover", ...best };
 }

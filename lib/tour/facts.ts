@@ -76,7 +76,8 @@ interface HookRow {
 
 /**
  * `data-tour` hooks for board rows, by Chore id (space-separated when one row
- * has two): the first Chore of the "you" Demo member, and your unfinished
+ * has two): the first Chore of the "you" Demo member (one still to do if
+ * there is one), and your unfinished
  * Clean bathroom, the one the tour asks you to swap.
  */
 export function choreHooks(rows: readonly HookRow[], members: readonly FactsMember[]): Record<string, string> {
@@ -84,7 +85,8 @@ export function choreHooks(rows: readonly HookRow[], members: readonly FactsMemb
   const hooks: Record<string, string[]> = {};
   const add = (id: string, hook: string) => (hooks[id] ??= []).push(hook);
   const mine = rows.filter((r) => you && r.chore.assigneeId === you);
-  if (mine[0]) add(mine[0].chore.id, "your-chores");
+  const first = mine.find((r) => !r.chore.done) ?? mine[0];
+  if (first) add(first.chore.id, "your-chores");
   const swap = mine.find((r) => r.chore.name === "Clean bathroom" && !r.chore.done);
   if (swap) add(swap.chore.id, "ask-to-swap");
   return Object.fromEntries(Object.entries(hooks).map(([id, list]) => [id, list.join(" ")]));

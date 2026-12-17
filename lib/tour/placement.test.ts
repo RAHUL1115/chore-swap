@@ -14,7 +14,7 @@ describe("where the step card goes on desktop", () => {
 
   it("sits just below the highlighted control, centred on it", () => {
     const target = rect(500, 100, 200, 60);
-    expect(placeCard({ viewport: desktop, phone: false, card, anchor: target, avoid: target })).toEqual({
+    expect(placeCard({ viewport: desktop, phone: false, card, anchor: target, avoid: [target] })).toEqual({
       kind: "popover",
       top: 172,
       left: 420,
@@ -23,7 +23,7 @@ describe("where the step card goes on desktop", () => {
 
   it("goes above when there's no room below", () => {
     const target = rect(500, 600, 200, 60);
-    expect(placeCard({ viewport: desktop, phone: false, card, anchor: target, avoid: target })).toEqual({
+    expect(placeCard({ viewport: desktop, phone: false, card, anchor: target, avoid: [target] })).toEqual({
       kind: "popover",
       top: 348,
       left: 420,
@@ -32,13 +32,13 @@ describe("where the step card goes on desktop", () => {
 
   it("stays inside the window near its edge", () => {
     const target = rect(1180, 14, 84, 44);
-    const placed = placeCard({ viewport: desktop, phone: false, card, anchor: target, avoid: target });
+    const placed = placeCard({ viewport: desktop, phone: false, card, anchor: target, avoid: [target] });
     expect(placed).toEqual({ kind: "popover", top: 70, left: 1280 - 16 - 360 });
   });
 
   it("never covers an open menu under the control", () => {
     const withMenu = rect(904, 14, 296, 420);
-    expect(placeCard({ viewport: desktop, phone: false, card, anchor: withMenu, avoid: withMenu })).toEqual({
+    expect(placeCard({ viewport: desktop, phone: false, card, anchor: withMenu, avoid: [withMenu] })).toEqual({
       kind: "popover",
       top: 446,
       left: 872,
@@ -48,10 +48,27 @@ describe("where the step card goes on desktop", () => {
   it("when no side is clear, takes the window corner that covers least of the target and none of its buttons", () => {
     const requestCard = rect(240, 100, 800, 500);
     const buttons = rect(260, 540, 300, 44);
-    expect(placeCard({ viewport: desktop, phone: false, card, anchor: buttons, avoid: requestCard })).toEqual({
+    expect(placeCard({ viewport: desktop, phone: false, card, anchor: buttons, avoid: [requestCard] })).toEqual({
       kind: "popover",
       top: 544,
       left: 904,
+    });
+  });
+
+  it("keeps clear of each highlighted control, not the space between them", () => {
+    const link = rect(820, 8, 120, 56);
+    const panel = rect(880, 100, 370, 570);
+    const both = rect(820, 8, 430, 662);
+    expect(placeCard({ viewport: desktop, phone: false, card, anchor: both, avoid: [link, panel] })).toEqual({
+      kind: "popover",
+      top: 219,
+      left: 820 - 12 - 360,
+    });
+    // Below the link would cover the panel, so it goes beside the link instead.
+    expect(placeCard({ viewport: desktop, phone: false, card, anchor: link, avoid: [link, panel] })).toEqual({
+      kind: "popover",
+      top: 16,
+      left: 820 - 12 - 360,
     });
   });
 });
@@ -59,7 +76,7 @@ describe("where the step card goes on desktop", () => {
 describe("where the step card goes on a phone", () => {
   it("is a card at the bottom of the screen", () => {
     const target = rect(16, 200, 358, 120);
-    expect(placeCard({ viewport: phone, phone: true, card: sheet, anchor: target, avoid: target })).toEqual({
+    expect(placeCard({ viewport: phone, phone: true, card: sheet, anchor: target, avoid: [target] })).toEqual({
       kind: "sheet",
       edge: "bottom",
       compact: false,
@@ -68,7 +85,7 @@ describe("where the step card goes on a phone", () => {
 
   it("moves to the top when the control is at the bottom, like the tab bar", () => {
     const tab = rect(130, 770, 120, 52);
-    expect(placeCard({ viewport: phone, phone: true, card: sheet, anchor: tab, avoid: tab })).toEqual({
+    expect(placeCard({ viewport: phone, phone: true, card: sheet, anchor: tab, avoid: [tab] })).toEqual({
       kind: "sheet",
       edge: "top",
       compact: false,
@@ -77,7 +94,7 @@ describe("where the step card goes on a phone", () => {
 
   it("shrinks to a slim bar when the full card would cover the control at either end", () => {
     const tall = rect(16, 100, 358, 640);
-    expect(placeCard({ viewport: phone, phone: true, card: sheet, anchor: tall, avoid: tall })).toEqual({
+    expect(placeCard({ viewport: phone, phone: true, card: sheet, anchor: tall, avoid: [tall] })).toEqual({
       kind: "sheet",
       edge: "bottom",
       compact: true,

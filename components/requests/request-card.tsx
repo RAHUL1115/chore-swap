@@ -35,9 +35,12 @@ export function RequestCard({
   highlighted,
   busy,
   refusal,
+  tourHook,
   onAction,
 }: {
   request: SwapRequestView;
+  /** Demo household: the guided tour's hook on this card. */
+  tourHook?: string | null;
   me: string | null;
   names: MemberNames;
   members: readonly HouseholdMember[];
@@ -84,6 +87,7 @@ export function RequestCard({
       id={`request-${r.id}`}
       tabIndex={-1}
       aria-labelledby={titleId}
+      data-tour={tourHook ?? undefined}
       className={`flex scroll-mt-24 flex-col gap-4 rounded-lg bg-surface p-5 shadow-card ${
         highlighted ? "inset-shadow-ring-selected" : ""
       }`}
@@ -128,7 +132,7 @@ export function RequestCard({
       {card.outcome && <p className="font-semibold">{card.outcome}</p>}
 
       {totals && (
-        <section aria-label={card.previewTitle} className="flex flex-col gap-3">
+        <section aria-label={card.previewTitle} data-tour="request-preview" className="flex flex-col gap-3">
           <h4 className="font-bold">{card.previewTitle}</h4>
           <TotalsPreview rows={totals} ringed />
         </section>
@@ -145,7 +149,7 @@ export function RequestCard({
       )}
 
       {pending && r.recipientId === me && (
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3" data-tour="request-actions">
           <button
             type="button"
             className={`${button.primary} max-w-70 flex-1`}

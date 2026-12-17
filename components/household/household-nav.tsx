@@ -8,6 +8,8 @@ import { needsReplyLabel } from "@/lib/requests";
 import { useActingMember } from "./acting-member";
 
 interface NavItem {
+  /** The guided tour's hook on this link. */
+  tour: string;
   href: string;
   label: string;
   icon: IconName;
@@ -23,9 +25,9 @@ function useNavItems(): { items: NavItem[]; current: string; boardHref: string }
     boardHref: base,
     current: pathname.replace(/\/$/, ""),
     items: [
-      { href: base, label: "Board", icon: "board" },
-      { href: `${base}/requests`, label: "Requests", icon: "inbox", count: needsReply },
-      { href: `${base}/activity`, label: "Activity", icon: "hist" },
+      { tour: "board-link", href: base, label: "Board", icon: "board" },
+      { tour: "requests-link", href: `${base}/requests`, label: "Requests", icon: "inbox", count: needsReply },
+      { tour: "activity-link", href: `${base}/activity`, label: "Activity", icon: "hist" },
     ],
   };
 }
@@ -53,6 +55,7 @@ export function HeaderNav() {
           <Link
             key={item.href}
             href={item.href}
+            data-tour={item.tour}
             aria-current={active ? "page" : undefined}
             className={`inline-flex min-h-11 items-center gap-2 rounded-sm px-3.5 text-sm font-semibold transition-[background] duration-(--duration-hover) ${
               active ? "bg-primary-tint text-primary" : "text-muted hover:bg-subtle hover:text-ink"
@@ -84,6 +87,7 @@ export function BottomNav() {
           <Link
             key={item.href}
             href={item.href}
+            data-tour={item.tour}
             aria-current={active ? "page" : undefined}
             className={`relative flex h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-xs font-semibold ${
               active ? "bg-primary-tint text-primary" : "text-muted"

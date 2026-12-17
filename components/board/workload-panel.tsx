@@ -34,7 +34,7 @@ export function WorkloadPanel({
   const heading = `Effort ${weekLabel.toLowerCase()}`;
 
   return (
-    <section aria-label={heading} className="rounded-lg bg-surface p-5 shadow-card">
+    <section aria-label={heading} data-tour="weekly-totals" className="rounded-lg bg-surface p-5 shadow-card">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold">{heading}</h2>
         <button

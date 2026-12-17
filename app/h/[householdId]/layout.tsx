@@ -5,6 +5,8 @@ import { SIGN_IN_PATH } from "@/lib/auth/routes";
 import { ActingMemberProvider, type HouseholdMember } from "@/components/household/acting-member";
 import type { DemoSlot } from "@/lib/household/acting-member";
 import { AppHeader } from "@/components/household/app-header";
+import { DemoResetProvider } from "@/components/household/demo-reset";
+import { TourProvider } from "@/components/tour/tour-provider";
 import { LiveUpdatesProvider } from "@/components/household/live-updates";
 import { RequestsProvider } from "@/components/requests/requests-provider";
 import { Logo } from "@/components/ui/logo";
@@ -67,8 +69,12 @@ async function HouseholdFrame({
       <LiveUpdatesProvider householdId={household.id}>
         <RequestsProvider>
           <ToastProvider>
-            <AppHeader />
-            {children}
+            <DemoResetProvider>
+              <TourProvider>
+                <AppHeader />
+                {children}
+              </TourProvider>
+            </DemoResetProvider>
           </ToastProvider>
         </RequestsProvider>
       </LiveUpdatesProvider>
