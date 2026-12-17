@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
 import { ActingMemberProvider, type HouseholdMember } from "@/components/household/acting-member";
 import { AppHeader } from "@/components/household/app-header";
+import { LiveUpdatesProvider } from "@/components/household/live-updates";
 import { Logo } from "@/components/ui/logo";
 
 /**
@@ -59,8 +60,10 @@ async function HouseholdFrame({
       members={members}
       accountId={accountId}
     >
-      <AppHeader />
-      {children}
+      <LiveUpdatesProvider householdId={household.id}>
+        <AppHeader />
+        {children}
+      </LiveUpdatesProvider>
     </ActingMemberProvider>
   );
 }

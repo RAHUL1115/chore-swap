@@ -1,0 +1,214 @@
+"use client";
+
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useRouter } from "next/navigation";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/client";
+import { connectionNotice, initialConnection, nextConnection } from "@/lib/live/connection";
+import { latestOnly } from "@/lib/live/latest-only";
+import { Icon } from "@/components/ui/icons";
+
+/** Re-fetches one screen's data. Resolves to false if the load failed. */
+export type Refetch = () => Promise<boolean>;
+
+interface LiveUpdates {
+  register: (refetch: Refetch) => () => void;
+}
+
+const LiveUpdatesContext = createContext<LiveUpdates | null>(null);
+
+// Coalesce the burst of events one save causes (e.g. chore + activity rows).
+const DEBOUNCE_MS = 150;
+// supabase.channel() reuses a channel with the same topic, so every
+// subscription gets its own topic (React may subscribe again before the old
+// channel has finished closing).
+let subscriptionCount = 0;
+
+/**
+ * Live updates for one Household: a single Realtime subscription on chores,
+ * swap requests, activity and members, filtered to the Household. Any change
+ * re-fetches every screen that registered with `useLiveRefetch`. Also
+ * re-fetches after subscribing, after reconnecting and when the window
+ * regains focus, and shows a connection-lost message with Retry.
+ */
+export function LiveUpdatesProvider({ householdId, children }: { householdId: string; children: ReactNode }) {
+  const router = useRouter();
+  const refetchers = useRef(new Set<Refetch>());
+  const [connection, dispatch] = useReducer(nextConnection, initialConnection);
+  // Bumped to drop the channel and subscribe again (Retry, back online).
+  const [attempt, setAttempt] = useState(0);
+
+  const refetchAll = useCallback(async () => {
+    const results = await Promise.all([...refetchers.current].map((refetch) => refetch().catch(() => false)));
+    dispatch({ type: "refetched", ok: results.every(Boolean) });
+  }, []);
+
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const scheduleRefetch = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void refetchAll(), DEBOUNCE_MS);
+  }, [refetchAll]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  useEffect(() => {
+    const supabase = createClient();
+    const filter = `household_id=eq.${householdId}`;
+    let active = true;
+    let channel: RealtimeChannel | null = null;
+
+    void (async () => {
+      // Join with the signed-in session's token. Without it the channel can
+      // join as anon before the session is loaded from cookies, and row-level
+      // security then hides every change.
+      await supabase.realtime.setAuth().catch(() => {});
+      if (!active) return;
+      channel = supabase
+        .channel(`household:${householdId}:${++subscriptionCount}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "chores", filter }, scheduleRefetch)
+        .on("postgres_changes", { event: "*", schema: "public", table: "swap_requests", filter }, scheduleRefetch)
+        .on("postgres_changes", { event: "*", schema: "public", table: "activity", filter }, scheduleRefetch)
+        .on("postgres_changes", { event: "*", schema: "public", table: "members", filter }, () => {
+          // The Member list comes from the server-rendered frame.
+          router.refresh();
+          scheduleRefetch();
+        })
+        .subscribe((status) => {
+          if (!active) return;
+          if (status === "SUBSCRIBED") {
+            dispatch({ type: "subscribed" });
+            void refetchAll();
+          } else {
+            // CHANNEL_ERROR, TIMED_OUT or CLOSED: Realtime retries by itself
+            // and reports SUBSCRIBED again once it's back.
+            dispatch({ type: "disconnected" });
+          }
+        });
+    })();
+
+    return () => {
+      active = false;
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [householdId, attempt, router, scheduleRefetch, refetchAll]);
+
+  const retry = useCallback(() => {
+    dispatch({ type: "retry" });
+    setAttempt((a) => a + 1);
+    void refetchAll();
+  }, [refetchAll]);
+
+  useEffect(() => {
+    const onFocus = () => void refetchAll();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refetchAll();
+    };
+    const onOffline = () => dispatch({ type: "offline" });
+    const onOnline = () => {
+      dispatch({ type: "online" });
+      setAttempt((a) => a + 1);
+      void refetchAll();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [refetchAll]);
+
+  const value = useMemo<LiveUpdates>(
+    () => ({
+      register: (refetch) => {
+        refetchers.current.add(refetch);
+        return () => void refetchers.current.delete(refetch);
+      },
+    }),
+    [],
+  );
+
+  const notice = connectionNotice(connection);
+  return (
+    <LiveUpdatesContext value={value}>
+      {children}
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 top-[68px] z-30 flex justify-center px-3 md:top-20"
+      >
+        {notice && (
+          <div className="pointer-events-auto flex min-h-14 w-full max-w-[min(560px,100%)] items-center gap-3 rounded-lg bg-danger-tint py-1.5 pr-1.5 pl-[18px] text-sm font-semibold text-danger shadow-toast inset-shadow-ring-danger">
+            <Icon name="alert" />
+            <p className="flex-1">
+              {notice.kind === "lost"
+                ? "Connection lost. What you see may be out of date, and we'll check again before showing anything as saved."
+                : "Reconnecting and checking for changes…"}
+            </p>
+            {notice.canRetry && (
+              <button
+                type="button"
+                onClick={retry}
+                className="min-h-11 flex-none rounded-sm px-3 font-bold text-danger hover:bg-danger/10"
+              >
+                Try again
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </LiveUpdatesContext>
+  );
+}
+
+/**
+ * Registers a screen's re-fetch with live updates. One line per screen:
+ * `useLiveRefetch(refetch)`. Keep `refetch` stable (useCallback) and make it
+ * resolve to false when the load fails.
+ */
+export function useLiveRefetch(refetch: Refetch) {
+  const live = use(LiveUpdatesContext);
+  useEffect(() => live?.register(refetch), [live, refetch]);
+}
+
+export type LiveDataState<T> =
+  | { status: "loading"; data: null }
+  | { status: "error"; data: T | null }
+  | { status: "ready"; data: T };
+
+/**
+ * Loads a screen's data and keeps it live: runs `load` on mount, whenever
+ * `load` or `dataVersion` changes (switching Demo member, Reset demo) and on
+ * every live update. Older responses never overwrite newer ones; a failed
+ * re-fetch keeps the last good data. Keep `load` stable (useCallback).
+ */
+export function useLiveData<T>(load: () => Promise<T>, dataVersion: number) {
+  const [state, setState] = useState<LiveDataState<T>>({ status: "loading", data: null });
+  const [run] = useState(() =>
+    latestOnly<T>(
+      (data) => setState({ status: "ready", data }),
+      () => setState((s) => ({ status: "error", data: s.data })),
+    ),
+  );
+  const refetch = useCallback(() => run(load), [run, load]);
+
+  useEffect(() => {
+    // Loading from an effect is the point here: the data lives in the browser's Supabase session.
+    void refetch();
+  }, [refetch, dataVersion]);
+  useLiveRefetch(refetch);
+
+  return { ...state, refetch };
+}
