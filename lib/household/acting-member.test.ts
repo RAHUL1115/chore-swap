@@ -1,31 +1,32 @@
 import { describe, expect, it } from "vitest";
 import { pickActingMember, type HouseholdMember } from "./acting-member";
 
-const maya: HouseholdMember = { id: "m-maya", displayName: "Maya", colour: "m1", accountId: null };
-const dev: HouseholdMember = { id: "m-dev", displayName: "Dev", colour: "m2", accountId: null };
-const priya: HouseholdMember = { id: "m-priya", displayName: "Priya", colour: "m3", accountId: null };
-const sam: HouseholdMember = { id: "m-sam", displayName: "Sam", colour: "m4", accountId: null };
-const demoMembers = [dev, priya, maya, sam];
+// The "you" Demo member carries the owner's name, which can be anything, even "Dev".
+const you: HouseholdMember = { id: "m-you", displayName: "Dev", colour: "m1", accountId: null, demoSlot: "you" };
+const dev: HouseholdMember = { id: "m-dev", displayName: "Dev", colour: "m2", accountId: null, demoSlot: "dev" };
+const priya: HouseholdMember = { id: "m-priya", displayName: "Priya", colour: "m3", accountId: null, demoSlot: "priya" };
+const sam: HouseholdMember = { id: "m-sam", displayName: "Sam", colour: "m4", accountId: null, demoSlot: "sam" };
+const demoMembers = [dev, priya, you, sam];
 
 describe("pickActingMember in a Demo household", () => {
-  it("views as Maya when this tab hasn't chosen anyone", () => {
-    expect(pickActingMember({ isDemo: true, members: demoMembers, accountId: "acc-1", chosenId: null })).toBe(maya);
+  it("views as the \"you\" Demo member when this tab hasn't chosen anyone", () => {
+    expect(pickActingMember({ isDemo: true, members: demoMembers, accountId: "acc-1", chosenId: null })).toBe(you);
   });
 
   it("views as the Demo member this tab chose", () => {
     expect(pickActingMember({ isDemo: true, members: demoMembers, accountId: "acc-1", chosenId: "m-dev" })).toBe(dev);
   });
 
-  it("falls back to Maya when the chosen id isn't a Member of this Household", () => {
+  it("falls back to the \"you\" Demo member when the chosen id isn't a Member of this Household", () => {
     expect(
       pickActingMember({ isDemo: true, members: demoMembers, accountId: "acc-1", chosenId: "m-from-elsewhere" }),
-    ).toBe(maya);
+    ).toBe(you);
   });
 });
 
 describe("pickActingMember in a real Household", () => {
-  const me: HouseholdMember = { id: "m-me", displayName: "Rahul", colour: "m1", accountId: "acc-me" };
-  const flatmate: HouseholdMember = { id: "m-flat", displayName: "Maya", colour: "m2", accountId: "acc-flat" };
+  const me: HouseholdMember = { id: "m-me", displayName: "Rahul", colour: "m1", accountId: "acc-me", demoSlot: null };
+  const flatmate: HouseholdMember = { id: "m-flat", displayName: "Maya", colour: "m2", accountId: "acc-flat", demoSlot: null };
 
   it("always acts as the person's own Member, whatever the tab chose", () => {
     expect(

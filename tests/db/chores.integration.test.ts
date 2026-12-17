@@ -56,7 +56,7 @@ describe("Chore functions", () => {
   let household: string;
   let otherHousehold: string;
   const member: Record<string, string> = {};
-  let otherMaya: string;
+  let otherYou: string;
 
   beforeAll(async () => {
     owner = await createTestAccount("Olive");
@@ -66,7 +66,7 @@ describe("Chore functions", () => {
     const { data } = await owner.client.from("members").select("id, display_name").eq("household_id", household);
     for (const m of data!) member[m.display_name] = m.id;
     const theirs = await other.client.from("members").select("id, display_name").eq("household_id", otherHousehold);
-    otherMaya = theirs.data!.find((m) => m.display_name === "Maya")!.id;
+    otherYou = theirs.data!.find((m) => m.display_name === "Oscar")!.id;
   });
 
   afterAll(async () => {
@@ -103,7 +103,7 @@ describe("Chore functions", () => {
 
   function add(args: Record<string, unknown>, client: SupabaseClient = c()) {
     return client.rpc("add_chore", {
-      p_actor: member.Maya,
+      p_actor: member.Olive,
       p_today: today,
       p_name: "Clean hob",
       p_due_date: addDays(thisMonday, 2),
@@ -135,16 +135,16 @@ describe("Chore functions", () => {
       expect(await lastActivity()).toMatchObject({
         kind: "chore_added",
         chore_id: id,
-        actor_member_id: member.Maya,
+        actor_member_id: member.Olive,
         actor_account_id: owner.id,
-        summary: "Maya added Clean hob",
+        summary: "Olive added Clean hob",
       });
     });
 
     it("can assign the new Chore straight away, and blank Room and notes become empty", async () => {
       const id = await added({ p_name: "Iron shirts", p_assignee: member.Priya, p_room: "", p_notes: "   " });
       expect(await chore(id)).toMatchObject({ assignee_id: member.Priya, room: null, notes: null });
-      expect((await lastActivity()).summary).toBe("Maya added Iron shirts for Priya");
+      expect((await lastActivity()).summary).toBe("Olive added Iron shirts for Priya");
     });
 
     it("accepts due dates from this Monday to next Sunday only", async () => {
@@ -163,7 +163,7 @@ describe("Chore functions", () => {
         [{ p_room: "Garage" }, "invalid_room"],
         [{ p_effort: 0 }, "invalid_effort"],
         [{ p_effort: 4 }, "invalid_effort"],
-        [{ p_assignee: otherMaya }, "invalid_assignee"],
+        [{ p_assignee: otherYou }, "invalid_assignee"],
         [{ p_today: addDays(today, 3) }, "invalid_today"],
       ];
       for (const [args, code] of cases) {
@@ -178,13 +178,13 @@ describe("Chore functions", () => {
     });
 
     it("refuses to act as someone the caller can't act as", async () => {
-      expect((await add({ p_actor: otherMaya })).error?.message).toBe("not_allowed");
+      expect((await add({ p_actor: otherYou })).error?.message).toBe("not_allowed");
       expect((await add({}, anonClient())).error).not.toBeNull();
     });
   });
 
   describe("assign_chore", () => {
-    const assign = (choreId: string, assignee: string, actor = member.Maya) =>
+    const assign = (choreId: string, assignee: string, actor = member.Olive) =>
       c().rpc("assign_chore", { p_actor: actor, p_chore: choreId, p_assignee: assignee });
 
     it("assigns an Unassigned chore to anyone and logs it", async () => {
@@ -194,8 +194,8 @@ describe("Chore functions", () => {
       expect(await lastActivity()).toMatchObject({
         kind: "chore_assigned",
         chore_id: id,
-        actor_member_id: member.Maya,
-        summary: "Maya assigned Clean fridge to Priya",
+        actor_member_id: member.Olive,
+        summary: "Olive assigned Clean fridge to Priya",
         changes: { assignee_id: { old: null, new: member.Priya } },
       });
     });
@@ -225,13 +225,13 @@ describe("Chore functions", () => {
 
     it("refuses a Member of another Household and someone else's Chore", async () => {
       const id = await added();
-      expect((await assign(id, otherMaya)).error?.message).toBe("invalid_assignee");
+      expect((await assign(id, otherYou)).error?.message).toBe("invalid_assignee");
       const theirs = await other.client.rpc("add_chore", {
-        p_actor: otherMaya, p_today: today, p_name: "Theirs", p_due_date: today, p_effort: 1,
+        p_actor: otherYou, p_today: today, p_name: "Theirs", p_due_date: today, p_effort: 1,
       });
-      expect((await assign(theirs.data as string, member.Maya)).error?.message).toBe("chore_not_found");
+      expect((await assign(theirs.data as string, member.Olive)).error?.message).toBe("chore_not_found");
       expect((await other.client.rpc("assign_chore", {
-        p_actor: otherMaya, p_chore: id, p_assignee: otherMaya,
+        p_actor: otherYou, p_chore: id, p_assignee: otherYou,
       })).error?.message).toBe("chore_not_found");
     });
   });
@@ -269,7 +269,7 @@ describe("Chore functions", () => {
     it("refuses anyone but the Assignee, including on an Unassigned chore", async () => {
       const id = await added({ p_assignee: member.Priya });
       const before = await activityCount();
-      expect((await setDone(id, true, member.Maya)).error?.message).toBe("not_assignee");
+      expect((await setDone(id, true, member.Olive)).error?.message).toBe("not_assignee");
       expect((await chore(id)).done).toBe(false);
 
       await setDone(id, true, member.Priya);
@@ -277,7 +277,7 @@ describe("Chore functions", () => {
       expect((await chore(id)).done).toBe(true);
 
       const open = await added();
-      expect((await setDone(open, true, member.Maya)).error?.message).toBe("not_assignee");
+      expect((await setDone(open, true, member.Olive)).error?.message).toBe("not_assignee");
       expect(await activityCount()).toBe(before + 2);
     });
   });
@@ -364,7 +364,7 @@ describe("Chore functions", () => {
         [{ p_due_date: addDays(thisMonday, 14) }, "due_outside_range"],
         [{ p_due_date: addDays(thisMonday, -1) }, "due_outside_range"],
         [{ p_today: addDays(today, -3) }, "invalid_today"],
-        [{ p_actor: otherMaya }, "not_allowed"],
+        [{ p_actor: otherYou }, "not_allowed"],
       ];
       for (const [args, code] of cases) {
         expect((await edit(id, args)).error?.message, JSON.stringify(args)).toBe(code);
@@ -427,14 +427,14 @@ describe("Chore functions", () => {
       })).error?.message).toBe("chore_deleted");
       expect((await c().rpc("set_done", { p_actor: member.Priya, p_chore: id, p_done: true })).error?.message)
         .toBe("chore_deleted");
-      expect((await c().rpc("assign_chore", { p_actor: member.Maya, p_chore: open, p_assignee: member.Maya }))
+      expect((await c().rpc("assign_chore", { p_actor: member.Olive, p_chore: open, p_assignee: member.Olive }))
         .error?.message).toBe("chore_deleted");
       expect(await activityCount()).toBe(before);
     });
 
     it("refuses someone else's Chore", async () => {
       const id = await added();
-      const result = await other.client.rpc("delete_chore", { p_actor: otherMaya, p_chore: id });
+      const result = await other.client.rpc("delete_chore", { p_actor: otherYou, p_chore: id });
       expect(result.error?.message).toBe("chore_not_found");
       expect((await chore(id)).deleted_at).toBeNull();
     });
@@ -498,7 +498,7 @@ describe("Chore functions", () => {
     it("refuses a Chore in someone else's demo", async () => {
       const id = await added();
       await c().rpc("delete_chore", { p_actor: member.Sam, p_chore: id });
-      const result = await restore(id, otherMaya, other.client);
+      const result = await restore(id, otherYou, other.client);
       expect(result.error?.message).toBe("chore_not_found");
       expect((await chore(id)).deleted_at).not.toBeNull();
     });
@@ -521,7 +521,7 @@ describe("Chore functions", () => {
       const calls = [
         add({ p_name: "Sneak" }, s),
         s.rpc("edit_chore", {
-          p_actor: member.Maya,
+          p_actor: member.Olive,
           p_today: today,
           p_chore: id,
           p_name: "Sneak",
@@ -530,7 +530,7 @@ describe("Chore functions", () => {
           p_room: null,
           p_notes: null,
         }),
-        s.rpc("assign_chore", { p_actor: member.Maya, p_chore: id, p_assignee: member.Maya }),
+        s.rpc("assign_chore", { p_actor: member.Olive, p_chore: id, p_assignee: member.Olive }),
         s.rpc("set_done", { p_actor: member.Sam, p_chore: id, p_done: true }),
         s.rpc("delete_chore", { p_actor: member.Sam, p_chore: id }),
         s.rpc("restore_chore", { p_actor: member.Sam, p_chore: id }),

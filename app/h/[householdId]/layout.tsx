@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
 import { ActingMemberProvider, type HouseholdMember } from "@/components/household/acting-member";
+import type { DemoSlot } from "@/lib/household/acting-member";
 import { AppHeader } from "@/components/household/app-header";
 import { LiveUpdatesProvider } from "@/components/household/live-updates";
 import { RequestsProvider } from "@/components/requests/requests-provider";
@@ -42,7 +43,7 @@ async function HouseholdFrame({
     supabase.from("households").select("id, name, is_demo").eq("id", householdId).maybeSingle(),
     supabase
       .from("members")
-      .select("id, display_name, colour, account_id")
+      .select("id, display_name, colour, account_id, demo_slot")
       .eq("household_id", householdId)
       .order("created_at")
       .order("colour"),
@@ -54,6 +55,7 @@ async function HouseholdFrame({
     displayName: m.display_name,
     colour: m.colour,
     accountId: m.account_id,
+    demoSlot: m.demo_slot as DemoSlot | null,
   }));
 
   return (
