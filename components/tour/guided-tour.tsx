@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useDemoReset } from "@/components/household/demo-reset";
 import { Icon } from "@/components/ui/icons";
 import { button } from "@/components/ui/styles";
@@ -115,7 +115,8 @@ const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: r
  * The tour on screen: the dimmed backdrop with the highlighted controls cut
  * out and ringed, and the step card (a popover beside the control on desktop,
  * a card at the bottom or top of a phone). Focus moves to each step; Tab
- * stays within the card and the highlighted controls; Escape asks to skip.
+ * stays within the card and the highlighted controls; Escape asks to skip
+ * (on the last step it finishes).
  */
 export function GuidedTour({
   shown: progress,
@@ -262,16 +263,18 @@ export function GuidedTour({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stepKey, hidden]);
 
-  // Keyboard: Tab cycles through the card and the highlighted controls; Escape asks to skip.
+  const finishNow = useEffectEvent(() => onFinish(false));
+  // Keyboard: Tab cycles through the card and the highlighted controls; Escape asks to skip, or finishes on the last step.
   useEffect(() => {
     if (hidden) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         // An open menu or list closes first; the tour is next.
         if (e.defaultPrevented || visibleMatch('[aria-expanded="true"]')) return;
-        if (last) return;
         e.preventDefault();
-        setConfirmSkip((c) => !c);
+        // On the last step there's nothing left to skip: Escape finishes.
+        if (last) finishNow();
+        else setConfirmSkip((c) => !c);
         return;
       }
       if (e.key !== "Tab" || !card.current) return;
