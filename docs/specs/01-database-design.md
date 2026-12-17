@@ -89,3 +89,18 @@ Plain SQL in `supabase/migrations/` (`<timestamp>_name.sql`), applied with `npm 
 - The `you` Demo member's display name is the owner's `display_name` from user metadata (trimmed to 30 characters; "You" if missing).
 - A migration fills `demo_slot` for existing demos: Maya → `you` (renamed to the owner's display name), then Dev, Priya and Sam.
 - On-screen wording says "Households", never "homes" (glossary).
+
+## Spec 2 decisions (17 Dec 2026)
+
+- **`create_household(p_name)`** is the second exception to "acting Member only" (no Member exists yet). It creates a real Household (name 1–60, trimmed), makes the caller its only Member with `is_admin = true` and their display name (user metadata, trimmed to 30; email's local part if missing), writes `household_created` and returns the Household id.
+- **`invites`**: `id`, `household_id`, `email` (lower-cased, trimmed), `token_hash` (SHA-256 of 32 random bytes, unique), `created_by` (Member), `created_at`, `expires_at` (7 days), `used_at`, `used_by` (Account), `cancelled_at`.
+  - Only the Admin of the Household can read its Invites. Nobody can read `token_hash` (column privileges exclude it).
+  - The raw token appears only in `create_invite`'s return value; the link is `/invite/<token>`.
+- **`create_invite(p_actor, p_email)`**: Admin only, real Households only. A new Invite cancels any earlier pending Invite for the same email in that Household. Inviting an email that already belongs to a Member raises `already_member`. Returns the Invite id and the token.
+- **`cancel_invite(p_actor, p_invite)`**: Admin only. Cancelling an Invite that is no longer pending does nothing.
+- **`invite_preview(p_token)`**: callable by anyone, including signed-out visitors. Returns the status (`valid`, `used`, `cancelled`, `expired`, `unknown`), the Household name, the email and the inviter's name. Nothing for `unknown`.
+- **`accept_invite(p_token)`**: under the Household lock, checks the Invite and that the signed-in Account's email matches. Errors: `invite_not_found`, `invite_used`, `invite_cancelled`, `invite_expired`, `wrong_email`. Adds the caller as a Member with their display name, marks the Invite used, writes `member_joined` and returns the Household id. If the caller is already a Member, it marks the Invite used and adds nothing.
+- **Member colours**: four more palette colours (m5–m8) matched to the design. Real Members get them in joining order, starting again at m1 after the 8th. No limit on Members.
+- **Activity kinds** added: `household_created`, `invite_created`, `invite_cancelled`, `member_joined`. Summaries may name the invited email ("Rahul invited sam@example.com"); tokens never appear.
+- **Realtime**: `invites` is added to the publication.
+- **Landing (not database)**: after sign-in, open the Household used last in this browser; otherwise the Demo household. `/` still redirects to the Households page.
