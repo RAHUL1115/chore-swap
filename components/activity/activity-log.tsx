@@ -1,0 +1,161 @@
+"use client";
+
+import { useCallback, useMemo } from "react";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+import { useActingMember } from "@/components/household/acting-member";
+import { useLiveData } from "@/components/household/live-updates";
+import { Avatar } from "@/components/ui/avatar";
+import { FormAlert } from "@/components/ui/field";
+import { Icon, type IconName } from "@/components/ui/icons";
+import { button } from "@/components/ui/styles";
+import { activityEntry, groupByDay, type ActivityEntry, type ActivityRow } from "@/lib/activity/activity";
+
+// Enough for any Demo household; older entries stay in the database.
+const LIMIT = 200;
+
+async function load(householdId: string): Promise<ActivityRow[]> {
+  // Row-level security limits the read to Households this person can see.
+  const { data, error } = await createClient()
+    .from("activity")
+    .select("id, kind, summary, changes, snapshot, actor_member_id, created_at")
+    .eq("household_id", householdId)
+    .order("id", { ascending: false })
+    .limit(LIMIT);
+  if (error) throw error;
+  return data.map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    summary: r.summary,
+    changes: r.changes,
+    snapshot: r.snapshot,
+    actorMemberId: r.actor_member_id,
+    createdAt: r.created_at,
+  }));
+}
+
+const BADGES: Record<string, { icon: IconName; className: string }> = {
+  chore_done: { icon: "done", className: "bg-primary-tint text-primary" },
+  swap_accepted: { icon: "swap", className: "bg-accent text-ink" },
+  chore_undone: { icon: "undo", className: "bg-subtle text-muted" },
+  chore_restored: { icon: "undo", className: "bg-subtle text-muted" },
+  chore_added: { icon: "plus", className: "bg-subtle text-muted" },
+  chore_edited: { icon: "pen", className: "bg-subtle text-muted" },
+  chore_deleted: { icon: "trash", className: "bg-subtle text-muted" },
+  chore_assigned: { icon: "user", className: "bg-subtle text-muted" },
+  swap_requested: { icon: "swap", className: "bg-subtle text-muted" },
+  swap_declined: { icon: "x", className: "bg-subtle text-muted" },
+  swap_cancelled: { icon: "x", className: "bg-subtle text-muted" },
+  demo_reset: { icon: "hist", className: "bg-subtle text-muted" },
+};
+
+/** The Activity log: every change in the Household, newest first, grouped by day. */
+export function ActivityLog() {
+  const { household, members, dataVersion } = useActingMember();
+  const { status, data, refetch } = useLiveData(
+    useCallback(() => load(household.id), [household.id]),
+    dataVersion,
+  );
+  const days = useMemo(
+    () => (data ? groupByDay(data.map((row) => activityEntry(row, members))) : []),
+    [data, members],
+  );
+
+  return (
+    <main id="main" className="mx-auto w-full max-w-[864px] flex-1 px-4 pt-[18px] pb-28 md:px-8 md:pt-8 md:pb-12">
+      <h1 className="text-2xl font-bold md:text-3xl">Activity</h1>
+      <p className="text-muted">What&apos;s happened around the house.</p>
+
+      {status === "error" && (
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <FormAlert>
+            {data
+              ? "We couldn't refresh the Activity log, so it may be out of date."
+              : "We couldn't load the Activity log. Check your connection and try again."}
+          </FormAlert>
+          <button type="button" className={button.secondary} onClick={() => void refetch()}>
+            Try again
+          </button>
+        </div>
+      )}
+
+      {status === "loading" && (
+        <p role="status" className="py-12 text-center text-muted">
+          Loading the Activity log…
+        </p>
+      )}
+
+      {data && data.length === 0 && (
+        <div className="mt-6 flex flex-col items-center gap-3 rounded-lg bg-surface px-6 py-10 text-center shadow-card">
+          <h2 className="text-xl font-bold">Your household activity will appear here.</h2>
+          <Link href={`/h/${household.id}`} className={`${button.primary} mt-2`}>
+            Go to the board
+          </Link>
+        </div>
+      )}
+
+      {days.map((day) => (
+        <section key={day.heading} className="mt-6" aria-labelledby={`day-${day.entries[0].id}`}>
+          <h2 id={`day-${day.entries[0].id}`} className="mb-2 text-md font-bold">
+            {day.heading}
+          </h2>
+          <ol className="rounded-lg bg-surface px-5 py-1 shadow-card">
+            {day.entries.map((entry) => (
+              <Entry key={entry.id} entry={entry} />
+            ))}
+          </ol>
+        </section>
+      ))}
+
+      {data && data.length === LIMIT && (
+        <p className="mt-6 text-center text-sm text-muted">Showing the latest {LIMIT} entries.</p>
+      )}
+    </main>
+  );
+}
+
+function Entry({ entry }: { entry: ActivityEntry }) {
+  const badge = BADGES[entry.kind] ?? { icon: "hist", className: "bg-subtle text-muted" };
+  return (
+    <li className="flex items-start gap-3 border-line py-3 not-first:border-t">
+      {entry.who ? (
+        <Avatar name={entry.who.name} colour={entry.who.colour} />
+      ) : (
+        <span aria-hidden="true" className="inline-flex size-8 flex-none items-center justify-center rounded-full bg-subtle text-muted">
+          <Icon name="hist" small />
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        <p>
+          {entry.lead && <strong>{entry.lead} </strong>}
+          {entry.text}
+        </p>
+        {entry.changes && (
+          <ul className="mt-1 text-sm">
+            {entry.changes.map((c) => (
+              <li key={c.label}>
+                <span className="text-muted">{c.label}:</span> {c.from} <span aria-label="changed to">→</span> {c.to}
+              </li>
+            ))}
+          </ul>
+        )}
+        {entry.deleted && (
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 rounded-sm bg-subtle px-3 py-2 text-sm">
+            {entry.deleted.map((d) => (
+              <div key={d.label} className="contents">
+                <dt className="text-muted">{d.label}</dt>
+                <dd className="break-words">{d.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        <p className="text-sm text-muted tabular-nums">
+          <time dateTime={entry.day}>{entry.time}</time>
+        </p>
+      </div>
+      <span aria-hidden="true" className={`inline-flex size-8 flex-none items-center justify-center rounded-full ${badge.className}`}>
+        <Icon name={badge.icon} small />
+      </span>
+    </li>
+  );
+}

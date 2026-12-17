@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback } from "react";
+import { useLiveData, type LiveDataState } from "@/components/household/live-updates";
 import { createClient } from "@/lib/supabase/client";
 import { localToday } from "@/lib/household/today";
 import { boardWeeks, type BoardChore, type BoardPendingRequest } from "@/lib/board";
@@ -14,10 +15,7 @@ export interface BoardData {
   pendingRequests: BoardPendingRequest[];
 }
 
-export type BoardDataState =
-  | { status: "loading"; data: null }
-  | { status: "error"; data: BoardData | null }
-  | { status: "ready"; data: BoardData };
+export type BoardDataState = LiveDataState<BoardData>;
 
 async function load(householdId: string): Promise<BoardData> {
   const supabase = createClient();
@@ -68,31 +66,13 @@ async function load(householdId: string): Promise<BoardData> {
 /**
  * The board's data for one Household, loaded through one function: `refetch`.
  * It runs on mount and whenever `dataVersion` changes (switching Demo member,
- * Reset demo), after every save, and is what live updates should call. Older
- * responses never overwrite newer ones. A failed refetch keeps the last good
- * data on screen.
+ * Reset demo), after every save, and on every live update. Older responses
+ * never overwrite newer ones. A failed refetch keeps the last good data on
+ * screen.
  */
 export function useBoardData(householdId: string, dataVersion: number) {
-  const [state, setState] = useState<BoardDataState>({ status: "loading", data: null });
-  const latest = useRef(0);
-
-  const refetch = useCallback(async (): Promise<boolean> => {
-    const call = ++latest.current;
-    try {
-      const data = await load(householdId);
-      if (call === latest.current) setState({ status: "ready", data });
-      return true;
-    } catch {
-      if (call === latest.current) setState((s) => ({ status: "error", data: s.data }));
-      return false;
-    }
-  }, [householdId]);
-
-  useEffect(() => {
-    // Loading from an effect is the point here: the data lives in the browser's Supabase session.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void refetch();
-  }, [refetch, dataVersion]);
-
-  return { ...state, refetch };
+  return useLiveData(
+    useCallback(() => load(householdId), [householdId]),
+    dataVersion,
+  );
 }

@@ -4,6 +4,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useActingMember } from "@/components/household/acting-member";
+import { useLiveRefetch } from "@/components/household/live-updates";
 import { REQUEST_COLUMNS, needsReplyCount, requestFromRow, type SwapRequestView } from "@/lib/requests";
 import { addDays, weekStart, type Effort, type RuleChore } from "@/lib/rules";
 
@@ -93,6 +94,10 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refetchRequests();
   }, [refetchRequests, dataVersion, pathname]);
+
+  // Live updates (Realtime, focus, reconnect) re-fetch requests too.
+  const liveRefetch = useCallback(async () => (await refetchRequests()) !== null, [refetchRequests]);
+  useLiveRefetch(liveRefetch);
 
   const memberId = member?.id ?? null;
   const value = useMemo<RequestsValue>(
