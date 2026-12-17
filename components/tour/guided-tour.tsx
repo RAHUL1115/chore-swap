@@ -5,6 +5,7 @@ import { useDemoReset } from "@/components/household/demo-reset";
 import { Icon } from "@/components/ui/icons";
 import { button } from "@/components/ui/styles";
 import {
+  noteText,
   placeCard,
   scrollDelta,
   waitingHint,
@@ -160,7 +161,8 @@ export function GuidedTour({
 
   const { waitingFor } = progress;
   const hint = waitingFor ? waitingHint(waitingFor, { names, acting }) : null;
-  const stepKey = `${step.id}|${waitingFor?.page ?? ""}|${waitingFor?.acting ?? ""}`;
+  const note = progress.note ? noteText(progress.note, names) : null;
+  const stepKey = `${step.id}|${waitingFor?.page ?? ""}|${waitingFor?.acting ?? ""}|${progress.note ?? ""}`;
   const last = progress.number === total;
   const first = progress.number === 1;
   const showReset = progress.needsReset && !resetDismissed;
@@ -244,7 +246,7 @@ export function GuidedTour({
     if (hidden) return;
     setConfirmSkip(false);
     setAnnouncement(
-      [`Step ${progress.number} of ${total}.`, `${step.title}.`, step.text, step.todo && !hint ? `Your turn: ${step.todo}.` : "", hint?.text ?? ""]
+      [`Step ${progress.number} of ${total}.`, note ?? "", `${step.title}.`, step.text, step.todo && !hint ? `Your turn: ${step.todo}.` : "", hint?.text ?? ""]
         .filter(Boolean)
         .join(" "),
     );
@@ -292,7 +294,7 @@ export function GuidedTour({
   }, [confirmSkip]);
 
   const placement = layout?.placement ?? { kind: "center" as const };
-  const compact = placement.kind === "sheet" && placement.compact && !confirmSkip && !showReset && !last;
+  const compact = placement.kind === "sheet" && placement.compact && !confirmSkip && !showReset && !last && !note;
   const switchBack = last && acting !== "you";
 
   const cardStyle: React.CSSProperties =
@@ -418,6 +420,9 @@ export function GuidedTour({
                   </>
                 ) : (
                   <>
+                    {note && (
+                      <p className="rounded-sm bg-warn-tint px-4 py-3 text-sm font-semibold text-warn">{note}</p>
+                    )}
                     <div className="flex flex-col gap-1.5">
                       <h2
                         id={titleId}

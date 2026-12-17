@@ -6,9 +6,17 @@ import { stepShape, TOUR_STEP_IDS, type TourStepId } from "./steps";
  */
 export type TourState =
   | { status: "not-started" }
-  | { status: "in-progress"; step: TourStepId }
+  | { status: "in-progress"; step: TourStepId; note?: TourNote }
   | { status: "finished" }
   | { status: "skipped" };
+
+/**
+ * Why the tour moved back on its own (the one exception to "never moves
+ * backwards"): your request to Dev was declined or cancelled, or the demo was
+ * reset. Kept with the step it moved back to, until the tour moves on.
+ */
+export const TOUR_NOTES = ["dev-declined", "dev-cancelled", "demo-reset"] as const;
+export type TourNote = (typeof TOUR_NOTES)[number];
 
 export const notStarted: TourState = { status: "not-started" };
 
@@ -50,10 +58,11 @@ export function replay(): TourState {
 /** Read a stored value back (e.g. parsed JSON from browser storage). Anything unreadable counts as not started. */
 export function parseTourState(value: unknown): TourState {
   if (typeof value !== "object" || value === null) return notStarted;
-  const { status, step } = value as { status?: unknown; step?: unknown };
+  const { status, step, note } = value as { status?: unknown; step?: unknown; note?: unknown };
   if (status === "finished" || status === "skipped") return { status };
   if (status === "in-progress" && (TOUR_STEP_IDS as readonly unknown[]).includes(step)) {
-    return { status, step: step as TourStepId };
+    const known = (TOUR_NOTES as readonly unknown[]).includes(note);
+    return known ? { status, step: step as TourStepId, note: note as TourNote } : { status, step: step as TourStepId };
   }
   return notStarted;
 }

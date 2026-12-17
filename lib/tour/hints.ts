@@ -1,3 +1,4 @@
+import type { TourNote } from "./state";
 import type { DemoSlot, TourNeeds, TourPage } from "./steps";
 
 const PLACE: Record<TourPage, { on: string; go: string }> = {
@@ -29,4 +30,16 @@ export function waitingHint(
     };
   }
   return { text: "", action: "" };
+}
+
+/** What the step card says when the tour moved back to it (`TourProgress.note`). */
+export function noteText(note: TourNote, names: Readonly<Record<DemoSlot, string>>): string {
+  switch (note) {
+    case "dev-declined":
+      return `${names.dev} declined. Try again.`;
+    case "dev-cancelled":
+      return "Your request was cancelled. Send a new one.";
+    case "demo-reset":
+      return "The demo was reset, so let's pick up from here.";
+  }
 }

@@ -102,12 +102,77 @@ describe("guided tour progress", () => {
     expect(progress(at("ask-dev"), done)?.step).toBe("swap-done");
   });
 
-  it("never moves backwards on its own, even if the facts undo a step", () => {
+  it("doesn't move backwards when you only went elsewhere or switched who you're viewing as", () => {
     // Reached "accept as Dev", then switched back to you.
     const view = progress(at("accept-as-dev"), with_(priya("accepted"), toDev("pending")));
     expect(view).toMatchObject({ step: "accept-as-dev", complete: false, waitingFor: { page: "requests", acting: "dev" } });
-    // After Reset demo the facts look fresh again; the tour stays where it was.
-    expect(progress(at("where-next"), fresh)?.step).toBe("where-next");
+  });
+
+  describe("when your request to Dev is gone before Dev accepts it", () => {
+    const asDev = { acting: "dev" as const, page: "requests" as const };
+
+    it.each([
+      ["declined", "dev-declined"],
+      ["cancelled", "dev-cancelled"],
+    ] as const)("goes back to 'ask Dev' from 'switch to Dev' when it was %s, saying why", (status, note) => {
+      const view = progress(at("switch-to-dev"), with_(priya("accepted"), toDev(status)));
+      expect(view).toMatchObject({ step: "ask-dev", number: 6, note, complete: false });
+      // The move back is kept, with its reason: store the returned state.
+      expect(view?.state).toEqual({ status: "in-progress", step: "ask-dev", note });
+    });
+
+    it.each([
+      ["declined", "dev-declined"],
+      ["cancelled", "dev-cancelled"],
+    ] as const)("goes back to 'ask Dev' from 'accept as Dev' when it was %s, and points you back to the board as you", (status, note) => {
+      const view = progress(at("accept-as-dev"), { ...with_(priya("declined"), toDev(status)), ...asDev });
+      expect(view).toMatchObject({ step: "ask-dev", note, waitingFor: { page: "board", acting: "you" } });
+    });
+
+    it("explains the newest of several requests to Dev (the list is newest first)", () => {
+      const view = progress(at("accept-as-dev"), with_(priya("accepted"), toDev("cancelled"), toDev("declined")));
+      expect(view?.note).toBe("dev-cancelled");
+    });
+
+    it("keeps the reason while you're on 'ask Dev', and drops it once you send a new request", () => {
+      const declined = with_(priya("accepted"), toDev("declined"));
+      const back = progress(at("accept-as-dev"), declined)!.state;
+      expect(progress(back, declined)).toMatchObject({ step: "ask-dev", note: "dev-declined" });
+      const resent = progress(back, with_(priya("accepted"), toDev("pending"), toDev("declined")));
+      expect(resent).toMatchObject({ step: "switch-to-dev", note: null, state: at("switch-to-dev") });
+    });
+
+    it("a request to Dev that's gone doesn't matter once the swap is done", () => {
+      // Accepted first, then a later request was declined: the tour stays put.
+      const done = with_(priya("accepted"), toDev("declined"), toDev("accepted"));
+      expect(progress(at("swap-done"), done)).toMatchObject({ step: "swap-done", note: null });
+    });
+  });
+
+  describe("after Reset demo during the tour", () => {
+    it.each(["ask-dev", "switch-to-dev", "accept-as-dev", "swap-done"] as const)(
+      "goes back from '%s' to the first step whose action isn't done",
+      (step) => {
+        const view = progress(at(step), fresh);
+        expect(view).toMatchObject({ step: "open-requests", number: 4, note: "demo-reset" });
+        expect(view?.state).toEqual({ status: "in-progress", step: "open-requests", note: "demo-reset" });
+      },
+    );
+
+    it("goes straight to answering Priya when you're already on Requests", () => {
+      const view = progress(at("accept-as-dev"), { ...fresh, page: "requests", acting: "dev" });
+      expect(view).toMatchObject({ step: "answer-priya", note: "demo-reset", waitingFor: { acting: "you" } });
+    });
+
+    it("goes back to 'ask Dev' when Priya is already answered again", () => {
+      expect(progress(at("accept-as-dev"), with_(priya("declined")))).toMatchObject({ step: "ask-dev", note: "demo-reset" });
+    });
+
+    it("stays on the steps before the hands-on ones, and on the last step", () => {
+      expect(progress(at("your-chores"), fresh)).toMatchObject({ step: "your-chores", note: null });
+      expect(progress(at("answer-priya"), { ...fresh, page: "requests" })).toMatchObject({ step: "answer-priya", note: null });
+      expect(progress(at("where-next"), fresh)).toMatchObject({ step: "where-next", note: null });
+    });
   });
 
   it("waits when the person navigates away and continues when they're back", () => {
@@ -180,6 +245,9 @@ describe("guided tour state in the browser", () => {
     expect(parseTourState(null)).toEqual(notStarted);
     expect(parseTourState("finished")).toEqual(notStarted);
     expect(parseTourState({ status: "in-progress", step: "no-such-step" })).toEqual(notStarted);
+    const noted: TourState = { status: "in-progress", step: "ask-dev", note: "dev-declined" };
+    expect(parseTourState(JSON.parse(JSON.stringify(noted)))).toEqual(noted);
+    expect(parseTourState({ status: "in-progress", step: "ask-dev", note: "nonsense" })).toEqual(at("ask-dev"));
   });
 });
 

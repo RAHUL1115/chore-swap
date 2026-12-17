@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { waitingHint } from "./hints";
+import { noteText, waitingHint } from "./hints";
 
 const names = { you: "Asha", dev: "Dev", priya: "Priya", sam: "Sam" };
 
@@ -31,5 +31,13 @@ describe("the hint when a step needs you somewhere else", () => {
       text: "This step happens on Requests, viewing as Dev.",
       action: "Take me there",
     });
+  });
+});
+
+describe("the note when the tour moved back", () => {
+  it("says what happened to your request, or that the demo was reset", () => {
+    expect(noteText("dev-declined", names)).toBe("Dev declined. Try again.");
+    expect(noteText("dev-cancelled", names)).toBe("Your request was cancelled. Send a new one.");
+    expect(noteText("demo-reset", names)).toBe("The demo was reset, so let's pick up from here.");
   });
 });

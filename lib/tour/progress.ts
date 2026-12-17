@@ -1,4 +1,4 @@
-import type { TourState } from "./state";
+import type { TourNote, TourState } from "./state";
 import { stepShape, TOUR_STEP_IDS, type DemoSlot, type TourNeeds, type TourPage, type TourStepId } from "./steps";
 
 /**
@@ -26,7 +26,7 @@ export interface TourFacts {
   page: TourPage;
   /** The Demo member this tab is "Viewing as". */
   acting: DemoSlot;
-  /** The Demo household's Swap requests (all of them, or at least the two above). */
+  /** The Demo household's Swap requests (all of them, or at least the two above), newest first. */
   requests: readonly TourRequest[];
 }
 
@@ -44,6 +44,8 @@ export interface TourProgress {
    * after a replay with changed data: offer Reset demo, or carry on.
    */
   needsReset: boolean;
+  /** Why the tour moved back to this step, to say on the card; null when it didn't. */
+  note: TourNote | null;
   /** Where the step needs the person, when they're somewhere else; null when they're in the right place. */
   waitingFor: TourNeeds | null;
 }
@@ -93,23 +95,63 @@ function waitingFor(needs: TourNeeds, facts: TourFacts): TourNeeds | null {
 }
 
 /**
+ * What each step relies on having happened, in data (not where you are or who
+ * you're viewing as). When it's undone, as after Reset demo or when Dev
+ * declines, the step makes no sense any more and the tour moves back.
+ */
+function reliesOnMissing(id: TourStepId, facts: TourFacts): boolean {
+  const priyaAnswered = actionDone("answer-priya", facts);
+  const devSent = actionDone("ask-dev", facts);
+  switch (id) {
+    case "ask-dev":
+      return !priyaAnswered;
+    case "switch-to-dev":
+    case "accept-as-dev":
+      return !priyaAnswered || !devSent;
+    case "swap-done":
+      return !priyaAnswered || !actionDone("accept-as-dev", facts);
+    default:
+      return false;
+  }
+}
+
+/** Why your request to Dev is gone: the newest one was declined or cancelled, or there's none (the demo was reset). */
+function whyGone(facts: TourFacts): TourNote {
+  const newest = facts.requests.find(isDevRequest);
+  if (newest?.status === "declined") return "dev-declined";
+  if (newest?.status === "cancelled") return "dev-cancelled";
+  return "demo-reset";
+}
+
+/**
  * Which step to show for the stored state and what the tour can see. Skips
- * forward past every step whose action is already done; never goes back.
- * Returns null when the tour isn't running.
+ * forward past every step whose action is already done. Never goes back,
+ * except when what a step relies on is undone (Reset demo, or Dev declined or
+ * your request was cancelled): then it goes back to the first action step
+ * that isn't done, with a note saying why. Returns null when the tour isn't
+ * running.
  */
 export function progress(state: TourState, facts: TourFacts): TourProgress | null {
   if (state.status !== "in-progress") return null;
   const from = TOUR_STEP_IDS.indexOf(state.step);
   let index = from;
+  let note = state.note ?? null;
+  if (reliesOnMissing(state.step, facts)) {
+    note = actionDone("answer-priya", facts) ? whyGone(facts) : "demo-reset";
+    index = TOUR_STEP_IDS.findIndex((id, i) => i >= FIRST_ACTION && !actionDone(id, facts));
+  }
   while (index < TOUR_STEP_IDS.length - 1 && movesOn(TOUR_STEP_IDS[index], facts)) index++;
   const step = TOUR_STEP_IDS[index];
+  if (index > from) note = null;
   const shape = stepShape(step);
+  const kept: TourState = note ? { status: "in-progress", step, note } : { status: "in-progress", step };
   return {
-    state: index === from ? state : { status: "in-progress", step },
+    state: index === from && note === (state.note ?? null) ? state : kept,
     step,
     number: index + 1,
     complete: shape.kind === "info",
     needsReset: index < FIRST_ACTION && ACTIONS.every((id) => actionDone(id, facts)),
+    note,
     waitingFor: waitingFor(shape.needs, facts),
   };
 }
