@@ -23,6 +23,7 @@ import {
   type Whose,
 } from "@/lib/board";
 import { weekStart, type IsoDate } from "@/lib/rules";
+import { choreHooks } from "@/lib/tour";
 import { AssignForm } from "./assign-form";
 import { ChoreForm, type SavedChore } from "./chore-form";
 import { ChoreRow, type RowAction } from "./chore-row";
@@ -104,6 +105,9 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
     whose,
     status: statusFilter,
   });
+  const tourHooks = household.isDemo
+    ? choreHooks([...board.days.flatMap((d) => d.rows), ...board.unassigned.rows], householdMembers)
+    : {};
   const findChore = (id: string) => data.chores.find((c) => c.id === id);
   const inPending = (id: string) =>
     data.pendingRequests.some((r) => r.offeredChoreId === id || r.requestedChoreId === id);
@@ -208,6 +212,7 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
     busy: busyChore === row.chore.id,
     canRequestSwap: Boolean(onRequestSwap),
     requestHref,
+    tourHook: tourHooks[row.chore.id],
     onAction: (action: RowAction, from: HTMLElement | null) => onRowAction(row, action, from),
   });
   const segment = (pressed: boolean) =>

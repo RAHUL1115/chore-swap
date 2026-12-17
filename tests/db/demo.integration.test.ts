@@ -16,14 +16,17 @@ import {
 
 const TABLES = ["households", "members", "chores", "swap_requests", "activity"] as const;
 
+/** The owner's display name, which the "you" Demo member carries. */
+const YOU = "Olive";
+
 const DAY = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 } as const;
 
 /** The spec's "Sample data" table: name, assignee, weekday, Effort, done. */
 const SAMPLE: [string, string | null, keyof typeof DAY, number, boolean][] = [
-  ["Clean bathroom", "Maya", "Sat", 3, false],
-  ["Take out bins", "Maya", "Fri", 1, false],
-  ["Water plants", "Maya", "Tue", 1, true],
-  ["Grocery run", "Maya", "Mon", 2, true],
+  ["Clean bathroom", YOU, "Sat", 3, false],
+  ["Take out bins", YOU, "Fri", 1, false],
+  ["Water plants", YOU, "Tue", 1, true],
+  ["Grocery run", YOU, "Mon", 2, true],
   ["Vacuum", "Dev", "Thu", 2, false],
   ["Wipe counters", "Dev", "Fri", 1, false],
   ["Wash dishes", "Dev", "Tue", 2, true],
@@ -41,10 +44,11 @@ const SAMPLE: [string, string | null, keyof typeof DAY, number, boolean][] = [
 /** The sample request history, oldest first, then the reset itself. */
 const HISTORY = [
   "Sam asked Priya to swap Mop kitchen for Clean windows",
-  "Maya asked Priya to swap Take out bins for Dust living room",
+  `${YOU} asked Sam to swap Take out bins for Sweep balcony`,
   "Priya accepted Sam's swap: Mop kitchen for Clean windows",
-  "Priya declined Maya's swap: Take out bins for Dust living room",
+  `Sam declined ${YOU}'s swap: Take out bins for Sweep balcony`,
   "Sam asked Dev to swap Clean oven for Wash towels",
+  `Priya asked ${YOU} to swap Mop kitchen for Take out bins`,
 ];
 
 interface Member {
@@ -53,6 +57,7 @@ interface Member {
   account_id: string | null;
   display_name: string;
   colour: string;
+  demo_slot: string | null;
 }
 
 interface Chore {
@@ -130,7 +135,7 @@ async function expectSampleData(client: SupabaseClient, householdId: string, tod
   const named = Object.fromEntries(
     Object.entries(totals.byMember).map(([id, t]) => [demo.nameOf(id), t.total]),
   );
-  expect(named).toEqual({ Maya: 7, Dev: 7, Priya: 5, Sam: 6 });
+  expect(named).toEqual({ [YOU]: 7, Dev: 7, Priya: 5, Sam: 6 });
   expect(totals.unassigned).toBe(3);
   return demo;
 }
@@ -146,7 +151,7 @@ describe("database base and Demo household", () => {
   let otherDemo: string;
 
   beforeAll(async () => {
-    owner = await createTestAccount("Olive");
+    owner = await createTestAccount(YOU);
     other = await createTestAccount("Oscar");
     ownerDemo = await createDemo(owner.client);
     otherDemo = await createDemo(other.client);
@@ -157,17 +162,17 @@ describe("database base and Demo household", () => {
   });
 
   describe("create_my_demo", () => {
-    it("creates a private Demo household owned by the caller, with Maya, Dev, Priya and Sam and no Accounts", async () => {
+    it("creates a private Demo household owned by the caller, with you (named after the owner), Dev, Priya and Sam and no Accounts", async () => {
       const { data: households } = await owner.client.from("households").select("*");
       expect(households).toHaveLength(1);
       expect(households![0]).toMatchObject({ id: ownerDemo, is_demo: true, owner: owner.id });
 
       const { members } = await readDemo(owner.client, ownerDemo);
-      expect(members.map((m) => [m.display_name, m.colour, m.account_id]).sort()).toEqual([
-        ["Dev", "m2", null],
-        ["Maya", "m1", null],
-        ["Priya", "m3", null],
-        ["Sam", "m4", null],
+      expect(members.map((m) => [m.demo_slot, m.display_name, m.colour, m.account_id]).sort()).toEqual([
+        ["dev", "Dev", "m2", null],
+        ["priya", "Priya", "m3", null],
+        ["sam", "Sam", "m4", null],
+        ["you", YOU, "m1", null],
       ]);
     });
 
@@ -178,16 +183,17 @@ describe("database base and Demo household", () => {
       expect(data).toEqual([{ id: ownerDemo }]);
     });
 
-    it("lays out the exact sample data in the demo week, with totals Maya 7, Dev 7, Priya 5, Sam 6, Unassigned 3", async () => {
+    it("lays out the exact sample data in the demo week, with totals you 7, Dev 7, Priya 5, Sam 6, Unassigned 3", async () => {
       await expectSampleData(owner.client, ownerDemo, serverToday());
     });
 
-    it("includes the request history: accepted, declined and pending, with snapshots and totals", async () => {
+    it("includes the request history: accepted, declined (you → Sam), Sam → Dev pending and Priya → you pending", async () => {
       const today = serverToday();
       const monday = demoWeekStart(today);
       const demo = await readDemo(owner.client, ownerDemo);
       const choreId = (name: string) => demo.chores.find((c) => c.name === name)!.id;
-      const [accepted, declined, pending] = demo.requests;
+      expect(demo.requests).toHaveLength(4);
+      const [accepted, declined, pending, priyas] = demo.requests;
 
       expect(accepted).toMatchObject({
         status: "accepted",
@@ -214,12 +220,12 @@ describe("database base and Demo household", () => {
 
       expect(declined).toMatchObject({
         status: "declined",
-        sender_id: demo.idOf("Maya"),
-        recipient_id: demo.idOf("Priya"),
+        sender_id: demo.idOf(YOU),
+        recipient_id: demo.idOf("Sam"),
         offered_chore_id: choreId("Take out bins"),
-        requested_chore_id: choreId("Dust living room"),
+        requested_chore_id: choreId("Sweep balcony"),
         totals: null,
-        resolved_by: demo.idOf("Priya"),
+        resolved_by: demo.idOf("Sam"),
       });
 
       expect(pending).toMatchObject({
@@ -236,6 +242,34 @@ describe("database base and Demo household", () => {
         },
         resolved_at: null,
       });
+
+      expect(priyas).toMatchObject({
+        status: "pending",
+        sender_id: demo.idOf("Priya"),
+        recipient_id: demo.idOf(YOU),
+        offered_chore_id: choreId("Mop kitchen"),
+        requested_chore_id: choreId("Take out bins"),
+        offered_snapshot: {
+          name: "Mop kitchen",
+          due_date: addDays(monday, DAY.Fri),
+          effort: 3,
+          assignee_id: demo.idOf("Priya"),
+        },
+        requested_snapshot: {
+          name: "Take out bins",
+          due_date: addDays(monday, DAY.Fri),
+          effort: 1,
+          assignee_id: demo.idOf(YOU),
+        },
+        resolved_at: null,
+      });
+    });
+
+    it("leaves you one request to reply to, and Dev one", async () => {
+      const { requests, idOf } = await readDemo(owner.client, ownerDemo);
+      const replyCount = (name: string) =>
+        requests.filter((r) => r.status === "pending" && r.recipient_id === idOf(name)).length;
+      expect([replyCount(YOU), replyCount("Dev"), replyCount("Priya"), replyCount("Sam")]).toEqual([1, 1, 0, 0]);
     });
 
     it("has matching Activity log entries, timestamped a few minutes earlier", async () => {
@@ -247,14 +281,54 @@ describe("database base and Demo household", () => {
         "swap_accepted",
         "swap_declined",
         "swap_requested",
+        "swap_requested",
       ]);
       expect(activity.map((a) => a.actor_member_id)).toEqual(
-        ["Sam", "Maya", "Priya", "Priya", "Sam"].map(idOf),
+        ["Sam", YOU, "Priya", "Sam", "Sam", "Priya"].map(idOf),
       );
       const times = activity.map((a) => Date.parse(a.created_at));
       expect(times).toEqual([...times].sort((a, b) => a - b));
       expect(Date.now() - times[0]).toBeGreaterThan(60_000);
       expect(Date.now() - times[0]).toBeLessThan(60 * 60_000);
+    });
+
+    it("names the \"you\" Demo member \"You\" when the Account has no display name, and trims a long one to 30 characters", async () => {
+      const admin = adminClient();
+      const nameless = await createTestAccount();
+      await admin.auth.admin.updateUserById(nameless.id, { user_metadata: { display_name: null } });
+      const long = await createTestAccount("  " + "A".repeat(40));
+      for (const [account, expected] of [
+        [nameless, "You"],
+        [long, "A".repeat(30)],
+      ] as const) {
+        const client = await account.newClient();
+        const id = await createDemo(client);
+        const { members } = await readDemo(client, id);
+        expect(members.find((m) => m.demo_slot === "you")!.display_name).toBe(expected);
+      }
+    });
+
+    it("gives every Demo member a slot, each slot once per Household, and real Members none", async () => {
+      const admin = adminClient();
+      const { members } = await readDemo(owner.client, ownerDemo);
+      const attempts = [
+        admin.from("members").insert({ household_id: ownerDemo, display_name: "Eve", colour: "m1" }),
+        admin.from("members").insert({ household_id: ownerDemo, display_name: "Eve", colour: "m1", demo_slot: "dev" }),
+        admin.from("members").update({ demo_slot: null }).eq("id", members[0].id),
+        admin.from("members").update({ demo_slot: "nobody" }).eq("id", members[0].id),
+      ];
+      for (const result of await Promise.all(attempts)) expect(result.error).not.toBeNull();
+
+      const { data: flat } = await admin.from("households").insert({ name: "Test flat", is_demo: false }).select().single();
+      try {
+        const slotted = await admin
+          .from("members")
+          .insert({ household_id: flat!.id, account_id: other.id, display_name: "Oscar", colour: "m1", demo_slot: "you" });
+        expect(slotted.error).not.toBeNull();
+      } finally {
+        await admin.from("households").delete().eq("id", flat!.id);
+      }
+      expect((await readDemo(owner.client, ownerDemo)).members).toEqual(expect.arrayContaining(members));
     });
 
     it("refuses a 'today' more than a day away from the server's date", async () => {
@@ -285,8 +359,11 @@ describe("database base and Demo household", () => {
       expect(result.error).toBeNull();
 
       const after = await expectSampleData(owner.client, ownerDemo, tomorrow);
-      expect(after.members.map((m) => m.id).sort()).toEqual(before.members.map((m) => m.id).sort());
-      expect(after.requests.map((r) => r.status)).toEqual(["accepted", "declined", "pending"]);
+      // The Demo members stay, names included: you keep your name.
+      const people = (d: typeof before) => d.members.map((m) => [m.id, m.demo_slot, m.display_name]).sort();
+      expect(people(after)).toEqual(people(before));
+      expect(after.members.find((m) => m.demo_slot === "you")!.display_name).toBe(YOU);
+      expect(after.requests.map((r) => r.status)).toEqual(["accepted", "declined", "pending", "pending"]);
 
       expect(after.activity.map((a) => a.summary)).toEqual([...HISTORY, "Demo reset"]);
       const last = after.activity.at(-1)!;
@@ -398,7 +475,7 @@ describe("database base and Demo household", () => {
         c.from("members").update({ display_name: "Eve" }).eq("household_id", ownerDemo),
         c.from("members").delete().eq("household_id", ownerDemo),
         c.from("chores").insert({ household_id: ownerDemo, name: "Sneaky", due_date: serverToday(), effort: 1 }),
-        c.from("chores").update({ assignee_id: demo.idOf("Maya") }).eq("id", chore.id),
+        c.from("chores").update({ assignee_id: demo.idOf(YOU) }).eq("id", chore.id),
         c.from("chores").delete().eq("id", chore.id),
         c.from("swap_requests").update({ status: "accepted" }).eq("household_id", ownerDemo),
         c.from("swap_requests").delete().eq("household_id", ownerDemo),

@@ -1,39 +1,54 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { localToday } from "@/lib/household/today";
-import { SIGN_IN_PATH } from "@/lib/auth/routes";
-import { AlertDialog } from "@/components/ui/alert-dialog";
+import { HOUSEHOLDS_PATH, SIGN_IN_PATH } from "@/lib/auth/routes";
+import { TOUR_HOOK, viewingAsHook } from "@/lib/tour";
+import { useTour } from "@/components/tour/tour-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { Icon } from "@/components/ui/icons";
 import { Logo } from "@/components/ui/logo";
 import { button, iconButton, menuItem } from "@/components/ui/styles";
-import { useToast } from "@/components/ui/toast";
 import { useActingMember } from "./acting-member";
+import { useDemoReset } from "./demo-reset";
 import { BottomNav, HeaderNav } from "./household-nav";
 
-/** The app frame's header: Household name, the Demo label, "Viewing as" and sign out. */
+/** The app frame's header: a link back to the Households page, the Household name, the Demo label, "Viewing as" and sign out. */
 export function AppHeader() {
   const { household } = useActingMember();
 
   return (
     <>
       <header className="flex h-15 items-center gap-1 bg-surface pr-2 pl-4 shadow-edge-b md:h-18 md:gap-8 md:px-[max(32px,calc((100%-1280px)/2))]">
-        <div className="flex min-w-0 flex-1 items-center gap-3 md:gap-5">
+        <div className="flex min-w-0 flex-1 items-center gap-1 md:gap-5">
           <Logo wordmarkClassName="max-md:sr-only" />
-          {/* Phone: the Demo label sits above the name so the whole name fits. */}
-          <div className="flex min-w-0 flex-col items-start md:flex-row md:items-center md:gap-2">
-            {household.isDemo && (
-              <span className="flex-none rounded-full bg-warn-tint px-2 text-xs leading-5 font-semibold text-warn md:px-2.5 md:text-pill">
-                Demo
-              </span>
-            )}
-            <p className="max-w-full truncate text-sm font-bold md:text-base" title={household.name}>
-              {household.name}
-            </p>
-          </div>
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center md:gap-2">
+            {/* Phone: a 44px back chevron; desktop: the word "Households". */}
+            <Link
+              href={HOUSEHOLDS_PATH}
+              data-tour={TOUR_HOOK.householdsLink}
+              className="inline-flex size-11 flex-none items-center justify-center rounded-sm text-muted transition-[background] duration-(--duration-hover) hover:bg-subtle hover:text-ink md:w-auto md:gap-1 md:pr-2.5 md:pl-1.5 md:text-sm md:font-semibold"
+            >
+              <Icon name="left" />
+              <span className="max-md:sr-only">Households</span>
+            </Link>
+            <span aria-hidden="true" className="text-line-strong max-md:hidden">
+              /
+            </span>
+            {/* Phone: the Demo label sits above the name so the whole name fits. */}
+            <div aria-current="page" className="flex min-w-0 flex-col items-start md:flex-row md:items-center md:gap-2">
+              {household.isDemo && (
+                <span className="flex-none rounded-full bg-warn-tint px-2 text-xs leading-5 font-semibold text-warn md:px-2.5 md:text-pill">
+                  Demo
+                </span>
+              )}
+              <p className="max-w-full truncate text-sm font-bold md:text-base" title={household.name}>
+                {household.name}
+              </p>
+            </div>
+          </nav>
         </div>
         <HeaderNav />
         {household.isDemo && <ViewingAs />}
@@ -45,12 +60,10 @@ export function AppHeader() {
 }
 
 function ViewingAs() {
-  const toast = useToast();
-  const { household, members, member, setMemberId, refetchAll } = useActingMember();
-  const router = useRouter();
+  const { members, member, setMemberId } = useActingMember();
+  const demoReset = useDemoReset();
+  const tour = useTour();
   const [open, setOpen] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [resetting, setResetting] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -76,29 +89,9 @@ function ViewingAs() {
     };
   }, [open, close]);
 
-  async function reset() {
-    setResetting(true);
-    const { error } = await createClient().rpc("reset_demo", { p_household: household.id, p_today: localToday() });
-    setResetting(false);
-    setConfirming(false);
-    if (error) {
-      toast.show({
-        tone: "error",
-        text:
-          error.message === "invalid_today"
-            ? "Couldn't reset the demo: check your device's date and time."
-            : "Couldn't reset the demo. Nothing changed, so please try again.",
-      });
-      return;
-    }
-    refetchAll();
-    router.refresh();
-    toast.show({ text: "Demo restored to its starting point." });
-  }
-
   if (!member) return null;
   return (
-    <div ref={wrapper} className="relative flex-none">
+    <div ref={wrapper} className="relative flex-none" data-tour={TOUR_HOOK.viewingAs}>
       <button
         ref={trigger}
         type="button"
@@ -110,12 +103,13 @@ function ViewingAs() {
       >
         <span className="text-muted max-md:hidden">Viewing as</span>
         <Avatar name={member.displayName} colour={member.colour} />
-        <span>{member.displayName}</span>
+        <span className="max-w-24 truncate md:max-w-40">{member.displayName}</span>
         <Icon name="down" small />
       </button>
       {open && (
         <div
           id={menuId}
+          data-tour-popover=""
           className="absolute top-[calc(100%+8px)] right-0 z-20 w-74 animate-up rounded-lg bg-surface p-2 shadow-popover"
         >
           <p className="px-2.5 pt-1.5 pb-2 text-sm text-muted">
@@ -129,6 +123,7 @@ function ViewingAs() {
                 type="button"
                 className={menuItem}
                 aria-pressed={m.id === member.id}
+                data-tour={m.demoSlot ? viewingAsHook(m.demoSlot) : undefined}
                 onClick={() => {
                   setMemberId(m.id);
                   close(true);
@@ -141,12 +136,25 @@ function ViewingAs() {
             ))}
           </div>
           <hr className="my-2 border-line" />
+          {tour && (
+            <button
+              type="button"
+              className={menuItem}
+              onClick={() => {
+                close(false);
+                tour.replay();
+              }}
+            >
+              <Icon name="compass" />
+              Take the tour
+            </button>
+          )}
           <button
             type="button"
             className={`${menuItem} text-danger`}
             onClick={() => {
               close(false);
-              setConfirming(true);
+              demoReset.ask(trigger.current);
             }}
           >
             <Icon name="hist" />
@@ -154,28 +162,12 @@ function ViewingAs() {
           </button>
         </div>
       )}
-      <AlertDialog
-        open={confirming}
-        title="Reset demo data?"
-        cancelLabel="Keep my changes"
-        confirmLabel={resetting ? "Resetting…" : "Reset demo"}
-        busy={resetting}
-        onCancel={() => {
-          setConfirming(false);
-          trigger.current?.focus();
-        }}
-        onConfirm={reset}
-      >
-        <p>
-          This will restore the original chores, requests and activity. Your changes to the demo, and its activity
-          log, will be removed.
-        </p>
-      </AlertDialog>
     </div>
   );
 }
 
-function SignOutButton() {
+/** Signs out and returns to the sign-in page. */
+export function SignOutButton() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   return (

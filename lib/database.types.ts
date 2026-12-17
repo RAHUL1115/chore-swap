@@ -85,14 +85,14 @@ isOneToOne: false
                   ]
                 },"members": {
                   Row: {
-                    "account_id": string | null,"colour": string,"created_at": string,"display_name": string,"household_id": string,"id": string,"is_admin": boolean
+                    "account_id": string | null,"colour": string,"created_at": string,"demo_slot": string | null,"display_name": string,"household_id": string,"id": string,"is_admin": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id"?: string | null,"colour": string,"created_at"?: string,"display_name": string,"household_id": string,"id"?: string,"is_admin"?: boolean
+                    "account_id"?: string | null,"colour": string,"created_at"?: string,"demo_slot"?: string | null,"display_name": string,"household_id": string,"id"?: string,"is_admin"?: boolean
                   }
                   Update: {
-                    "account_id"?: string | null,"colour"?: string,"created_at"?: string,"display_name"?: string,"household_id"?: string,"id"?: string,"is_admin"?: boolean
+                    "account_id"?: string | null,"colour"?: string,"created_at"?: string,"demo_slot"?: string | null,"display_name"?: string,"household_id"?: string,"id"?: string,"is_admin"?: boolean
                   }
                   Relationships: [
                     {

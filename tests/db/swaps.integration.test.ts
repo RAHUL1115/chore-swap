@@ -1,7 +1,7 @@
 /**
  * Seam 2: the Swap functions (request, accept, decline, cancel) and automatic
  * cancellation, through supabase-js as signed-in test Accounts acting as Demo
- * members. Every block starts from a fresh reset of the sample data.
+ * members. The "you" Demo member carries the owner's name, Olive. Every block starts from a fresh reset of the sample data.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -74,6 +74,7 @@ describe("Swap functions", () => {
       .select("id")
       .eq("household_id", household)
       .eq("status", "pending")
+      .eq("sender_id", member.Sam)
       .single();
     samsRequest = pending.data!.id;
   }
@@ -171,55 +172,57 @@ describe("Swap functions", () => {
 
     it("sends a pending request to the requested Chore's Assignee, with snapshots and a log entry", async () => {
       const since = await lastActivityId();
-      const id = await sent("Maya", "Clean bathroom", "Vacuum", "  Away Saturday  ");
+      const id = await sent("Olive", "Clean bathroom", "Vacuum", "  Away Saturday  ");
       const bathroom = await chore("Clean bathroom");
       const vacuum = await chore("Vacuum");
       expect(await request(id)).toMatchObject({
-        sender_id: member.Maya,
+        sender_id: member.Olive,
         recipient_id: member.Dev,
         offered_chore_id: bathroom.id,
         requested_chore_id: vacuum.id,
-        offered_snapshot: { name: "Clean bathroom", due_date: bathroom.due_date, effort: 3, assignee_id: member.Maya },
+        offered_snapshot: { name: "Clean bathroom", due_date: bathroom.due_date, effort: 3, assignee_id: member.Olive },
         requested_snapshot: { name: "Vacuum", due_date: vacuum.due_date, effort: 2, assignee_id: member.Dev },
         note: "Away Saturday",
         status: "pending",
         cancel_reason: null,
       });
       // Nothing moves until it's accepted.
-      expect(bathroom.assignee_id).toBe(member.Maya);
+      expect(bathroom.assignee_id).toBe(member.Olive);
       expect(vacuum.assignee_id).toBe(member.Dev);
       expect(await activitySince(since)).toMatchObject([
         {
           kind: "swap_requested",
-          actor_member_id: member.Maya,
+          actor_member_id: member.Olive,
           actor_account_id: owner.id,
           request_id: id,
           chore_id: bathroom.id,
-          summary: "Maya asked Dev to swap Clean bathroom for Vacuum",
+          summary: "Olive asked Dev to swap Clean bathroom for Vacuum",
         },
       ]);
     });
 
     it("refuses a request that breaks a rule, naming the rule", async () => {
       const cases: [string, string, string, string][] = [
-        ["Maya", "Vacuum", "Mop kitchen", "not_assignee"],
-        ["Maya", "Water plants", "Vacuum", "chore_done"],
-        ["Maya", "Take out bins", "Wash dishes", "chore_done"],
-        ["Maya", "Take out bins", "Clean fridge", "chore_unassigned"],
-        ["Maya", "Take out bins", "Clean bathroom", "same_assignee"],
-        ["Maya", "Take out bins", "Take out bins", "same_chore"],
+        ["Olive", "Vacuum", "Mop kitchen", "not_assignee"],
+        ["Olive", "Water plants", "Vacuum", "chore_done"],
+        ["Olive", "Take out bins", "Wash dishes", "chore_done"],
+        ["Olive", "Take out bins", "Clean fridge", "chore_unassigned"],
+        ["Olive", "Take out bins", "Clean bathroom", "same_assignee"],
+        ["Olive", "Take out bins", "Take out bins", "same_chore"],
         // Wash towels and Clean oven are in Sam's pending request.
-        ["Maya", "Take out bins", "Wash towels", "chore_in_pending_request"],
+        ["Olive", "Take out bins", "Wash towels", "chore_in_pending_request"],
         ["Priya", "Mop kitchen", "Clean oven", "chore_in_pending_request"],
+        // Mop kitchen and Take out bins are in Priya's pending request.
+        ["Priya", "Mop kitchen", "Sweep balcony", "chore_in_pending_request"],
         // Clean bathroom and Vacuum are in the request sent above.
-        ["Maya", "Clean bathroom", "Mop kitchen", "chore_in_pending_request"],
-        ["Priya", "Mop kitchen", "Vacuum", "chore_in_pending_request"],
+        ["Olive", "Clean bathroom", "Dust living room", "chore_in_pending_request"],
+        ["Priya", "Dust living room", "Vacuum", "chore_in_pending_request"],
       ];
       for (const [actor, offered, requested, code] of cases) {
         const { error } = await requestSwap(actor, offered, requested);
         expect(error?.message, `${actor}: ${offered} for ${requested}`).toBe(code);
       }
-      const longNote = await requestSwap("Maya", "Take out bins", "Mop kitchen", "x".repeat(201));
+      const longNote = await requestSwap("Priya", "Dust living room", "Sweep balcony", "x".repeat(201));
       expect(longNote.error?.message).toBe("invalid_note");
     });
 
@@ -235,17 +238,17 @@ describe("Swap functions", () => {
       });
       expect(error).toBeNull();
       choreId["Clean car"] = data as string;
-      expect((await requestSwap("Maya", "Take out bins", "Clean car")).error?.message).toBe("different_weeks");
-      // Take out bins (1) for Mop kitchen (3).
-      await sent("Maya", "Take out bins", "Mop kitchen");
+      expect((await requestSwap("Olive", "Take out bins", "Clean car")).error?.message).toBe("different_weeks");
+      // Dust living room (1) for Clean windows (2).
+      await sent("Priya", "Dust living room", "Clean windows");
     });
 
     it("lets only one of two requests for the same Chore sent at the same moment through", async () => {
       await reset();
       const tabB = await owner.newClient();
       const results = await Promise.all([
-        requestSwap("Maya", "Clean bathroom", "Vacuum", undefined, c()),
-        requestSwap("Priya", "Mop kitchen", "Vacuum", undefined, tabB),
+        requestSwap("Olive", "Clean bathroom", "Vacuum", undefined, c()),
+        requestSwap("Priya", "Dust living room", "Vacuum", undefined, tabB),
       ]);
       expect(results.filter((r) => r.error === null)).toHaveLength(1);
       expect(results.filter((r) => r.error?.message === "chore_in_pending_request")).toHaveLength(1);
@@ -285,6 +288,25 @@ describe("Swap functions", () => {
       expect(again.data).toEqual({ status: "already_accepted", totals });
       expect(await activitySince(since)).toHaveLength(1);
       expect((await chore("Clean oven")).assignee_id).toBe(member.Dev);
+    });
+
+    it("accepting Priya's sample request moves you 7 → 9 and Priya 5 → 3", async () => {
+      const { data: priyas } = await c()
+        .from("swap_requests")
+        .select("id")
+        .eq("household_id", household)
+        .eq("status", "pending")
+        .eq("recipient_id", member.Olive)
+        .single();
+      expect(await replyCount("Olive")).toBe(1);
+      const totals = { sender: { before: 5, after: 3 }, recipient: { before: 7, after: 9 } };
+      expect((await accept("Olive", priyas!.id)).data).toEqual({ status: "accepted", totals });
+      expect((await chore("Mop kitchen")).assignee_id).toBe(member.Olive);
+      expect((await chore("Take out bins")).assignee_id).toBe(member.Priya);
+      expect([await total("Olive"), await total("Priya")]).toEqual([9, 3]);
+      expect(await replyCount("Olive")).toBe(0);
+      // Sam's request to Dev is untouched.
+      expect((await request(samsRequest)).status).toBe("pending");
     });
 
     it("two Accepts pressed at the same moment swap once", async () => {
@@ -341,12 +363,12 @@ describe("Swap functions", () => {
     });
 
     it("only the recipient may accept or decline, and only the sender may cancel", async () => {
-      for (const actor of ["Sam", "Maya"]) {
+      for (const actor of ["Sam", "Olive"]) {
         expect((await accept(actor, samsRequest)).error?.message).toBe("not_recipient");
         const declined = await c().rpc("decline_swap", { p_actor: member[actor], p_request: samsRequest });
         expect(declined.error?.message).toBe("not_recipient");
       }
-      for (const actor of ["Dev", "Maya"]) {
+      for (const actor of ["Dev", "Olive"]) {
         const cancelled = await c().rpc("cancel_swap", { p_actor: member[actor], p_request: samsRequest });
         expect(cancelled.error?.message).toBe("not_sender");
       }
@@ -389,19 +411,19 @@ describe("Swap functions", () => {
       const { data, error } = await adminClient()
         .from("chores")
         .insert([
-          { household_id: household, name: "Oil hinges", due_date: addDays(lastWeek, 2), effort: 1, assignee_id: member.Maya },
+          { household_id: household, name: "Oil hinges", due_date: addDays(lastWeek, 2), effort: 1, assignee_id: member.Olive },
           { household_id: household, name: "Beat rug", due_date: addDays(lastWeek, 4), effort: 2, assignee_id: member.Dev },
         ])
         .select("id, name");
       expect(error).toBeNull();
       for (const ch of data!) choreId[ch.name] = ch.id;
-      const id = await sent("Maya", "Oil hinges", "Beat rug");
+      const id = await sent("Olive", "Oil hinges", "Beat rug");
       expect((await accept("Dev", id)).data).toEqual({
         status: "accepted",
         totals: { sender: { before: 1, after: 2 }, recipient: { before: 2, after: 1 } },
       });
       expect((await chore("Oil hinges")).assignee_id).toBe(member.Dev);
-      expect((await chore("Beat rug")).assignee_id).toBe(member.Maya);
+      expect((await chore("Beat rug")).assignee_id).toBe(member.Olive);
     });
   });
 
@@ -426,21 +448,21 @@ describe("Swap functions", () => {
 
     it("an Effort change cancels the request, saying what changed, logged with the Member who changed it", async () => {
       const since = await lastActivityId();
-      await edit("Maya", "Wash towels", { p_effort: 3 });
+      await edit("Olive", "Wash towels", { p_effort: 3 });
       expect(await request(samsRequest)).toMatchObject({
         status: "cancelled",
         cancel_reason: "chore_edited",
         changed_fields: { requested: { effort: { when_requested: 2, now: 3 } } },
-        resolved_by: member.Maya,
+        resolved_by: member.Olive,
       });
       expect(await activitySince(since)).toMatchObject([
-        { kind: "chore_edited", actor_member_id: member.Maya },
+        { kind: "chore_edited", actor_member_id: member.Olive },
         {
           kind: "swap_cancelled",
-          actor_member_id: member.Maya,
+          actor_member_id: member.Olive,
           actor_account_id: owner.id,
           request_id: samsRequest,
-          summary: "Sam's swap was cancelled because Maya edited Wash towels: Clean oven for Wash towels",
+          summary: "Sam's swap was cancelled because Olive edited Wash towels: Clean oven for Wash towels",
         },
       ]);
       // An Accept after that: the cancellation stands, nothing moves.
@@ -502,19 +524,20 @@ describe("Swap functions", () => {
     });
 
     it("runs with the exact numbers, and Dev's reply count goes 1 → 2 → 1 → 0", async () => {
-      // 1. Reset; as Maya, assign Clean fridge to Priya: 5 → 7.
+      // 1. Reset; as you, assign Clean fridge to Priya: 5 → 7.
       await reset();
+      expect(await replyCount("Olive")).toBe(1);
       expect(await replyCount("Dev")).toBe(1);
       expect(await total("Priya")).toBe(5);
       const assigned = await c().rpc("assign_chore", {
-        p_actor: member.Maya,
+        p_actor: member.Olive,
         p_chore: choreId["Clean fridge"],
         p_assignee: member.Priya,
       });
       expect(assigned.error).toBeNull();
       expect(await total("Priya")).toBe(7);
 
-      // 2. Maya offers Clean bathroom for Dev's Vacuum; the preview shows Maya 7 → 6, Dev 7 → 8.
+      // 2. You offer Clean bathroom for Dev's Vacuum; the preview shows you 7 → 6, Dev 7 → 8.
       const { data: all } = await c().from("chores").select("*").eq("household_id", household);
       const chores = (all as Chore[]).map(rule);
       const preview = swapPreview(
@@ -523,12 +546,12 @@ describe("Swap functions", () => {
         chores.find((ch) => ch.name === "Vacuum")!,
       );
       expect(preview).toMatchObject({ sender: { before: 7, after: 6 }, recipient: { before: 7, after: 8 } });
-      const mayas = await sent("Maya", "Clean bathroom", "Vacuum");
+      const yours = await sent("Olive", "Clean bathroom", "Vacuum");
 
-      // 3. In tab B, Dev has 2 to reply to, accepts Maya's, and has 1 left.
+      // 3. In tab B, Dev has 2 to reply to, accepts yours, and has 1 left.
       const tabB = await owner.newClient();
       expect(await replyCount("Dev")).toBe(2);
-      expect((await accept("Dev", mayas, tabB)).data).toEqual({
+      expect((await accept("Dev", yours, tabB)).data).toEqual({
         status: "accepted",
         totals: { sender: { before: 7, after: 6 }, recipient: { before: 7, after: 8 } },
       });
@@ -536,9 +559,9 @@ describe("Swap functions", () => {
 
       // 4–5. Assignees, totals and request status, as any client reads them.
       expect((await chore("Clean bathroom")).assignee_id).toBe(member.Dev);
-      expect((await chore("Vacuum")).assignee_id).toBe(member.Maya);
-      expect([await total("Maya"), await total("Dev")]).toEqual([6, 8]);
-      expect((await request(mayas)).status).toBe("accepted");
+      expect((await chore("Vacuum")).assignee_id).toBe(member.Olive);
+      expect([await total("Olive"), await total("Dev")]).toEqual([6, 8]);
+      expect((await request(yours)).status).toBe("accepted");
 
       // 6. Dev completes Wash towels: Sam's request is cancelled, 0 left.
       const completed = await tabB.rpc("set_done", {
@@ -550,13 +573,13 @@ describe("Swap functions", () => {
       expect(await request(samsRequest)).toMatchObject({ status: "cancelled", cancel_reason: "chore_completed" });
       expect(await replyCount("Dev")).toBe(0);
 
-      // 7. Reset; Maya repeats step 2; Dev declines; nothing moves.
+      // 7. Reset; you repeat step 2; Dev declines; nothing moves.
       await reset();
-      const again = await sent("Maya", "Clean bathroom", "Vacuum");
+      const again = await sent("Olive", "Clean bathroom", "Vacuum");
       expect((await tabB.rpc("decline_swap", { p_actor: member.Dev, p_request: again })).error).toBeNull();
-      expect((await chore("Clean bathroom")).assignee_id).toBe(member.Maya);
+      expect((await chore("Clean bathroom")).assignee_id).toBe(member.Olive);
       expect((await chore("Vacuum")).assignee_id).toBe(member.Dev);
-      expect([await total("Maya"), await total("Dev")]).toEqual([7, 7]);
+      expect([await total("Olive"), await total("Dev")]).toEqual([7, 7]);
     });
   });
 });

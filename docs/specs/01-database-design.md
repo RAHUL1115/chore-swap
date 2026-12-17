@@ -81,3 +81,11 @@ Plain SQL in `supabase/migrations/` (`<timestamp>_name.sql`), applied with `npm 
 **Restore (T10, stretch goal):**
 - `restore_chore(p_actor, p_chore)`: any Member may restore. It clears `deleted_at`, putting the Chore back exactly as it was, even if its due date is now in a past week. Later edits follow the normal date rules.
 - It writes a `chore_restored` log entry. It never brings back a request that the deletion cancelled. Restoring a Chore that isn't deleted does nothing.
+
+## Spec 3 decisions (17 Dec 2026)
+
+- **`members.demo_slot`** is text: one of `you`, `dev`, `priya` or `sam`, and empty for real Members. It must be set for every Member of a Demo household and empty everywhere else. Each slot appears at most once per Household (unique per Household where not null).
+- Seeding and `reset_demo` find Demo members by slot, never by display name.
+- The `you` Demo member's display name is the owner's `display_name` from user metadata (trimmed to 30 characters; "You" if missing).
+- A migration fills `demo_slot` for existing demos: Maya → `you` (renamed to the owner's display name), then Dev, Priya and Sam.
+- On-screen wording says "Households", never "homes" (glossary).
