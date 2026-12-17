@@ -101,6 +101,7 @@
   --animate-toast: cs-toast 180ms 240ms both;
   --animate-scale: cs-scale 240ms var(--ease-out-expo) both;
   --animate-sheet: cs-sheet 280ms var(--ease-out-expo) both;
+  --animate-panel: cs-panel 280ms var(--ease-out-expo) both;
   --animate-pop: cs-pop 180ms both;
   --animate-pop-late: cs-pop 250ms 300ms var(--ease-spring) both;
   --animate-swap-down: cs-a 500ms var(--ease-out-quint) both;
@@ -113,6 +114,7 @@
   @keyframes cs-toast { from { opacity: 0; transform: translateY(8px); } }
   @keyframes cs-scale { from { opacity: 0; transform: scale(.98); } }
   @keyframes cs-sheet { from { transform: translateY(100%); } }
+  @keyframes cs-panel { from { transform: translateX(100%); } }
   @keyframes cs-pop   { from { transform: scale(.9); opacity: .4; } }
   @keyframes cs-a     { from { transform: translateY(108px); } }
   @keyframes cs-b     { from { transform: translateY(-108px); } }

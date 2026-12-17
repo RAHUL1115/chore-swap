@@ -1,5 +1,6 @@
-import { BoardPlaceholder } from "./board-placeholder";
+import { Board } from "@/components/board/board";
 
 export default function HouseholdBoardPage() {
-  return <BoardPlaceholder />;
+  // T8 passes the swap entry points (onRequestSwap, requestHref, renderSwapEntry) here.
+  return <Board />;
 }

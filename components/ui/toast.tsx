@@ -8,6 +8,8 @@ export interface ToastMessage {
   id: number;
   text: string;
   tone?: "info" | "error";
+  /** An optional action, e.g. Undo or Try again. */
+  action?: { label: string; onClick: () => void };
 }
 
 const AUTO_DISMISS_MS = 7000;
@@ -41,6 +43,17 @@ export function Toast({ message, onDismiss }: { message: ToastMessage | null; on
         >
           {error && <Icon name="alert" />}
           <p className="flex-1">{message.text}</p>
+          {message.action && (
+            <button
+              type="button"
+              onClick={message.action.onClick}
+              className={`min-h-11 flex-none rounded-sm px-3 font-bold ${
+                error ? "text-danger hover:bg-danger/10" : "text-accent hover:bg-white/10"
+              }`}
+            >
+              {message.action.label}
+            </button>
+          )}
           <button
             type="button"
             aria-label="Dismiss message"
