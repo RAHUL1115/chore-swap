@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { trapTab } from "./focus-trap";
 import { button } from "./styles";
 
 /**
@@ -47,6 +48,7 @@ export function AlertDialog({
         e.preventDefault();
         if (!busy) onCancel();
       }}
+      onKeyDown={trapTab}
       className="m-auto w-[min(480px,100%-48px)] rounded-2xl bg-surface p-0 text-ink shadow-dialog backdrop:bg-scrim open:animate-scale backdrop:animate-fade"
     >
       <div className="flex flex-col gap-3 px-7 pt-6 pb-2">
