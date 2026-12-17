@@ -57,3 +57,20 @@ Agreed with the product owner on 17 Dec 2026. It refines the "Implementation Dec
 ## Migrations
 
 Plain SQL in `supabase/migrations/` (`<timestamp>_name.sql`), applied with `npm run db:push` after loading `.env.local` (`set -a; . ./.env.local; set +a`). They build everything from an empty project.
+
+## Later decisions (17 Dec 2026)
+
+**Chore functions (T4):**
+- An edit that keeps a Chore's existing due date is allowed even if that date is outside This week and Next week. Only a new due date must be in range.
+- An edit that changes nothing, or a repeated `set_done`, writes no log entry.
+- Deleting an already deleted Chore raises `chore_deleted`.
+
+**Swap functions (T5):**
+- `cancel_reason` is one of these codes, and the app supplies the wording: `chore_edited` (`changed_fields` says what changed), `chore_completed`, `chore_deleted`, `sender_cancelled`.
+- `request_swap(p_actor, p_offered_chore, p_requested_chore, p_note)` returns the request id. The recipient is the requested Chore's Assignee.
+- `accept_swap(p_actor, p_request)` always returns a result, never an error, except `not_recipient`:
+  - `{status: 'accepted', totals}`
+  - `{status: 'stale', changed}`: nothing moves
+  - `{status: 'already_accepted'}`: no second log entry
+  - `{status: 'cancelled' | 'declined', reason}`: the earlier outcome stands
+- `decline_swap(p_actor, p_request)`: recipient only. `cancel_swap(p_actor, p_request)`: sender only. On a request that's no longer pending, both do nothing.
