@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
 import { householdsView } from "@/lib/household/households";
-import { SignOutButton } from "@/components/household/app-header";
+import { AccountMenu } from "@/components/account/account-menu";
 import { HouseholdCards } from "@/components/households/household-cards";
 import { CreateDemo } from "@/components/households/create-demo";
 import { FormAlert } from "@/components/ui/field";
@@ -20,7 +20,7 @@ export default function HouseholdsPage() {
         <div className="flex-1">
           <Logo />
         </div>
-        <SignOutButton />
+        <AccountMenu />
       </header>
       <main id="main" className="mx-auto w-full max-w-narrow flex-1 px-4 pt-[18px] pb-12 md:px-8 md:pt-8">
         <h1 className="mb-5 text-[26px] leading-[34px] font-bold tracking-[-0.025em] md:mb-6 md:text-3xl md:leading-[38px]">

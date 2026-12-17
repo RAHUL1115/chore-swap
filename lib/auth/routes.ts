@@ -4,6 +4,8 @@ export const SIGN_IN_PATH = "/sign-in";
 export const START_PATH = "/start";
 /** Lists every Household the signed-in person can see. */
 export const HOUSEHOLDS_PATH = "/households";
+/** Where a signed-in person changes their own password. */
+export const CHANGE_PASSWORD_PATH = "/account/password";
 
 /** Household pages live under /h/<householdId>. */
 export function householdPath(householdId: string): string {
@@ -11,7 +13,7 @@ export function householdPath(householdId: string): string {
 }
 
 const AUTH_PATHS = new Set([SIGN_IN_PATH, "/sign-up"]);
-const SIGNED_IN_ONLY = new Set([START_PATH, HOUSEHOLDS_PATH]);
+const SIGNED_IN_ONLY = new Set([START_PATH, HOUSEHOLDS_PATH, CHANGE_PASSWORD_PATH]);
 
 function isHouseholdPage(pathname: string): boolean {
   return pathname === "/h" || pathname.startsWith("/h/");
@@ -19,7 +21,8 @@ function isHouseholdPage(pathname: string): boolean {
 
 /**
  * Where a request should be redirected before it renders, or null to let it
- * through. Household pages, /start and the Households page need an Account.
+ * through. Household pages, /start, the Households page and Change password
+ * need an Account.
  * Signed-in people skip the landing page (to the Households page) and the
  * sign-in and sign-up pages (to their Demo household, where sign-in lands).
  */
