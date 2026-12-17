@@ -1,3 +1,4 @@
+import { byErrorCode, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
 import { INPUT_LIMITS } from "@/lib/rules";
 import { changedFieldRows, type ChangedRow } from "./changes";
 import type { ChangedFields, MemberNames, SwapRequestView, SwapTotals } from "./types";
@@ -45,10 +46,8 @@ const SWAP_ERRORS: Record<string, string> = {
   not_recipient: "Only the person asked can accept or decline this request.",
   not_sender: "Only the person who sent this request can cancel it.",
   request_not_found: "This request no longer exists.",
-  not_allowed: "You can't make changes as this member. Reload the page and try again.",
+  not_allowed: NOT_ALLOWED,
 };
 
 /** A readable reason a swap function refused, from the database's error code (or a network failure). */
-export function swapActionError(error: { message: string } | null): string {
-  return (error && SWAP_ERRORS[error.message.trim()]) || "We couldn't save this. Check your connection and try again.";
-}
+export const swapActionError = byErrorCode(SWAP_ERRORS, SAVE_FAILED);

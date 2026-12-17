@@ -16,7 +16,7 @@ import {
 } from "@/lib/requests";
 import { swapPreview, type RuleChore } from "@/lib/rules";
 import type { CardAction } from "./requests-screen";
-import { formatWhen } from "./when";
+import { formatWhen } from "./format-time";
 
 const PILL_TONE: Record<StatusPill["tone"], string> = {
   info: "bg-info-tint text-info",

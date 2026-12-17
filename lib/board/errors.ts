@@ -1,3 +1,4 @@
+import { byErrorCode, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
 import { INPUT_LIMITS } from "@/lib/rules";
 
 export type ChoreField = "name" | "dueDate" | "effort" | "room" | "notes" | "assignee";
@@ -23,13 +24,9 @@ const BY_CODE: Record<string, ChoreSaveError> = {
   not_assignee: { message: "Only the person doing this chore can mark it done or undo it." },
   chore_deleted: { message: "This chore has been deleted, so it can't be changed." },
   chore_not_found: { message: "This chore has been deleted, so it can't be changed." },
-  not_allowed: { message: "You can't make changes as this member. Reload the page and try again." },
+  not_allowed: { message: NOT_ALLOWED },
   invalid_today: { message: "Your device's date looks wrong. Check its date and time, then try again." },
 };
 
-const UNKNOWN: ChoreSaveError = { message: "We couldn't save this. Check your connection and try again." };
-
 /** A readable reason for a failed Chore save, from the database's error (or a network failure). */
-export function choreSaveError(error: { message: string } | null): ChoreSaveError {
-  return (error && BY_CODE[error.message.trim()]) || UNKNOWN;
-}
+export const choreSaveError = byErrorCode<ChoreSaveError>(BY_CODE, { message: SAVE_FAILED });

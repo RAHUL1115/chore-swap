@@ -1,5 +1,5 @@
-import { points, shortDate } from "@/lib/board";
-import type { ChangedFields, ChangedSide, MemberNames, SwapRequestView } from "./types";
+import { showDueDate, showEffort, showText } from "@/lib/board";
+import type { CancelReason, ChangedFields, ChangedSide, MemberNames, SwapRequestView } from "./types";
 
 export interface ChangedRow {
   detail: string;
@@ -7,16 +7,21 @@ export interface ChangedRow {
   now: string;
 }
 
+/** Automatic cancellations: what happened to the Chore, and which recorded changes show it. */
+const CANCEL_REASONS: Record<Exclude<CancelReason, "sender_cancelled">, { verb: string; keys: string[] }> = {
+  chore_completed: { verb: "completed", keys: ["done"] },
+  chore_deleted: { verb: "deleted", keys: ["deleted"] },
+  chore_edited: { verb: "changed", keys: ["name", "due_date", "effort"] },
+};
+
+const automaticReason = (r: SwapRequestView) =>
+  CANCEL_REASONS[r.cancelReason === "chore_completed" || r.cancelReason === "chore_deleted" ? r.cancelReason : "chore_edited"];
+
 /** The side of the request whose Chore caused the cancellation, by reason. */
 function culprit(r: SwapRequestView): string | null {
   const fields = r.changedFields ?? {};
   const has = (side: ChangedSide | undefined, keys: string[]) => side && keys.some((k) => k in side);
-  const keys =
-    r.cancelReason === "chore_completed"
-      ? ["done"]
-      : r.cancelReason === "chore_deleted"
-        ? ["deleted"]
-        : ["name", "due_date", "effort"];
+  const { keys } = automaticReason(r);
   if (has(fields.offered, keys)) return r.offered.name;
   if (has(fields.requested, keys)) return r.requested.name;
   return null;
@@ -29,13 +34,10 @@ export function cancelReasonText(r: SwapRequestView, me: string | null, names: M
   if (r.cancelReason === "sender_cancelled") {
     return `${by === "you" ? "You" : by} cancelled this request.`;
   }
-  const verb =
-    r.cancelReason === "chore_completed" ? "completed" : r.cancelReason === "chore_deleted" ? "deleted" : "changed";
+  const { verb } = automaticReason(r);
   const chore = culprit(r) ?? "One of its chores";
   return `Cancelled automatically: ${chore} was ${verb} by ${by}.`;
 }
-
-const asText = (v: unknown) => (v === null || v === undefined ? "None" : String(v));
 
 function sideRows(name: string, side: ChangedSide | undefined, names: MemberNames): ChangedRow[] {
   if (!side) return [];
@@ -46,9 +48,9 @@ function sideRows(name: string, side: ChangedSide | undefined, names: MemberName
   };
   if (side.deleted) rows.push({ detail: name, whenRequested: "On the board", now: "Deleted" });
   if (side.done) rows.push({ detail: name, whenRequested: "To do", now: "Completed" });
-  field("name", `${name}, name`, asText);
-  field("due_date", `${name}, due`, (v) => (typeof v === "string" ? shortDate(v) : asText(v)));
-  field("effort", `${name}, effort`, (v) => (typeof v === "number" ? points(v) : asText(v)));
+  field("name", `${name}, name`, showText);
+  field("due_date", `${name}, due`, showDueDate);
+  field("effort", `${name}, effort`, showEffort);
   field("assignee_id", `${name}, assignee`, (v) => (typeof v === "string" ? (names[v] ?? "Someone") : "Unassigned"));
   return rows;
 }

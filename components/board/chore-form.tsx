@@ -83,7 +83,7 @@ export function ChoreForm({
   const [effort, setEffort] = useState<number | null>(chore?.effort ?? null);
   const [room, setRoom] = useState(chore?.room ?? "");
   const [notes, setNotes] = useState(chore?.notes ?? "");
-  const [assignee, setAssignee] = useState<string | null>(null);
+  const [pickedAssignee, setPickedAssignee] = useState<string | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -97,7 +97,7 @@ export function ChoreForm({
           { name: name.trim(), dueDate, effort: effort as 1 | 2 | 3 },
         )
       : [];
-  const owner = chore ? members.find((m) => m.id === chore.assigneeId) : undefined;
+  const assignee = chore ? members.find((m) => m.id === chore.assigneeId) : undefined;
 
   function showErrors(next: Errors) {
     setErrors(next);
@@ -116,7 +116,7 @@ export function ChoreForm({
         next[field] ??= field === "name" && !name.trim() ? "Give this chore a name." : issue.message;
       }
     }
-    if (mode === "add" && assignee === null) next.assignee = "Choose who'll do it, or leave it unassigned.";
+    if (mode === "add" && pickedAssignee === null) next.assignee = "Choose who'll do it, or leave it unassigned.";
     if (!parsed.success || Object.keys(next).length) return showErrors(next);
 
     const input = parsed.data;
@@ -134,7 +134,7 @@ export function ChoreForm({
             p_effort: input.effort,
             p_room: input.room ?? undefined,
             p_notes: input.notes ?? undefined,
-            p_assignee: assignee === UNASSIGNED ? undefined : (assignee ?? undefined),
+            p_assignee: pickedAssignee === UNASSIGNED ? undefined : (pickedAssignee ?? undefined),
           })
         : await supabase.rpc("edit_chore", {
             p_actor: actingMemberId,
@@ -154,7 +154,7 @@ export function ChoreForm({
       onFailed();
       return;
     }
-    const assigneeId = mode === "add" ? (assignee === UNASSIGNED ? null : assignee) : chore!.assigneeId;
+    const assigneeId = mode === "add" ? (pickedAssignee === UNASSIGNED ? null : pickedAssignee) : chore!.assigneeId;
     await onSaved({
       name: input.name,
       dueDate: input.dueDate,
@@ -283,8 +283,8 @@ export function ChoreForm({
             <MemberPicker
               id={`${formId}-assignee-picker`}
               hint={hint}
-              value={assignee}
-              onChange={setAssignee}
+              value={pickedAssignee}
+              onChange={setPickedAssignee}
               actingMemberId={actingMemberId}
               allowUnassigned
               error={errors.assignee}
@@ -294,12 +294,12 @@ export function ChoreForm({
           <div>
             <p className="mb-2 text-sm font-semibold">Who&apos;s doing it</p>
             <div className="flex items-center gap-3 rounded-md bg-canvas px-4 py-3">
-              {owner ? (
+              {assignee ? (
                 <>
-                  <Avatar name={owner.displayName} colour={owner.colour} />
+                  <Avatar name={assignee.displayName} colour={assignee.colour} />
                   <span className="flex-1 font-semibold">
-                    {owner.displayName}
-                    {owner.id === actingMemberId ? " (you)" : ""}
+                    {assignee.displayName}
+                    {assignee.id === actingMemberId ? " (you)" : ""}
                   </span>
                   {requestSwapEntry}
                 </>
@@ -307,7 +307,7 @@ export function ChoreForm({
                 <span className="flex-1 text-muted">Unassigned. Use Assign on the board to give it to someone.</span>
               )}
             </div>
-            {owner && <p className="mt-2 text-sm text-muted">A chore only changes hands through an accepted swap.</p>}
+            {assignee && <p className="mt-2 text-sm text-muted">A chore only changes hands through an accepted swap.</p>}
           </div>
         )}
 

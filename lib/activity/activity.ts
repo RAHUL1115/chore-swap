@@ -1,5 +1,5 @@
 import { localToday } from "@/lib/household/today";
-import { points, shortDate } from "@/lib/board";
+import { showDueDate, showEffort, showText } from "@/lib/board";
 import { addDays, type IsoDate } from "@/lib/rules";
 
 export type ActivityKind =
@@ -67,11 +67,11 @@ const dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "nume
 
 // Edit fields in the order the database lists them in the summary.
 const EDIT_FIELDS: { key: string; label: string; summaryLabel: string; show: (v: unknown) => string }[] = [
-  { key: "name", label: "Name", summaryLabel: "name", show: (v) => String(v) },
-  { key: "due_date", label: "Due date", summaryLabel: "due date", show: (v) => shortDate(String(v)) },
-  { key: "effort", label: "Effort", summaryLabel: "effort", show: (v) => points(Number(v)) },
-  { key: "room", label: "Room", summaryLabel: "room", show: (v) => (v == null ? "None" : String(v)) },
-  { key: "notes", label: "Notes", summaryLabel: "notes", show: (v) => (v == null || v === "" ? "None" : String(v)) },
+  { key: "name", label: "Name", summaryLabel: "name", show: showText },
+  { key: "due_date", label: "Due date", summaryLabel: "due date", show: showDueDate },
+  { key: "effort", label: "Effort", summaryLabel: "effort", show: showEffort },
+  { key: "room", label: "Room", summaryLabel: "room", show: showText },
+  { key: "notes", label: "Notes", summaryLabel: "notes", show: showText },
 ];
 
 function editChanges(changes: unknown) {
@@ -119,13 +119,13 @@ export function activityEntry(row: ActivityRow, members: readonly ActivityMember
     const s = row.snapshot;
     const assignee = s.assignee_id == null ? null : members.find((m) => m.id === s.assignee_id);
     entry.deleted = [
-      { label: "Name", value: String(s.name) },
-      { label: "Due date", value: shortDate(String(s.due_date)) },
-      { label: "Effort", value: points(Number(s.effort)) },
+      { label: "Name", value: showText(s.name) },
+      { label: "Due date", value: showDueDate(s.due_date) },
+      { label: "Effort", value: showEffort(s.effort) },
       { label: "Assignee", value: s.assignee_id == null ? "Unassigned" : (assignee?.displayName ?? "A former Member") },
       { label: "Status", value: s.done ? "Done" : "To do" },
-      { label: "Room", value: s.room == null ? "None" : String(s.room) },
-      { label: "Notes", value: s.notes == null || s.notes === "" ? "None" : String(s.notes) },
+      { label: "Room", value: showText(s.room) },
+      { label: "Notes", value: showText(s.notes) },
     ];
   }
 

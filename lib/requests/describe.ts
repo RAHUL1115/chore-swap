@@ -6,7 +6,7 @@ export interface StatusPill {
   icon: "inbox" | "clock" | "done" | "minus" | "x";
 }
 
-export interface TradeSide {
+export interface SwapSide {
   label: string;
   chore: SwapSnapshot;
 }
@@ -16,8 +16,8 @@ export interface RequestCard {
   title: string;
   pill: StatusPill;
   /** The lead's side: what they give (the recipient leads on their own card). */
-  left: TradeSide;
-  right: TradeSide;
+  left: SwapSide;
+  right: SwapSide;
   /** Heading over the before/after totals. */
   previewTitle: string;
   /** Past requests only: what the outcome means for the board. */
