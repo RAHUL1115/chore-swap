@@ -113,7 +113,7 @@ The spec 1 demo script keeps its numbers, because the new request touches no Cho
 
 Your own reply count starts at 1.
 
-**Landing.** After sign-in, the person goes to their Demo household, as now. It's created if it's missing. The guided tour starts there on first visit. The Households page is reached from a link in the app frame, and a signed-in visit to the root page redirects to it. Spec 2 may change where people land once real Households exist.
+**Landing.** After sign-in, the person goes to their Demo household, as now. It's created if it's missing. The guided tour starts there on first visit. The Households page is reached from a link in the app frame, and a signed-in visit to the root page redirects to it. Spec 2 changes this: sign-in opens the Household used last in this browser, and only falls back to the Demo household when there is none (or it can no longer be seen).
 
 **Households page.**
 - A page listing every Household the person can see (Member of, or owner of the demo), with name, number of Members and a Demo badge plus its explanation.

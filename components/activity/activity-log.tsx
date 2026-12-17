@@ -228,7 +228,7 @@ function Entry({
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p>
+        <p className="break-words">
           {entry.lead && <strong>{entry.lead} </strong>}
           {entry.text}
         </p>

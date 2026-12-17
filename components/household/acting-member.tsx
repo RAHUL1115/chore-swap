@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, use, useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, use, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { pickActingMember, type HouseholdMember } from "@/lib/household/acting-member";
+import { browserStore, rememberHousehold } from "@/lib/household/last-used";
 
 export type { HouseholdMember } from "@/lib/household/acting-member";
 
@@ -99,6 +100,11 @@ export function ActingMemberProvider({
     [household.id, household.isDemo],
   );
   const refetchAll = useCallback(() => setDataVersion((v) => v + 1), []);
+
+  // Sign-in lands on the Household used last in this browser (/start).
+  useEffect(() => {
+    rememberHousehold(browserStore, accountId, household.id);
+  }, [accountId, household.id]);
 
   const value = useMemo<ActingMemberValue>(
     () => ({
