@@ -29,8 +29,12 @@ A private Household created for each Account at sign-up, holding sample data. On
 _Avoid_: Demo account, sandbox
 
 **Demo member**:
-A pretend Member of a Demo household (Maya, Dev, Priya or Sam) with no Account. The Demo household's owner acts as them through "Viewing as". Switching like this exists only in a Demo household.
+A pretend Member of a Demo household with no Account: one carrying the owner's name, plus Dev, Priya and Sam. The Demo household's owner acts as them through "Viewing as". Switching like this exists only in a Demo household.
 _Avoid_: Dummy user, fake user, persona
+
+**Guided tour**:
+The step-by-step introduction in a Demo household. Some steps move on only once the person has done the action.
+_Avoid_: Onboarding, walkthrough, tutorial
 
 **Chore**:
 One piece of household work due on a specific day. It is either done by one Member or unassigned.

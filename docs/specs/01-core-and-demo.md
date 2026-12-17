@@ -3,6 +3,7 @@
 Status: ready-for-agent. Every decision below was settled with the product owner in review sessions on 17 Dec 2026, including a second pass after an independent review (Codex, gpt-6.3-astra), unless it is marked _Assumption_.
 Sources: the build handoff brief, the Design canvas "Chore Swap" (version 1797498813-c441), and those review sessions.
 Vocabulary follows `GLOSSARY.md`.
+**Changed by spec 3 (`03-first-run.md`):** the first Demo member carries the owner's name instead of Maya, the sample request history adds Priya's request to you, and a guided tour and the Households page are added.
 Part of a pair: this spec is the core and the demo. **Spec 2 (`02-households-and-invites.md`)** adds real Households, the Admin and Invites on top of it, and needs nothing in this spec to change.
 Time budget: **12 working hours** for both specs, one build. This spec takes about 10 of them.
 
