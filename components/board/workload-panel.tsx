@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { button } from "@/components/ui/styles";
 import { points, type Board } from "@/lib/board";
+import { TOUR_HOOK } from "@/lib/tour";
 
 const FG: Record<string, string> = { m1: "bg-m1-fg", m2: "bg-m2-fg", m3: "bg-m3-fg", m4: "bg-m4-fg" };
 const BG: Record<string, string> = {
@@ -34,7 +35,7 @@ export function WorkloadPanel({
   const heading = `Effort ${weekLabel.toLowerCase()}`;
 
   return (
-    <section aria-label={heading} data-tour="weekly-totals" className="rounded-lg bg-surface p-5 shadow-card">
+    <section aria-label={heading} data-tour={TOUR_HOOK.weeklyTotals} className="rounded-lg bg-surface p-5 shadow-card">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold">{heading}</h2>
         <button

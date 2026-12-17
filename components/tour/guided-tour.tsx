@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useDemoReset } from "@/components/household/demo-reset";
+import { FOCUSABLE } from "@/components/ui/focus-trap";
 import { Icon } from "@/components/ui/icons";
+import type { DemoSlot } from "@/lib/household/acting-member";
 import { button } from "@/components/ui/styles";
 import {
   COMPACT_HEIGHT,
@@ -10,11 +12,14 @@ import {
   placeCard,
   scrollDelta,
   waitingHint,
+  TOUR_HOOK,
+  viewingAsHook,
   type CardPlacement,
-  type DemoSlot,
   type Rect,
   type TourNeeds,
   type TourProgress,
+  type TourHook,
+  type TourPage,
   type TourStep,
   type TourTarget,
 } from "@/lib/tour";
@@ -32,32 +37,30 @@ import {
  * Menus open from a highlighted control (`data-tour-popover`) stay bright and
  * uncovered too.
  */
-const hook = (name: string) => `[data-tour~="${name}"]`;
+const hook = (name: TourHook) => `[data-tour~="${name}"]`;
+const H = TOUR_HOOK;
+const inRequest = (request: TourHook) =>
+  [H.requestTerms, H.requestPreview, H.requestActions].map((part) => `${hook(request)} ${hook(part)}`);
 const TARGETS: Record<TourTarget, { hooks: string[]; wide?: string[]; anchor?: string[]; fallback?: string[] }> = {
-  "weekly-totals": { hooks: [hook("weekly-totals")] },
-  "your-chores": { hooks: [hook("your-chores"), `${hook("your-chores")} ${hook("chore-menu")}`] },
-  "requests-link": { hooks: [hook("requests-link")] },
-  "priya-request": {
-    hooks: [hook("priya-request")],
-    anchor: ["request-terms", "request-preview", "request-actions"].map((h) => `${hook("priya-request")} ${hook(h)}`),
-    fallback: [hook("requests-tab-incoming")],
-  },
-  "ask-to-swap": { hooks: [hook("ask-to-swap")] },
-  "viewing-as": { hooks: [hook("viewing-as"), hook("viewing-as-dev")] },
-  "your-request": {
-    hooks: [hook("your-request")],
-    anchor: ["request-terms", "request-preview", "request-actions"].map((h) => `${hook("your-request")} ${hook(h)}`),
-    fallback: [hook("requests-tab-incoming")],
-  },
-  "activity-link": { hooks: [hook("activity-link")], wide: [hook("weekly-totals")] },
-  "demo-tools": { hooks: [hook("households-link"), hook("viewing-as")] },
+  "weekly-totals": { hooks: [hook(H.weeklyTotals)] },
+  "your-chores": { hooks: [hook(H.yourChores), `${hook(H.yourChores)} ${hook(H.choreMenu)}`] },
+  "requests-link": { hooks: [hook(H.requestsLink)] },
+  "priya-request": { hooks: [hook(H.priyaRequest)], anchor: inRequest(H.priyaRequest), fallback: [hook(H.incomingTab)] },
+  "ask-to-swap": { hooks: [hook(H.askToSwap)] },
+  "viewing-as": { hooks: [hook(H.viewingAs), hook(viewingAsHook("dev"))] },
+  "your-request": { hooks: [hook(H.yourRequest)], anchor: inRequest(H.yourRequest), fallback: [hook(H.incomingTab)] },
+  "activity-link": { hooks: [hook(H.activityLink)], wide: [hook(H.weeklyTotals)] },
+  "demo-tools": { hooks: [hook(H.householdsLink), hook(H.viewingAs)] },
 };
-const PAGE_LINK = { board: "board-link", requests: "requests-link", activity: "activity-link", households: "households-link" };
+const PAGE_LINK: Record<TourPage, TourHook> = {
+  board: H.boardLink,
+  requests: H.requestsLink,
+  activity: H.activityLink,
+  households: H.householdsLink,
+};
 
 const CARD_WIDTH = 380;
 const PAD = 6;
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 interface Layout {
   rings: Rect[];
@@ -173,7 +176,12 @@ export function GuidedTour({
 
   // While the step needs you elsewhere, point at the way there instead.
   const spec = waitingFor
-    ? { hooks: [hook(waitingFor.page ? PAGE_LINK[waitingFor.page] : "viewing-as"), ...(waitingFor.acting ? [hook(`viewing-as-${waitingFor.acting}`)] : [])] }
+    ? {
+        hooks: [
+          hook(waitingFor.page ? PAGE_LINK[waitingFor.page] : H.viewingAs),
+          ...(waitingFor.acting ? [hook(viewingAsHook(waitingFor.acting))] : []),
+        ],
+      }
     : step.target
       ? TARGETS[step.target]
       : null;

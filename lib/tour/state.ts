@@ -20,11 +20,6 @@ export type TourNote = (typeof TOUR_NOTES)[number];
 
 export const notStarted: TourState = { status: "not-started" };
 
-/** Whether the tour should open on its own: only the very first time, never after a skip or finish. */
-export function shouldAutoStart(state: TourState): boolean {
-  return state.status === "not-started";
-}
-
 /** Start the tour on first visit. Does nothing once it has started, finished or been skipped. */
 export function start(state: TourState): TourState {
   return state.status === "not-started" ? { status: "in-progress", step: TOUR_STEP_IDS[0] } : state;

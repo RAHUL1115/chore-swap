@@ -1,5 +1,8 @@
 import { isDevRequest, isPriyaRequest, type TourFacts, type TourRequest } from "./progress";
-import type { DemoSlot, TourPage } from "./steps";
+import type { DemoSlot } from "@/lib/household/acting-member";
+import { HOUSEHOLDS_PATH, householdPath } from "@/lib/auth/routes";
+import { TOUR_HOOK, type TourHook } from "./hooks";
+import type { TourPage } from "./steps";
 
 /**
  * Turning what the app already loads into the tour's facts, and deciding
@@ -23,8 +26,8 @@ export interface FactsRequest {
 
 /** The page a path shows, or null for one the tour doesn't know. */
 export function pageFromPath(pathname: string, householdId: string): TourPage | null {
-  if (pathname.replace(/\/$/, "") === "/households") return "households";
-  const base = `/h/${householdId}`;
+  if (pathname.replace(/\/$/, "") === HOUSEHOLDS_PATH) return "households";
+  const base = householdPath(householdId);
   const rest = pathname.replace(/\/$/, "");
   if (rest === base) return "board";
   if (rest === `${base}/requests`) return "requests";
@@ -62,11 +65,11 @@ export function tourFacts(input: {
 }
 
 /** The `data-tour` hook for a request card: Priya's pending request, or yours to Dev while pending. */
-export function requestHook(r: FactsRequest, members: readonly FactsMember[]): "priya-request" | "your-request" | null {
+export function requestHook(r: FactsRequest, members: readonly FactsMember[]): typeof TOUR_HOOK.priyaRequest | typeof TOUR_HOOK.yourRequest | null {
   const t = asTourRequest(r, members);
   if (!t || t.status !== "pending") return null;
-  if (isPriyaRequest(t)) return "priya-request";
-  if (isDevRequest(t)) return "your-request";
+  if (isPriyaRequest(t)) return TOUR_HOOK.priyaRequest;
+  if (isDevRequest(t)) return TOUR_HOOK.yourRequest;
   return null;
 }
 
@@ -82,12 +85,12 @@ interface HookRow {
  */
 export function choreHooks(rows: readonly HookRow[], members: readonly FactsMember[]): Record<string, string> {
   const you = members.find((m) => m.demoSlot === "you")?.id;
-  const hooks: Record<string, string[]> = {};
-  const add = (id: string, hook: string) => (hooks[id] ??= []).push(hook);
+  const hooks: Record<string, TourHook[]> = {};
+  const add = (id: string, hook: TourHook) => (hooks[id] ??= []).push(hook);
   const mine = rows.filter((r) => you && r.chore.assigneeId === you);
   const first = mine.find((r) => !r.chore.done) ?? mine[0];
-  if (first) add(first.chore.id, "your-chores");
+  if (first) add(first.chore.id, TOUR_HOOK.yourChores);
   const swap = mine.find((r) => r.chore.name === "Clean bathroom" && !r.chore.done);
-  if (swap) add(swap.chore.id, "ask-to-swap");
+  if (swap) add(swap.chore.id, TOUR_HOOK.askToSwap);
   return Object.fromEntries(Object.entries(hooks).map(([id, list]) => [id, list.join(" ")]));
 }

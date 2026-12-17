@@ -7,7 +7,6 @@ import {
   parseTourState,
   progress,
   replay,
-  shouldAutoStart,
   skip,
   start,
   tourSteps, type TourFacts, type TourRequest, type TourState,
@@ -218,7 +217,6 @@ describe("guided tour progress", () => {
     const finished = finish(at("where-next"));
     expect(finished).toEqual({ status: "finished" });
     expect(progress(finished, fresh)).toBeNull();
-    expect(shouldAutoStart(finished)).toBe(false);
     expect(start(finished)).toEqual(finished);
   });
 
@@ -226,9 +224,7 @@ describe("guided tour progress", () => {
     const skipped = skip(at("ask-dev"));
     expect(skipped).toEqual({ status: "skipped" });
     expect(progress(skipped, fresh)).toBeNull();
-    expect(shouldAutoStart(skipped)).toBe(false);
     expect(start(skipped)).toEqual(skipped);
-    expect(shouldAutoStart(notStarted)).toBe(true);
   });
 
   it("replays from the welcome step whatever state it was in", () => {

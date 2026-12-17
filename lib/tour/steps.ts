@@ -1,3 +1,5 @@
+import type { DemoSlot } from "@/lib/household/acting-member";
+
 /**
  * The guided tour's step definition list (spec 3, "Guided tour" step table).
  *
@@ -37,8 +39,6 @@ export type TourTarget =
 
 /** The pages the app has, as far as the tour cares. */
 export type TourPage = "board" | "requests" | "activity" | "households";
-/** A Demo member by `members.demo_slot`, never by display name. */
-export type DemoSlot = "you" | "dev" | "priya" | "sam";
 
 export interface TourNeeds {
   page?: TourPage;

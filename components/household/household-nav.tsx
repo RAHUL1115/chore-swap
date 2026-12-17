@@ -5,11 +5,12 @@ import { usePathname } from "next/navigation";
 import { useRequests } from "@/components/requests/requests-provider";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { needsReplyLabel } from "@/lib/requests";
+import { TOUR_HOOK, type TourHook } from "@/lib/tour";
 import { useActingMember } from "./acting-member";
 
 interface NavItem {
   /** The guided tour's hook on this link. */
-  tour: string;
+  tour: TourHook;
   href: string;
   label: string;
   icon: IconName;
@@ -25,9 +26,9 @@ function useNavItems(): { items: NavItem[]; current: string; boardHref: string }
     boardHref: base,
     current: pathname.replace(/\/$/, ""),
     items: [
-      { tour: "board-link", href: base, label: "Board", icon: "board" },
-      { tour: "requests-link", href: `${base}/requests`, label: "Requests", icon: "inbox", count: needsReply },
-      { tour: "activity-link", href: `${base}/activity`, label: "Activity", icon: "hist" },
+      { tour: TOUR_HOOK.boardLink, href: base, label: "Board", icon: "board" },
+      { tour: TOUR_HOOK.requestsLink, href: `${base}/requests`, label: "Requests", icon: "inbox", count: needsReply },
+      { tour: TOUR_HOOK.activityLink, href: `${base}/activity`, label: "Activity", icon: "hist" },
     ],
   };
 }

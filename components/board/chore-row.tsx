@@ -6,6 +6,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { button, iconButton, menuItem } from "@/components/ui/styles";
 import { points, type BoardRow } from "@/lib/board";
+import { TOUR_HOOK } from "@/lib/tour";
 
 export type RowAction = "details" | "edit" | "assign" | "toggle-done" | "delete" | "request-swap";
 
@@ -130,7 +131,6 @@ export function ChoreRow({
         <button
           type="button"
           className={`${button.ghost} px-3 max-md:size-11 max-md:px-0`}
-          data-tour="swap-button"
           onClick={(e) => onAction("request-swap", e.currentTarget)}
           aria-label={isMine ? `Swap ${chore.name}` : `Ask to swap for ${chore.name}`}
         >
@@ -242,7 +242,7 @@ function RowMenu({
         ref={triggerRef}
         type="button"
         className={iconButton}
-        data-tour="chore-menu"
+        data-tour={TOUR_HOOK.choreMenu}
         aria-label={`More options for ${chore.name}`}
         aria-expanded={open}
         aria-controls={menuId}

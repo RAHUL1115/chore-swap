@@ -14,7 +14,7 @@ export function HouseholdCards({ cards }: { cards: HouseholdCard[] }) {
             className="group flex min-h-11 items-center gap-4 rounded-xl bg-surface p-5 shadow-card transition-[background] duration-(--duration-hover) hover:bg-row-hover"
           >
             <span className="flex size-12 flex-none items-center justify-center rounded-full bg-primary-tint text-primary">
-              <Icon name="home" className="size-6" />
+              <Icon name="household" className="size-6" />
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

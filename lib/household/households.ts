@@ -1,7 +1,7 @@
 import { householdPath } from "@/lib/auth/routes";
 
 /** A Household as the Households page reads it. */
-export interface HouseholdSummary {
+export interface HouseholdListing {
   id: string;
   name: string;
   isDemo: boolean;
@@ -24,7 +24,7 @@ export interface HouseholdsView {
 }
 
 /** What the Households page shows for the Households the person can see: the Demo household first, then by name. */
-export function householdsView(households: HouseholdSummary[]): HouseholdsView {
+export function householdsView(households: HouseholdListing[]): HouseholdsView {
   return {
     cards: [...households].sort(byDemoThenName).map((h) => ({
       id: h.id,
@@ -37,7 +37,7 @@ export function householdsView(households: HouseholdSummary[]): HouseholdsView {
   };
 }
 
-function byDemoThenName(a: HouseholdSummary, b: HouseholdSummary): number {
+function byDemoThenName(a: HouseholdListing, b: HouseholdListing): number {
   if (a.isDemo !== b.isDemo) return a.isDemo ? -1 : 1;
   return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 }

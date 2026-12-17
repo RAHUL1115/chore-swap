@@ -24,12 +24,13 @@ import {
   takesNewId,
   tourFacts,
   tourSteps,
-  type DemoSlot,
   type TourNeeds,
   type TourPage,
   type TabSelf,
   type TourRecord,
 } from "@/lib/tour";
+import { HOUSEHOLDS_PATH, householdPath } from "@/lib/auth/routes";
+import type { DemoSlot } from "@/lib/household/acting-member";
 import { GuidedTour } from "./guided-tour";
 
 interface TourApi {
@@ -211,9 +212,9 @@ function DemoTour({ children }: { children: ReactNode }) {
     };
   }, [tab, key]);
 
-  const boardHref = `/h/${household.id}`;
+  const boardHref = householdPath(household.id);
   const pathFor = useCallback(
-    (page: TourPage) => (page === "board" ? boardHref : page === "households" ? "/households" : `${boardHref}/${page}`),
+    (page: TourPage) => (page === "board" ? boardHref : page === "households" ? HOUSEHOLDS_PATH : `${boardHref}/${page}`),
     [boardHref],
   );
   const memberIn = useCallback((slot: DemoSlot) => members.find((m) => m.demoSlot === slot), [members]);

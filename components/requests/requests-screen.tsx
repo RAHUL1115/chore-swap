@@ -19,7 +19,7 @@ import {
   type SwapRequestView,
   type SwapTotals,
 } from "@/lib/requests";
-import { requestHook } from "@/lib/tour";
+import { requestHook, TOUR_HOOK } from "@/lib/tour";
 import { RequestCard } from "./request-card";
 import { useRequests } from "./requests-provider";
 import { SwapAccepted } from "./swap-accepted";
@@ -186,7 +186,7 @@ export function RequestsScreen() {
                     type="button"
                     className={segment(tab === t)}
                     aria-pressed={tab === t}
-                    data-tour={`requests-tab-${t}`}
+                    data-tour={t === "incoming" ? TOUR_HOOK.incomingTab : undefined}
                     onClick={() => pickTab(t)}
                   >
                     {label}

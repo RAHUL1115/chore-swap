@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { HOUSEHOLDS_PATH, SIGN_IN_PATH } from "@/lib/auth/routes";
+import { TOUR_HOOK, viewingAsHook } from "@/lib/tour";
 import { useTour } from "@/components/tour/tour-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { Icon } from "@/components/ui/icons";
@@ -27,7 +28,7 @@ export function AppHeader() {
             {/* Phone: a 44px back chevron; desktop: the word "Households". */}
             <Link
               href={HOUSEHOLDS_PATH}
-              data-tour="households-link"
+              data-tour={TOUR_HOOK.householdsLink}
               className="inline-flex size-11 flex-none items-center justify-center rounded-sm text-muted transition-[background] duration-(--duration-hover) hover:bg-subtle hover:text-ink md:w-auto md:gap-1 md:pr-2.5 md:pl-1.5 md:text-sm md:font-semibold"
             >
               <Icon name="left" />
@@ -90,7 +91,7 @@ function ViewingAs() {
 
   if (!member) return null;
   return (
-    <div ref={wrapper} className="relative flex-none" data-tour="viewing-as">
+    <div ref={wrapper} className="relative flex-none" data-tour={TOUR_HOOK.viewingAs}>
       <button
         ref={trigger}
         type="button"
@@ -122,7 +123,7 @@ function ViewingAs() {
                 type="button"
                 className={menuItem}
                 aria-pressed={m.id === member.id}
-                data-tour={m.demoSlot ? `viewing-as-${m.demoSlot}` : undefined}
+                data-tour={m.demoSlot ? viewingAsHook(m.demoSlot) : undefined}
                 onClick={() => {
                   setMemberId(m.id);
                   close(true);
@@ -139,7 +140,6 @@ function ViewingAs() {
             <button
               type="button"
               className={menuItem}
-              data-tour="take-tour"
               onClick={() => {
                 close(false);
                 tour.replay();
@@ -152,7 +152,6 @@ function ViewingAs() {
           <button
             type="button"
             className={`${menuItem} text-danger`}
-            data-tour="reset-demo"
             onClick={() => {
               close(false);
               demoReset.ask(trigger.current);

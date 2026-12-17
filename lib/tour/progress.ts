@@ -1,5 +1,6 @@
 import type { TourNote, TourState } from "./state";
-import { stepShape, TOUR_STEP_IDS, type DemoSlot, type TourNeeds, type TourPage, type TourStepId } from "./steps";
+import type { DemoSlot } from "@/lib/household/acting-member";
+import { stepShape, TOUR_STEP_IDS, type TourNeeds, type TourPage, type TourStepId } from "./steps";
 
 /**
  * A Swap request in the Demo household as the tour sees it. Fill it from the

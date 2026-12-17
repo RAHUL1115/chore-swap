@@ -15,6 +15,7 @@ import {
   type SwapRequestView,
 } from "@/lib/requests";
 import { swapPreview, type RuleChore } from "@/lib/rules";
+import { TOUR_HOOK, type TourHook } from "@/lib/tour";
 import type { CardAction } from "./requests-screen";
 import { formatWhen } from "./format-time";
 
@@ -40,7 +41,7 @@ export function RequestCard({
 }: {
   request: SwapRequestView;
   /** Demo household: the guided tour's hook on this card. */
-  tourHook?: string | null;
+  tourHook?: TourHook | null;
   me: string | null;
   names: MemberNames;
   members: readonly HouseholdMember[];
@@ -116,7 +117,7 @@ export function RequestCard({
         </div>
       )}
 
-      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center" data-tour="request-terms">
+      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center" data-tour={TOUR_HOOK.requestTerms}>
         <ChoreTile label={card.left.label} chore={card.left.chore} />
         <SwapCircle className="max-sm:rotate-90" />
         <ChoreTile label={card.right.label} chore={card.right.chore} />
@@ -132,7 +133,7 @@ export function RequestCard({
       {card.outcome && <p className="font-semibold">{card.outcome}</p>}
 
       {totals && (
-        <section aria-label={card.previewTitle} data-tour="request-preview" className="flex flex-col gap-3">
+        <section aria-label={card.previewTitle} data-tour={TOUR_HOOK.requestPreview} className="flex flex-col gap-3">
           <h4 className="font-bold">{card.previewTitle}</h4>
           <TotalsPreview rows={totals} ringed />
         </section>
@@ -149,7 +150,7 @@ export function RequestCard({
       )}
 
       {pending && r.recipientId === me && (
-        <div className="flex flex-wrap gap-3" data-tour="request-actions">
+        <div className="flex flex-wrap gap-3" data-tour={TOUR_HOOK.requestActions}>
           <button
             type="button"
             className={`${button.primary} max-w-70 flex-1`}

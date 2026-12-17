@@ -7,3 +7,4 @@ export * from "./facts";
 export * from "./placement";
 export * from "./hints";
 export * from "./tab";
+export * from "./hooks";

@@ -1,5 +1,6 @@
 import type { TourNote } from "./state";
-import type { DemoSlot, TourNeeds, TourPage } from "./steps";
+import type { DemoSlot } from "@/lib/household/acting-member";
+import type { TourNeeds, TourPage } from "./steps";
 
 const PLACE: Record<TourPage, { on: string; go: string }> = {
   board: { on: "the board", go: "Go to the board" },
