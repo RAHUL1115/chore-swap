@@ -116,7 +116,7 @@ export function RequestCard({
         </div>
       )}
 
-      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center" data-tour="request-terms">
         <ChoreTile label={card.left.label} chore={card.left.chore} />
         <SwapCircle className="max-sm:rotate-90" />
         <ChoreTile label={card.right.label} chore={card.right.chore} />

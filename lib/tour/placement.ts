@@ -3,7 +3,9 @@
  * control is in view. Pure geometry in viewport pixels.
  *
  * - Desktop: a popover next to the control (below, above, right, left), never
- *   over it; centred when the step points at nothing.
+ *   over it; centred when the step points at nothing. A target too wide and
+ *   tall for that (a request card) gets the card as a banner as wide as it,
+ *   laid out in a row so it's short enough to fit above or below.
  * - Phone: a card at the bottom of the screen; at the top when the control is
  *   down there (the tab bar); a slim bar when the full card would cover it
  *   either way.
@@ -18,6 +20,7 @@ export interface Rect {
 export type CardPlacement =
   | { kind: "center" }
   | { kind: "popover"; top: number; left: number }
+  | { kind: "banner"; top: number; left: number; width: number }
   | { kind: "sheet"; edge: "top" | "bottom"; compact: boolean };
 
 const GAP = 12;
@@ -38,6 +41,8 @@ export function placeCard(input: {
   viewport: { width: number; height: number };
   phone: boolean;
   card: { width: number; height: number };
+  /** Desktop: the card's height as a banner as wide as the anchor, when known. Omit to never use one. */
+  banner?: { height: number };
   /** What the card sits next to; null for a step that points at nothing. */
   anchor: Rect | null;
   /** What the card must not cover: each highlighted control and any menu open from them. */
@@ -80,6 +85,18 @@ export function placeCard(input: {
   const asRect = (p: { top: number; left: number }): Rect => ({ ...p, width: card.width, height: card.height });
   const clear = sides.find((p) => fits(p) && covered(asRect(p)) === 0 && overlap(asRect(p), anchor) === 0);
   if (clear) return { kind: "popover", ...clear };
+
+  if (input.banner) {
+    const width = clamp(anchor.width, card.width, viewport.width - 2 * m);
+    const left = clamp(anchor.left + anchor.width / 2 - width / 2, m, viewport.width - m - width);
+    const { height } = input.banner;
+    const rows = [anchor.top - GAP - height, anchor.top + anchor.height + GAP];
+    const top = rows.find((t) => {
+      const r = { top: t, left, width, height };
+      return t >= m && t + height <= viewport.height - m && covered(r) === 0 && overlap(r, anchor) === 0;
+    });
+    if (top !== undefined) return { kind: "banner", top, left, width };
+  }
 
   // Nowhere clear: the window corner that covers least, never the anchor if it can help it.
   const corners = [

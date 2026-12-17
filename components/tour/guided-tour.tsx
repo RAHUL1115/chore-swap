@@ -5,6 +5,7 @@ import { useDemoReset } from "@/components/household/demo-reset";
 import { Icon } from "@/components/ui/icons";
 import { button } from "@/components/ui/styles";
 import {
+  COMPACT_HEIGHT,
   noteText,
   placeCard,
   scrollDelta,
@@ -23,8 +24,9 @@ import {
  * - `hooks`: highlighted, each with a ring.
  * - `anchor`: what the card sits next to and must keep clear of, when that
  *   isn't the whole highlight. A request card is too tall to keep clear of
- *   entirely, so the card keeps clear of its before/after and buttons (on a
- *   phone, only the last: the buttons).
+ *   entirely, so the card keeps clear of its two sides, before/after and
+ *   buttons (its heading may be covered). On desktop the card becomes a
+ *   banner above or below them; on a phone, a slim bar when needed.
  * - `wide`: also highlighted on desktop, where there's room beside them.
  * - `fallback`: highlighted when none of the hooks is on screen.
  * Menus open from a highlighted control (`data-tour-popover`) stay bright and
@@ -37,14 +39,14 @@ const TARGETS: Record<TourTarget, { hooks: string[]; wide?: string[]; anchor?: s
   "requests-link": { hooks: [hook("requests-link")] },
   "priya-request": {
     hooks: [hook("priya-request")],
-    anchor: [`${hook("priya-request")} ${hook("request-preview")}`, `${hook("priya-request")} ${hook("request-actions")}`],
+    anchor: ["request-terms", "request-preview", "request-actions"].map((h) => `${hook("priya-request")} ${hook(h)}`),
     fallback: [hook("requests-tab-incoming")],
   },
   "ask-to-swap": { hooks: [hook("ask-to-swap")] },
   "viewing-as": { hooks: [hook("viewing-as"), hook("viewing-as-dev")] },
   "your-request": {
     hooks: [hook("your-request")],
-    anchor: [`${hook("your-request")} ${hook("request-preview")}`, `${hook("your-request")} ${hook("request-actions")}`],
+    anchor: ["request-terms", "request-preview", "request-actions"].map((h) => `${hook("your-request")} ${hook(h)}`),
     fallback: [hook("requests-tab-incoming")],
   },
   "activity-link": { hooks: [hook("activity-link")], wide: [hook("weekly-totals")] },
@@ -153,7 +155,8 @@ export function GuidedTour({
   const keepGoing = useRef<HTMLButtonElement>(null);
   const targets = useRef<HTMLElement[]>([]);
   const fullHeight = useRef(0);
-  const compactNow = useRef(false);
+  const bannerHeight = useRef(0);
+  const drawnAs = useRef<"full" | "compact" | "banner">("full");
   const scrolledFor = useRef<string | null>(null);
   const reminder = useRef<HTMLDivElement>(null);
   const maskId = `tour-mask-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -188,26 +191,28 @@ export function GuidedTour({
     const rings = els.map((el) => box(el, PAD));
     const holes = [...rings, ...popovers.map((p) => box(p, 0))];
     const anchors = spec && "anchor" in spec && spec.anchor ? spec.anchor : [];
-    // A phone has room for the buttons only; the card may sit over the rest.
-    const anchorEls = (phone ? anchors.slice(-1) : anchors).flatMap(all);
+    const anchorEls = anchors.flatMap(all);
     const anchor = anchorEls.length ? union(anchorEls.map((el) => box(el, PAD))) : union(holes);
     const avoid = anchorEls.length && anchor ? [anchor] : holes;
-    if (card.current && !compactNow.current) fullHeight.current = card.current.offsetHeight;
+    // The card's height as last drawn, for the shape it was drawn in.
+    if (card.current && drawnAs.current === "full") fullHeight.current = card.current.offsetHeight;
+    if (card.current && drawnAs.current === "banner") bannerHeight.current = card.current.offsetHeight;
     const cardSize = { width: phone ? width - 24 : CARD_WIDTH, height: fullHeight.current };
-    const placement = placeCard({ viewport: { width, height }, phone, card: cardSize, anchor, avoid });
-    compactNow.current = placement.kind === "sheet" && placement.compact;
+    // A banner is about half as tall as the card; its real height is known once drawn.
+    const banner = !phone && anchorEls.length ? { height: bannerHeight.current || Math.round(fullHeight.current * 0.6) } : undefined;
+    const placement = placeCard({ viewport: { width, height }, phone, card: cardSize, banner, anchor, avoid });
+    drawnAs.current =
+      placement.kind === "banner" ? "banner" : placement.kind === "sheet" && placement.compact ? "compact" : "full";
 
     // Bring the control into view once per step, in the space the card leaves.
     if (anchor && scrolledFor.current !== stepKey) {
       scrolledFor.current = stepKey;
       if (!isPinned(anchorEls[0] ?? els[0])) {
-        const dy = scrollDelta({
-          anchor,
-          viewportHeight: height,
-          top: phone ? 8 : 16,
-          // Desktop: the card can go beside the control, so it needs no room kept below.
-          bottom: phone ? fullHeight.current + 24 : 16,
-        });
+        // Desktop: the card can go beside the control, so it needs no room kept below.
+        // Phone: room for the card below, or for the slim bar when the control needs more.
+        const fullRoom = height - 8 - (fullHeight.current + 24);
+        const sheet = anchor.height <= fullRoom ? fullHeight.current : COMPACT_HEIGHT;
+        const dy = scrollDelta({ anchor, viewportHeight: height, top: phone ? 8 : 16, bottom: phone ? sheet + 24 : 16 });
         if (dy) window.scrollBy({ top: dy, behavior: prefersReducedMotion() ? "instant" : "smooth" });
       }
     }
@@ -299,17 +304,20 @@ export function GuidedTour({
   const placement = layout?.placement ?? { kind: "center" as const };
   const compact = placement.kind === "sheet" && placement.compact && !confirmSkip && !showReset && !last && !note;
   const switchBack = last && acting !== "you";
+  const banner = placement.kind === "banner";
 
   const cardStyle: React.CSSProperties =
     placement.kind === "popover"
       ? { top: placement.top, left: placement.left, width: CARD_WIDTH }
+      : placement.kind === "banner"
+        ? { top: placement.top, left: placement.left, width: placement.width }
       : placement.kind === "sheet"
         ? placement.edge === "bottom"
           ? { bottom: "max(12px, env(safe-area-inset-bottom))" }
           : { top: 12 }
         : {};
   const position =
-    placement.kind === "popover"
+    placement.kind === "popover" || placement.kind === "banner"
       ? "fixed"
       : placement.kind === "sheet"
         ? "fixed inset-x-3"
@@ -387,154 +395,159 @@ export function GuidedTour({
                 )}
               </div>
             ) : (
-              <div key={stepKey} className="flex animate-up flex-col gap-4 p-5 md:p-6">
-                <div className="flex items-center gap-3">
-                  <p className="flex-none text-sm font-semibold text-primary tabular-nums">
-                    Step {progress.number} of {total}
-                  </p>
-                  <ol aria-hidden="true" className="flex flex-1 justify-end gap-1">
-                    {Array.from({ length: total }, (_, i) => (
-                      <li
-                        key={i}
-                        className={`h-1.5 w-full max-w-4 rounded-full ${i < progress.number ? "bg-primary" : "bg-line"}`}
-                      />
-                    ))}
-                  </ol>
-                </div>
+              <div
+                key={stepKey}
+                className={`flex animate-up ${banner ? "flex-row items-end gap-8 p-5" : "flex-col gap-4 p-5 md:p-6"}`}
+              >
+                <div className={banner ? "flex min-w-0 flex-1 flex-col gap-3" : "contents"}>
+                  <div className="flex items-center gap-3">
+                    <p className="flex-none text-sm font-semibold text-primary tabular-nums">
+                      Step {progress.number} of {total}
+                    </p>
+                    <ol aria-hidden="true" className="flex flex-1 justify-end gap-1">
+                      {Array.from({ length: total }, (_, i) => (
+                        <li
+                          key={i}
+                          className={`h-1.5 w-full max-w-4 rounded-full ${i < progress.number ? "bg-primary" : "bg-line"}`}
+                        />
+                      ))}
+                    </ol>
+                  </div>
 
-                {confirmSkip ? (
-                  <>
-                    <div className="flex flex-col gap-1.5">
-                      <h2 id={titleId} ref={heading} tabIndex={-1} className="text-lg font-bold focus-visible:outline-none">
-                        Skip the tour?
-                      </h2>
-                      <p id={textId} className="text-muted">
-                        You can take it again any time from the Viewing as menu.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap justify-end gap-3">
-                      <button ref={keepGoing} type="button" className={button.secondary} onClick={() => setConfirmSkip(false)}>
-                        Keep going
-                      </button>
-                      <button type="button" className={button.primary} onClick={onSkip}>
-                        Skip tour
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    {note && (
-                      <p className="rounded-sm bg-warn-tint px-4 py-3 text-sm font-semibold text-warn">{note}</p>
-                    )}
-                    <div className="flex flex-col gap-1.5">
-                      <h2
-                        id={titleId}
-                        ref={heading}
-                        tabIndex={-1}
-                        className={`font-bold focus-visible:outline-none ${first ? "text-xl" : "text-lg"}`}
-                      >
-                        {step.title}
-                      </h2>
-                      <p id={textId} className="text-muted">
-                        {step.text}
-                      </p>
-                    </div>
-
-                    {showReset && (
-                      <div className="flex flex-col gap-3 rounded-sm bg-info-tint p-4 text-sm text-info">
-                        <p className="font-semibold">
-                          You&apos;ve already answered Priya and swapped with Dev, so the hands-on steps are done. Reset
-                          the demo to try them again, or carry on to look around.
+                  {confirmSkip ? (
+                    <>
+                      <div className="flex flex-col gap-1.5">
+                        <h2 id={titleId} ref={heading} tabIndex={-1} className="text-lg font-bold focus-visible:outline-none">
+                          Skip the tour?
+                        </h2>
+                        <p id={textId} className="text-muted">
+                          You can take it again any time from the Viewing as menu.
                         </p>
-                        <div className="flex flex-wrap gap-2">
-                          <button type="button" className={button.primary} onClick={() => demoReset.ask(heading.current)}>
-                            Reset demo
-                          </button>
-                          <button type="button" className={button.secondary} onClick={() => setResetDismissed(true)}>
-                            Carry on
-                          </button>
-                        </div>
                       </div>
-                    )}
-
-                    {hint ? (
-                      <div className="flex flex-col gap-3 rounded-sm bg-warn-tint p-4 text-sm text-warn">
-                        <p className="font-semibold">{hint.text}</p>
-                        <button
-                          type="button"
-                          className={`${button.primary} self-start`}
-                          onClick={() => waitingFor && onShowMe(waitingFor)}
-                        >
-                          {hint.action}
-                          <Icon name="arrow" small />
+                      <div className="flex flex-wrap justify-end gap-3">
+                        <button ref={keepGoing} type="button" className={button.secondary} onClick={() => setConfirmSkip(false)}>
+                          Keep going
                         </button>
-                      </div>
-                    ) : (
-                      step.todo && (
-                        <p className="flex items-start gap-2.5 rounded-sm bg-primary-tint px-4 py-3 text-sm font-semibold text-primary">
-                          <Icon name="arrow" className="mt-px flex-none" />
-                          <span>
-                            <span className="sr-only">Your turn: </span>
-                            {step.todo}
-                          </span>
-                        </p>
-                      )
-                    )}
-
-                    {last ? (
-                      <div className="flex flex-col gap-2">
-                        {switchBack && (
-                          <button type="button" className={`${button.primary} w-full`} onClick={() => onFinish(true)}>
-                            Switch back to {names.you}
-                          </button>
-                        )}
-                        <div className="flex items-center justify-between gap-2">
-                          <button type="button" className={`${button.ghost} -ml-2 px-3`} onClick={onBack}>
-                            Back
-                          </button>
-                          <button
-                            type="button"
-                            className={switchBack ? button.secondary : button.primary}
-                            onClick={() => onFinish(false)}
-                          >
-                            {switchBack ? `Finish as ${names[acting]}` : "Finish"}
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          className={`${button.ghost} -ml-2 px-3 text-muted hover:bg-subtle hover:text-ink`}
-                          onClick={onSkip}
-                        >
+                        <button type="button" className={button.primary} onClick={onSkip}>
                           Skip tour
                         </button>
-                        <div className="ml-auto flex flex-wrap justify-end gap-2">
-                          {!first && (
-                            <button type="button" className={button.secondary} onClick={onBack}>
-                              Back
-                            </button>
-                          )}
-                          {progress.complete ? (
-                            <button type="button" className={button.primary} onClick={onNext}>
-                              {first ? "Show me around" : "Next"}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              aria-disabled="true"
-                              title="Do this step to move on"
-                              className="inline-flex min-h-11 cursor-not-allowed items-center justify-center rounded-sm bg-subtle px-[18px] text-sm font-semibold text-muted"
-                            >
-                              Next
-                            </button>
-                          )}
-                        </div>
                       </div>
-                    )}
-                  </>
-                )}
+                    </>
+                  ) : (
+                    <>
+                      {note && (
+                        <p className="rounded-sm bg-warn-tint px-4 py-3 text-sm font-semibold text-warn">{note}</p>
+                      )}
+                      <div className="flex flex-col gap-1.5">
+                        <h2
+                          id={titleId}
+                          ref={heading}
+                          tabIndex={-1}
+                          className={`font-bold focus-visible:outline-none ${first ? "text-xl" : "text-lg"}`}
+                        >
+                          {step.title}
+                        </h2>
+                        <p id={textId} className="text-muted">
+                          {step.text}
+                        </p>
+                      </div>
+
+                      {showReset && (
+                        <div className="flex flex-col gap-3 rounded-sm bg-info-tint p-4 text-sm text-info">
+                          <p className="font-semibold">
+                            You&apos;ve already answered Priya and swapped with Dev, so the hands-on steps are done. Reset
+                            the demo to try them again, or carry on to look around.
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            <button type="button" className={button.primary} onClick={() => demoReset.ask(heading.current)}>
+                              Reset demo
+                            </button>
+                            <button type="button" className={button.secondary} onClick={() => setResetDismissed(true)}>
+                              Carry on
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {hint ? (
+                        <div className="flex flex-col gap-3 rounded-sm bg-warn-tint p-4 text-sm text-warn">
+                          <p className="font-semibold">{hint.text}</p>
+                          <button
+                            type="button"
+                            className={`${button.primary} self-start`}
+                            onClick={() => waitingFor && onShowMe(waitingFor)}
+                          >
+                            {hint.action}
+                            <Icon name="arrow" small />
+                          </button>
+                        </div>
+                      ) : (
+                        step.todo && (
+                          <p className="flex items-start gap-2.5 rounded-sm bg-primary-tint px-4 py-3 text-sm font-semibold text-primary">
+                            <Icon name="arrow" className="mt-px flex-none" />
+                            <span>
+                              <span className="sr-only">Your turn: </span>
+                              {step.todo}
+                            </span>
+                          </p>
+                        )
+                      )}
+                    </>
+                  )}
+                </div>
+                {!confirmSkip &&
+                  (last ? (
+                    <div className="flex flex-col gap-2">
+                      {switchBack && (
+                        <button type="button" className={`${button.primary} w-full`} onClick={() => onFinish(true)}>
+                          Switch back to {names.you}
+                        </button>
+                      )}
+                      <div className="flex items-center justify-between gap-2">
+                        <button type="button" className={`${button.ghost} -ml-2 px-3`} onClick={onBack}>
+                          Back
+                        </button>
+                        <button
+                          type="button"
+                          className={switchBack ? button.secondary : button.primary}
+                          onClick={() => onFinish(false)}
+                        >
+                          {switchBack ? `Finish as ${names[acting]}` : "Finish"}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        className={`${button.ghost} -ml-2 px-3 text-muted hover:bg-subtle hover:text-ink`}
+                        onClick={onSkip}
+                      >
+                        Skip tour
+                      </button>
+                      <div className="ml-auto flex flex-wrap justify-end gap-2">
+                        {!first && (
+                          <button type="button" className={button.secondary} onClick={onBack}>
+                            Back
+                          </button>
+                        )}
+                        {progress.complete ? (
+                          <button type="button" className={button.primary} onClick={onNext}>
+                            {first ? "Show me around" : "Next"}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-disabled="true"
+                            title="Do this step to move on"
+                            className="inline-flex min-h-11 cursor-not-allowed items-center justify-center rounded-sm bg-subtle px-[18px] text-sm font-semibold text-muted"
+                          >
+                            Next
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
               </div>
             )}
           </div>

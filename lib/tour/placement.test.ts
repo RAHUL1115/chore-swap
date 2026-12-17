@@ -55,6 +55,31 @@ describe("where the step card goes on desktop", () => {
     });
   });
 
+  it("when no side is clear of a wide target, spans it above (or below) as a banner, keeping all of it in view", () => {
+    // A request card's two sides, before/after and buttons, 1280 × 800.
+    const request = rect(254, 329, 772, 367);
+    const placed = placeCard({
+      viewport: desktop,
+      phone: false,
+      card: { width: 380, height: 325 },
+      banner: { height: 190 },
+      anchor: request,
+      avoid: [request],
+    });
+    expect(placed).toEqual({ kind: "banner", top: 127, left: 254, width: 772 });
+    // Lower down the page: below it.
+    const high = rect(254, 90, 772, 367);
+    expect(
+      placeCard({ viewport: desktop, phone: false, card: { width: 380, height: 325 }, banner: { height: 190 }, anchor: high, avoid: [high] }),
+    ).toEqual({ kind: "banner", top: 469, left: 254, width: 772 });
+  });
+
+  it("falls back to a corner when even a banner doesn't fit", () => {
+    const tall = rect(254, 100, 772, 600);
+    const placed = placeCard({ viewport: desktop, phone: false, card, banner: { height: 190 }, anchor: tall, avoid: [tall] });
+    expect(placed.kind).toBe("popover");
+  });
+
   it("keeps clear of each highlighted control, not the space between them", () => {
     const link = rect(820, 8, 120, 56);
     const panel = rect(880, 100, 370, 570);
