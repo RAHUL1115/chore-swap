@@ -32,6 +32,7 @@ function board(over: Partial<BoardInput>) {
     weekStart: THIS_WEEK,
     whose: "everyone",
     status: "all",
+    isDemo: false,
     ...over,
   });
 }
@@ -173,6 +174,18 @@ describe("workload and progress", () => {
 });
 
 describe("empty states", () => {
+  it("prompts a new Household's only Member to invite people and add Chores", () => {
+    expect(board({ members: [maya] }).empty).toBe("new-household");
+  });
+
+  it("shows the ordinary empty week once someone has joined, a Chore exists, or in a Demo household", () => {
+    expect(board({ members: [maya, dev] }).empty).toBe("empty-week");
+    expect(board({ members: [maya], chores: [chore({ id: "later", dueDate: "2026-12-22" })] }).empty).toBe(
+      "empty-week",
+    );
+    expect(board({ members: [maya], isDemo: true }).empty).toBe("empty-week");
+  });
+
   it("says the week is empty when nothing is due in it", () => {
     expect(board({ chores: [chore({ id: "later", dueDate: "2026-12-22" })] }).empty).toBe("empty-week");
   });
