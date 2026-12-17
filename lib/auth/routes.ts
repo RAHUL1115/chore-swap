@@ -1,14 +1,17 @@
 /** Where sign-in lives. */
 export const SIGN_IN_PATH = "/sign-in";
-/** Opens the signed-in person's Household (their Demo household in spec 1). */
+/** Opens the signed-in person's Demo household, creating it if it's missing. */
 export const START_PATH = "/start";
+/** Lists every Household the signed-in person can see. */
+export const HOUSEHOLDS_PATH = "/households";
 
 /** Household pages live under /h/<householdId>. */
 export function householdPath(householdId: string): string {
   return `/h/${householdId}`;
 }
 
-const ENTRY_PATHS = new Set(["/", SIGN_IN_PATH, "/sign-up"]);
+const AUTH_PATHS = new Set([SIGN_IN_PATH, "/sign-up"]);
+const SIGNED_IN_ONLY = new Set([START_PATH, HOUSEHOLDS_PATH]);
 
 function isHouseholdPage(pathname: string): boolean {
   return pathname === "/h" || pathname.startsWith("/h/");
@@ -16,11 +19,15 @@ function isHouseholdPage(pathname: string): boolean {
 
 /**
  * Where a request should be redirected before it renders, or null to let it
- * through. Household pages and /start need an Account; signed-in people skip
- * the landing, sign-in and sign-up pages.
+ * through. Household pages, /start and the Households page need an Account.
+ * Signed-in people skip the landing page (to the Households page) and the
+ * sign-in and sign-up pages (to their Demo household, where sign-in lands).
  */
 export function redirectFor(pathname: string, signedIn: boolean): string | null {
-  if (signedIn) return ENTRY_PATHS.has(pathname) ? START_PATH : null;
-  if (isHouseholdPage(pathname) || pathname === START_PATH) return SIGN_IN_PATH;
+  if (signedIn) {
+    if (pathname === "/") return HOUSEHOLDS_PATH;
+    return AUTH_PATHS.has(pathname) ? START_PATH : null;
+  }
+  if (isHouseholdPage(pathname) || SIGNED_IN_ONLY.has(pathname)) return SIGN_IN_PATH;
   return null;
 }

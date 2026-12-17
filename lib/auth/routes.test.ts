@@ -9,14 +9,18 @@ describe("redirectFor", () => {
 });
 
 describe("redirectFor: entry pages", () => {
-  it("sends a signed-in person on the landing, sign-in or sign-up page to their Household", () => {
-    expect(redirectFor("/", true)).toBe("/start");
+  it("sends a signed-in person on the landing page to the Households page", () => {
+    expect(redirectFor("/", true)).toBe("/households");
+  });
+
+  it("sends a signed-in person on the sign-in or sign-up page to their Demo household", () => {
     expect(redirectFor("/sign-in", true)).toBe("/start");
     expect(redirectFor("/sign-up", true)).toBe("/start");
   });
 
-  it("sends a signed-out visitor who opens /start to sign-in", () => {
+  it("sends a signed-out visitor who opens /start or the Households page to sign-in", () => {
     expect(redirectFor("/start", false)).toBe("/sign-in");
+    expect(redirectFor("/households", false)).toBe("/sign-in");
   });
 
   it("lets everything else through", () => {
@@ -25,6 +29,7 @@ describe("redirectFor: entry pages", () => {
     expect(redirectFor("/sign-up", false)).toBeNull();
     expect(redirectFor("/start", true)).toBeNull();
     expect(redirectFor("/h/abc", true)).toBeNull();
+    expect(redirectFor("/households", true)).toBeNull();
   });
 
   it("does not treat look-alike paths as Household pages", () => {
