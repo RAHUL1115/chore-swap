@@ -6,6 +6,7 @@ export const PASSWORD_MIN = 8;
 
 export type SignUpField = "email" | "displayName" | "password";
 export type SignInField = "email" | "password";
+export type NewPasswordField = "password" | "confirm";
 
 export type FormCheck<F extends string, V> =
   | { ok: true; values: V }
@@ -22,6 +23,20 @@ const signUpSchema = z.object({
   displayName: displayNameSchema,
   password: z.string().min(1, "Enter a password.").min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`),
 });
+
+const newPasswordSchema = z
+  .object({
+    password: z
+      .string()
+      .min(1, "Enter a new password.")
+      .min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`),
+    confirm: z.string().min(1, "Type the new password again."),
+  })
+  .refine((v) => v.password === v.confirm, {
+    path: ["confirm"],
+    message: "The passwords don't match. Type the same password twice.",
+  })
+  .transform(({ password }) => ({ password }));
 
 const signInSchema = z.object({
   email: z.string().trim().min(1, "Enter your email address."),
@@ -49,14 +64,28 @@ export function checkSignIn(input: Record<SignInField, string>) {
   return check<SignInField, z.output<typeof signInSchema>>(signInSchema, input);
 }
 
+/** Checks the change-password form: the new password, typed twice. Passwords are never trimmed. */
+export function checkNewPassword(input: Record<NewPasswordField, string>) {
+  return check<NewPasswordField, z.output<typeof newPasswordSchema>>(newPasswordSchema, input);
+}
+
 /** An error to show: beside one field, or for the whole form. */
-export type AuthFormError = Partial<Record<SignUpField | "form", string>>;
+export type AuthFormError = Partial<Record<SignUpField | NewPasswordField | "form", string>>;
 
 const ALREADY_REGISTERED = "There's already an Account with this email. Sign in instead.";
 
 /** Turns a Supabase Auth error code into a message the person can act on. */
-export function authErrorFor(form: "sign-in" | "sign-up", code: string | undefined): AuthFormError {
+export function authErrorFor(
+  form: "sign-in" | "sign-up" | "change-password",
+  code: string | undefined,
+): AuthFormError {
   switch (code) {
+    case "same_password":
+      return { password: "Choose a password different from your current one." };
+    case "session_not_found":
+    case "session_expired":
+    case "reauthentication_needed":
+      return { form: "You've been signed out. Sign in again, then change your password." };
     case "invalid_credentials":
       return { form: "Email or password is incorrect." };
     case "user_already_exists":
