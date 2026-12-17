@@ -1,0 +1,325 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "public": {
+          Tables: {
+            "activity": {
+                  Row: {
+                    "actor_account_id": string | null,"actor_member_id": string | null,"changes": Json | null,"chore_id": string | null,"created_at": string,"household_id": string,"id": number,"kind": string,"request_id": string | null,"snapshot": Json | null,"summary": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_account_id"?: string | null,"actor_member_id"?: string | null,"changes"?: Json | null,"chore_id"?: string | null,"created_at"?: string,"household_id": string,"id"?: never,"kind": string,"request_id"?: string | null,"snapshot"?: Json | null,"summary": string
+                  }
+                  Update: {
+                    "actor_account_id"?: string | null,"actor_member_id"?: string | null,"changes"?: Json | null,"chore_id"?: string | null,"created_at"?: string,"household_id"?: string,"id"?: never,"kind"?: string,"request_id"?: string | null,"snapshot"?: Json | null,"summary"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "activity_actor_in_household"
+      columns: ["household_id","actor_member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "activity_chore_in_household"
+      columns: ["household_id","chore_id"]
+isOneToOne: false
+      referencedRelation: "chores"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "activity_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "activity_request_in_household"
+      columns: ["household_id","request_id"]
+isOneToOne: false
+      referencedRelation: "swap_requests"
+      referencedColumns: ["household_id","id"]
+    }
+                  ]
+                },"chores": {
+                  Row: {
+                    "assignee_id": string | null,"created_at": string,"deleted_at": string | null,"done": boolean,"due_date": string,"effort": number,"household_id": string,"id": string,"name": string,"notes": string | null,"room": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assignee_id"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"done"?: boolean,"due_date": string,"effort": number,"household_id": string,"id"?: string,"name": string,"notes"?: string | null,"room"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "assignee_id"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"done"?: boolean,"due_date"?: string,"effort"?: number,"household_id"?: string,"id"?: string,"name"?: string,"notes"?: string | null,"room"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "chores_assignee_in_household"
+      columns: ["household_id","assignee_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "chores_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"households": {
+                  Row: {
+                    "created_at": string,"id": string,"is_demo": boolean,"name": string,"owner": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"is_demo"?: boolean,"name": string,"owner"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"is_demo"?: boolean,"name"?: string,"owner"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"members": {
+                  Row: {
+                    "account_id": string | null,"colour": string,"created_at": string,"display_name": string,"household_id": string,"id": string,"is_admin": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id"?: string | null,"colour": string,"created_at"?: string,"display_name": string,"household_id": string,"id"?: string,"is_admin"?: boolean
+                  }
+                  Update: {
+                    "account_id"?: string | null,"colour"?: string,"created_at"?: string,"display_name"?: string,"household_id"?: string,"id"?: string,"is_admin"?: boolean
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "members_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"swap_requests": {
+                  Row: {
+                    "cancel_reason": string | null,"changed_fields": Json | null,"created_at": string,"household_id": string,"id": string,"note": string | null,"offered_chore_id": string,"offered_snapshot": NonNullable<Json>,"recipient_id": string,"requested_chore_id": string,"requested_snapshot": NonNullable<Json>,"resolved_at": string | null,"resolved_by": string | null,"sender_id": string,"status": string,"totals": Json | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancel_reason"?: string | null,"changed_fields"?: Json | null,"created_at"?: string,"household_id": string,"id"?: string,"note"?: string | null,"offered_chore_id": string,"offered_snapshot": NonNullable<Json>,"recipient_id": string,"requested_chore_id": string,"requested_snapshot": NonNullable<Json>,"resolved_at"?: string | null,"resolved_by"?: string | null,"sender_id": string,"status"?: string,"totals"?: Json | null
+                  }
+                  Update: {
+                    "cancel_reason"?: string | null,"changed_fields"?: Json | null,"created_at"?: string,"household_id"?: string,"id"?: string,"note"?: string | null,"offered_chore_id"?: string,"offered_snapshot"?: NonNullable<Json>,"recipient_id"?: string,"requested_chore_id"?: string,"requested_snapshot"?: NonNullable<Json>,"resolved_at"?: string | null,"resolved_by"?: string | null,"sender_id"?: string,"status"?: string,"totals"?: Json | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "swap_requests_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "swap_requests_offered_in_household"
+      columns: ["household_id","offered_chore_id"]
+isOneToOne: false
+      referencedRelation: "chores"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "swap_requests_recipient_in_household"
+      columns: ["household_id","recipient_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "swap_requests_requested_in_household"
+      columns: ["household_id","requested_chore_id"]
+isOneToOne: false
+      referencedRelation: "chores"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "swap_requests_resolver_in_household"
+      columns: ["household_id","resolved_by"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "swap_requests_sender_in_household"
+      columns: ["household_id","sender_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    }
+                  ]
+                }
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "accept_swap":
+{ Args: { "p_actor": string,"p_request": string }; Returns: Json
+                           },
+"add_chore":
+{ Args: { "p_actor": string,"p_assignee"?: string,"p_due_date": string,"p_effort": number,"p_name": string,"p_notes"?: string,"p_room"?: string,"p_today": string }; Returns: string
+                           },
+"assign_chore":
+{ Args: { "p_actor": string,"p_assignee": string,"p_chore": string }; Returns: undefined
+                           },
+"can_act_as":
+{ Args: { "p_member": string }; Returns: boolean
+                           },
+"can_see_household":
+{ Args: { "p_household": string }; Returns: boolean
+                           },
+"cancel_swap":
+{ Args: { "p_actor": string,"p_request": string }; Returns: undefined
+                           },
+"create_my_demo":
+{ Args: { "p_today": string }; Returns: string
+                           },
+"decline_swap":
+{ Args: { "p_actor": string,"p_request": string }; Returns: undefined
+                           },
+"delete_chore":
+{ Args: { "p_actor": string,"p_chore": string }; Returns: undefined
+                           },
+"edit_chore":
+{ Args: { "p_actor": string,"p_chore": string,"p_due_date": string,"p_effort": number,"p_name": string,"p_notes": string,"p_room": string,"p_today": string }; Returns: undefined
+                           },
+"request_swap":
+{ Args: { "p_actor": string,"p_note"?: string,"p_offered_chore": string,"p_requested_chore": string }; Returns: string
+                           },
+"reset_demo":
+{ Args: { "p_household": string,"p_today": string }; Returns: undefined
+                           },
+"restore_chore":
+{ Args: { "p_actor": string,"p_chore": string }; Returns: undefined
+                           },
+"set_done":
+{ Args: { "p_actor": string,"p_chore": string,"p_done": boolean }; Returns: undefined
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "public": {
+          Enums: {
+            
+          }
+        }
+} as const

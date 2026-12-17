@@ -1,0 +1,83 @@
+# Spec 1: database design
+
+Agreed with the product owner on 17 Dec 2026. It refines the "Implementation Decisions" in `01-core-and-demo.md`; where they differ, this file wins. Vocabulary follows `GLOSSARY.md`.
+
+## Tables
+
+**households**: `id` (uuid), `name`, `is_demo`, `owner` (auth user; demo only), `created_at`.
+- A Demo household must have an owner.
+- At most one Demo household per owner (partial unique index).
+
+**members**: `id` (uuid), `household_id`, `account_id` (auth user; empty for Demo members), `display_name`, `colour`, `is_admin` (unused until spec 2), `created_at`.
+- `(household_id, account_id)` unique.
+- `(household_id, id)` unique, so other tables can reference "a Member of the same Household" with a two-column foreign key.
+
+**chores**: `id` (uuid), `household_id`, `name`, `room`, `notes`, `due_date` (date), `effort` (1–3), `assignee_id` (empty = Unassigned), `done`, `deleted_at`, `created_at`, `updated_at`.
+- Assignee is a Member of the same Household (two-column foreign key).
+- A done Chore has an Assignee. Room is one of the list.
+
+**swap_requests**: `id` (uuid), `household_id`, `sender_id`, `recipient_id`, `offered_chore_id`, `requested_chore_id`, `offered_snapshot`, `requested_snapshot`, `note`, `status`, `cancel_reason`, `changed_fields`, `totals`, `created_at`, `resolved_at`, `resolved_by`.
+- Members and Chores belong to the same Household (two-column foreign keys). Sender ≠ recipient; the two Chores differ.
+
+**activity**: `id` (identity, so order is exact), `household_id`, `actor_member_id` (empty for a demo reset), `actor_account_id`, `kind`, `chore_id`, `request_id`, `summary`, `changes`, `snapshot`, `created_at`.
+
+## Decisions
+
+1. **Acting Member only.** Every writing function takes the acting Member (`p_actor`), not the Household. The one exception is `reset_demo(p_household, p_today)`: the owner isn't a Member of their own demo, so it takes the Household and checks that the caller owns it. The Household is worked out from that Member, and every Chore or request named must be in the same Household. The acting-as helper from the spec decides whether the caller may act as that Member.
+2. **"Today" from the browser.** `add_chore`, `edit_chore`, `create_my_demo` and `reset_demo` receive the browser's local date (`p_today`). It's accepted only if it is within one day of the server's `current_date`; otherwise the call is refused. Due dates must fall in This week or Next week relative to `p_today`. Weeks are Monday to Sunday, computed on plain dates.
+3. **Errors.** Breaking a rule raises an exception whose message is a fixed code in snake_case (for example `not_assignee`, `not_recipient`, `not_sender`, `chore_in_pending_request`, `due_outside_range`, `not_allowed`, `invalid_today`, `already_assigned`), which the app maps to a readable message. A stale Accept is not an error: it returns `{ "status": "stale", "changed": … }`, and moves nothing. A repeated Accept returns the existing result and writes nothing.
+4. **JSON for snapshots and totals.**
+   - Snapshots: `{name, due_date, effort, assignee_id}`.
+   - `changed_fields`: per Chore, the fields that differ, with the value when requested and the value now.
+   - `totals`: `{sender: {before, after}, recipient: {before, after}}`.
+   - Activity `changes`: `{field: {old, new}}`. `snapshot`: the full Chore row.
+5. **One lock per Household.** Every writing function first runs `SELECT … FROM households WHERE id = … FOR UPDATE` on the Household, then reads and re-checks everything.
+6. **One pending request per Chore.** Enforced three ways:
+   - the Household lock
+   - a check in `request_swap` that the Chore isn't in a pending request on either side
+   - two partial unique indexes on `offered_chore_id` and `requested_chore_id` where `status = 'pending'`, as a backstop
+
+   The race test proves it.
+7. **Activity entries** store a readable `summary` written by the database (e.g. "Maya assigned Clean fridge to Priya") plus the structured data, so history reads correctly after renames. `reset_demo` clears the log, writes the sample history (timestamped a few minutes earlier) and then one "Demo reset" entry by the owner's Account.
+8. **Limits and value lists.**
+   - Text limits: Chore name 1–60 characters (trimmed), notes up to 200, swap note up to 200, display name 1–30.
+   - `status` and `kind` are `text` with a check constraint listing the allowed values, not Postgres enums.
+9. **Display name** of an Account lives in Supabase Auth user metadata (`display_name`), set at sign-up. There is no profiles table. Demo members have their own names. Spec 2 copies the person's name into their Member when they accept an Invite.
+
+## Security
+
+- **Reading:** a single SQL helper `can_see_household(h)` is true when the caller is a Member of `h` (their Account), or `h` is a Demo household they own. Every table has a select policy for `authenticated` built on it. `anon` reads nothing.
+- **Writing:** no insert, update or delete policies. Those privileges are revoked from `anon` and `authenticated` on every table.
+- **Functions:**
+  - Every `public` function is `SECURITY DEFINER` with `set search_path = ''` and schema-qualified names. Pure helpers in the `private` schema may run as the caller, but they also fix `search_path` and nobody can execute them.
+  - `EXECUTE` is revoked from `public` and `anon` and granted to `authenticated` only.
+  - Internal helpers (seeding, the lock, the summary writer) aren't executable by users.
+- **Realtime:** `chores`, `swap_requests`, `activity` and `members` are added to the `supabase_realtime` publication.
+
+## Migrations
+
+Plain SQL in `supabase/migrations/` (`<timestamp>_name.sql`), applied with `npm run db:push` after loading `.env.local` (`set -a; . ./.env.local; set +a`). They build everything from an empty project.
+
+## Later decisions (17 Dec 2026)
+
+**Chore functions (T4):**
+- An edit that keeps a Chore's existing due date is allowed even if that date is outside This week and Next week. Only a new due date must be in range.
+- An edit that changes nothing, or a repeated `set_done`, writes no log entry.
+- Deleting an already deleted Chore raises `chore_deleted`.
+
+**Swap functions (T5):**
+- `cancel_reason` is one of these codes, and the app supplies the wording: `chore_edited` (`changed_fields` says what changed), `chore_completed`, `chore_deleted`, `sender_cancelled`.
+- `request_swap(p_actor, p_offered_chore, p_requested_chore, p_note)` returns the request id. The recipient is the requested Chore's Assignee.
+- `accept_swap(p_actor, p_request)` always returns a result, never an error, except `not_recipient`:
+  - `{status: 'accepted', totals}`
+  - `{status: 'stale', changed}`: nothing moves
+  - `{status: 'already_accepted'}`: no second log entry
+  - `{status: 'cancelled' | 'declined', reason}`: the earlier outcome stands
+- `decline_swap(p_actor, p_request)`: recipient only. `cancel_swap(p_actor, p_request)`: sender only. On a request that's no longer pending, both do nothing.
+- A stale Accept leaves the request pending. The recipient can still decline it.
+- Cancelled requests keep `changed_fields` for completions and deletions as well as edits. A repeated Accept returns the totals again.
+- The `swap_cancelled` log entry names who caused the cancellation ("Sam's swap was cancelled because Dev completed Wash towels: …"). The details are in the request's `changed_fields`.
+
+**Restore (T10, stretch goal):**
+- `restore_chore(p_actor, p_chore)`: any Member may restore. It clears `deleted_at`, putting the Chore back exactly as it was, even if its due date is now in a past week. Later edits follow the normal date rules.
+- It writes a `chore_restored` log entry. It never brings back a request that the deletion cancelled. Restoring a Chore that isn't deleted does nothing.

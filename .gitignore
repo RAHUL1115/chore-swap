@@ -4,3 +4,28 @@ node_modules/
 .env
 .DS_Store
 .env*.local
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+/build
+*.pem
+npm-debug.log*
+
+# env files: only the names-only example is committed
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# supabase cli
+supabase/.temp/
+supabase/.branches/
