@@ -1,6 +1,6 @@
 /** Where sign-in lives. */
 export const SIGN_IN_PATH = "/sign-in";
-/** Opens the signed-in person's Demo household, creating it if it's missing. */
+/** Where sign-in lands: the Household used last in this browser, else the Demo household (created if missing). */
 export const START_PATH = "/start";
 /** Lists every Household the signed-in person can see. */
 export const HOUSEHOLDS_PATH = "/households";
@@ -24,7 +24,7 @@ function isHouseholdPage(pathname: string): boolean {
  * through. Household pages, /start, the Households page and Change password
  * need an Account.
  * Signed-in people skip the landing page (to the Households page) and the
- * sign-in and sign-up pages (to their Demo household, where sign-in lands).
+ * sign-in and sign-up pages (to /start, where sign-in lands).
  */
 export function redirectFor(pathname: string, signedIn: boolean): string | null {
   if (signedIn) {

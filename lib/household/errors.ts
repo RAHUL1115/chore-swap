@@ -7,6 +7,7 @@ const HOUSEHOLD_ERRORS: Record<string, string> = {
   already_member: "This person is already a Member of this Household.",
   not_admin: "Only the Household's Admin can create or cancel Invites.",
   invite_not_found: "This Invite no longer exists.",
+  name_required: "Your Account needs a display name first.",
   not_allowed: NOT_ALLOWED,
 };
 
@@ -21,6 +22,7 @@ const ACCEPT_ERRORS: Record<string, string> = {
   invite_used: `This Invite has already been used. ${ASK_AGAIN}`,
   invite_cancelled: `This Invite was cancelled. ${ASK_AGAIN}`,
   invite_expired: `This Invite has expired. ${ASK_AGAIN}`,
+  name_required: "Your Account needs a display name before you can join.",
   wrong_email: "This Invite is for a different email. Sign in with the email it was sent to, or ask for a new Invite.",
   not_allowed: "Sign in to accept this Invite.",
 };
