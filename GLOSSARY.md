@@ -8,9 +8,29 @@ People who share a home use Chore Swap to split chores fairly and trade them whe
 The group of people who share one home and one set of chores.
 _Avoid_: Home, house, team, group
 
+**Account**:
+One person's login: an email and a password that only that person sets. One Account per person, however many Households they belong to.
+_Avoid_: User, login, profile
+
 **Member**:
-A person in a Household. All Members have equal rights: there are no parent, child or admin roles.
+A person's place in one Household. An Account has one Member in each Household it belongs to. Members are equal for Chores and swaps.
 _Avoid_: User, roommate, housemate, person
+
+**Admin**:
+The Member who created a real Household. Their only extra right is creating and cancelling Invites.
+_Avoid_: Owner, manager, host
+
+**Invite**:
+A personal, single-use link for one email address to join a real Household. Expires after 7 days.
+_Avoid_: Invitation code, household link
+
+**Demo household**:
+A private Household created for each Account at sign-up, holding sample data. Only its owning Account can see it, and it can be reset.
+_Avoid_: Demo account, sandbox
+
+**Demo member**:
+A pretend Member of a Demo household (Maya, Dev, Priya or Sam) with no Account. The Demo household's owner acts as them through "Viewing as". Switching like this exists only in a Demo household.
+_Avoid_: Dummy user, fake user, persona
 
 **Chore**:
 One piece of household work due on a specific day. It is either done by one Member or unassigned.
@@ -40,5 +60,5 @@ The part of the home a Chore belongs to, such as Kitchen or Bathroom.
 _Avoid_: Area, zone, location
 
 **Activity log**:
-The Household's permanent record of who changed what and when, including a deleted chore's full details. Members can read it but cannot change it.
+The Household's permanent record of who changed what and when, including a deleted chore's full details. Members can read it but cannot change it. Resetting a Demo household clears its log; a real Household's log is never cleared.
 _Avoid_: Audit log, history, feed
