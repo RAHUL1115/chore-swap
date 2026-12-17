@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { authErrorFor, checkSignUp, PASSWORD_MIN, type AuthFormError } from "@/lib/auth/forms";
 import { START_PATH } from "@/lib/auth/routes";
+import type { AuthFormProps } from "./auth-card";
 import { Field, FormAlert } from "@/components/ui/field";
 import { button } from "@/components/ui/styles";
 
 const FIELDS = ["email", "displayName", "password"] as const;
 
 /** Email, display name and password. On success the person lands in their Demo household. */
-export function SignUpForm() {
+export function SignUpForm({ inviteEmail, onSignedIn }: AuthFormProps = {}) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<AuthFormError>({});
@@ -46,6 +47,7 @@ export function SignUpForm() {
       return showErrors(error ? authErrorFor("sign-up", error.code) : authErrorFor("sign-up", undefined));
     }
     // /start creates the Demo household (with this browser's date) and opens it.
+    if (onSignedIn) return onSignedIn();
     router.replace(START_PATH);
     router.refresh();
   }
@@ -53,7 +55,15 @@ export function SignUpForm() {
   return (
     <form ref={form} noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
       {errors.form && <FormAlert>{errors.form}</FormAlert>}
-      <Field id="sign-up-email" name="email" type="email" label="Email" autoComplete="email" error={errors.email} />
+      <Field
+        id="sign-up-email"
+        name="email"
+        type="email"
+        label="Email"
+        autoComplete="email"
+        error={errors.email}
+        {...(inviteEmail && { defaultValue: inviteEmail, readOnly: true, hint: "The email this Invite was sent to." })}
+      />
       <Field
         id="sign-up-name"
         name="displayName"

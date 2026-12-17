@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { authErrorFor, checkSignIn, type AuthFormError } from "@/lib/auth/forms";
 import { START_PATH } from "@/lib/auth/routes";
+import type { AuthFormProps } from "./auth-card";
 import { Field, FormAlert } from "@/components/ui/field";
 import { button } from "@/components/ui/styles";
 
 const FIELDS = ["email", "password"] as const;
 
 /** Email and password. What was typed stays in the fields when sign-in fails. */
-export function SignInForm() {
+export function SignInForm({ inviteEmail, onSignedIn }: AuthFormProps = {}) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<AuthFormError>({});
@@ -39,6 +40,7 @@ export function SignInForm() {
       setBusy(false);
       return showErrors(authErrorFor("sign-in", error.code));
     }
+    if (onSignedIn) return onSignedIn();
     router.replace(START_PATH);
     router.refresh();
   }
@@ -46,7 +48,15 @@ export function SignInForm() {
   return (
     <form ref={form} noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
       {errors.form && <FormAlert>{errors.form}</FormAlert>}
-      <Field id="sign-in-email" name="email" type="email" label="Email" autoComplete="email" error={errors.email} />
+      <Field
+        id="sign-in-email"
+        name="email"
+        type="email"
+        label="Email"
+        autoComplete="email"
+        error={errors.email}
+        {...(inviteEmail && { defaultValue: inviteEmail, readOnly: true, hint: "The email this Invite was sent to." })}
+      />
       <Field
         id="sign-in-password"
         name="password"

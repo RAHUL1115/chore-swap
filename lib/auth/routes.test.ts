@@ -28,6 +28,12 @@ describe("redirectFor: entry pages", () => {
     expect(redirectFor("/account/password", true)).toBeNull();
   });
 
+  it("lets anyone open an Invite page, signed in or not", () => {
+    const invite = `/invite/${"a".repeat(64)}`;
+    expect(redirectFor(invite, false)).toBeNull();
+    expect(redirectFor(invite, true)).toBeNull();
+  });
+
   it("lets everything else through", () => {
     expect(redirectFor("/", false)).toBeNull();
     expect(redirectFor("/sign-in", false)).toBeNull();
