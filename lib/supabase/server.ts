@@ -1,4 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
+import type { Database } from "@/lib/database.types";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 
 /**
@@ -7,8 +9,11 @@ import { cookies } from "next/headers";
  */
 export async function createClient() {
   const cookieStore = await cookies();
+  // supabase-js reads the clock (token expiry). With Cache Components that
+  // must happen at request time, never while prerendering.
+  await io();
 
-  return createServerClient(
+  return createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
