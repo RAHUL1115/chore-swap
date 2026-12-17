@@ -74,3 +74,6 @@ Plain SQL in `supabase/migrations/` (`<timestamp>_name.sql`), applied with `npm 
   - `{status: 'already_accepted'}`: no second log entry
   - `{status: 'cancelled' | 'declined', reason}`: the earlier outcome stands
 - `decline_swap(p_actor, p_request)`: recipient only. `cancel_swap(p_actor, p_request)`: sender only. On a request that's no longer pending, both do nothing.
+- A stale Accept leaves the request pending. The recipient can still decline it.
+- Cancelled requests keep `changed_fields` for completions and deletions as well as edits. A repeated Accept returns the totals again.
+- The `swap_cancelled` log entry names who caused the cancellation ("Sam's swap was cancelled because Dev completed Wash towels: …"). The details are in the request's `changed_fields`.
