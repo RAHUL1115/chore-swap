@@ -1,6 +1,6 @@
 # Spec 2: Real Households and Invites
 
-Status: ready-for-agent. Settled with the product owner in review sessions on 17 Dec 2026, unless it is marked _Assumption_.
+Status: done, merged in #26 (17 Dec 2026). Settled with the product owner in review sessions on 17 Dec 2026, unless it is marked _Assumption_.
 Vocabulary follows `GLOSSARY.md`.
 **Builds on spec 1 (`01-core-and-demo.md`)**, which must be done first. Everything in spec 1 (stack, tables, the "who is acting" helper, access rules, database functions, the Household lock, live updates, tests) applies here unchanged. This spec only adds to it.
 **Changed by spec 3 (`03-first-run.md`), which comes before this spec:** the Households page replaces the Household switch below. Real Households and "Create a Household" are added to that page. Pending Invites appear there only as a count on the Admin's card for each real Household ("2 pending Invites"); they are seen and cancelled from the Invites panel inside the Household.

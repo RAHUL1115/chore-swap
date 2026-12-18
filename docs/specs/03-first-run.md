@@ -1,6 +1,6 @@
 # Spec 3: First run — your demo, the guided tour and the Households page
 
-Status: ready-for-agent. Settled with the product owner on 17 Dec 2026, after trying the finished spec 1 build.
+Status: done, merged in #19 (17 Dec 2026). Settled with the product owner on 17 Dec 2026, after trying the finished spec 1 build.
 Vocabulary follows `GLOSSARY.md`.
 **Order:** spec 1 (`01-core-and-demo.md`) → **this spec** → spec 2 (`02-households-and-invites.md`).
 - This spec changes parts of spec 1: who the Demo members are, the sample request history, and where you land.

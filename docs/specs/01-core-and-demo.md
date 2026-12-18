@@ -1,6 +1,6 @@
 # Spec 1: Chore Swap core and demo
 
-Status: ready-for-agent. Every decision below was settled with the product owner in review sessions on 17 Dec 2026, including a second pass after an independent review (Codex, gpt-6.3-astra), unless it is marked _Assumption_.
+Status: done, merged in #13 (17 Dec 2026). Every decision below was settled with the product owner in review sessions on 17 Dec 2026, including a second pass after an independent review (Codex, gpt-6.3-astra), unless it is marked _Assumption_.
 Sources: the build handoff brief, the Design canvas "Chore Swap" (version 1797498813-c441), and those review sessions.
 Vocabulary follows `GLOSSARY.md`.
 **Changed by spec 3 (`03-first-run.md`):** the first Demo member carries the owner's name instead of Maya, the sample request history adds Priya's request to you, and a guided tour and the Households page are added.
