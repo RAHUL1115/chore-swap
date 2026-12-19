@@ -8,6 +8,8 @@ export interface SwapSnapshot {
   assigneeId: string;
 }
 
+/** swap: two Chores change Assignees. cover: the recipient takes over the offered Chore. */
+export type RequestKind = "swap" | "cover";
 export type RequestStatus = "pending" | "accepted" | "declined" | "cancelled";
 export type CancelReason = "chore_edited" | "chore_completed" | "chore_deleted" | "sender_cancelled";
 
@@ -23,15 +25,17 @@ export interface SwapTotals {
   recipient: { before: number; after: number };
 }
 
-/** A Swap request as the screens read it. */
+/** A Swap or Cover request as the screens read it. A Cover request has no requested side. */
 export interface SwapRequestView {
   id: string;
+  kind: RequestKind;
   senderId: string;
   recipientId: string;
+  /** The sender's Chore (the one to cover, for a Cover request). */
   offeredChoreId: string;
-  requestedChoreId: string;
+  requestedChoreId: string | null;
   offered: SwapSnapshot;
-  requested: SwapSnapshot;
+  requested: SwapSnapshot | null;
   note: string | null;
   status: RequestStatus;
   cancelReason: CancelReason | null;

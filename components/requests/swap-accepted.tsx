@@ -30,14 +30,16 @@ export function SwapAccepted({
   boardHref: string;
   onClose: () => void;
 }) {
+  // A Cover request moves just one Chore, to the recipient.
   const rows = [
     { chore: request.offered, owner: recipient, label: "Now yours" },
-    { chore: request.requested, owner: sender, label: `Now ${sender.displayName}'s` },
+    ...(request.requested ? [{ chore: request.requested, owner: sender, label: `Now ${sender.displayName}'s` }] : []),
   ];
+  const swapped = rows.length === 2;
   return (
     <Panel
       open
-      title="Swapped"
+      title={swapped ? "Swapped" : "Covered"}
       onClose={onClose}
       footer={
         <>
@@ -54,7 +56,7 @@ export function SwapAccepted({
         <div className="relative flex flex-col gap-2">
           {rows.map(({ chore, owner, label }, i) => (
             <div key={chore.name + i} className="flex min-h-21 items-center gap-3 rounded-md bg-primary-tint px-4 py-3 pr-16">
-              <span className={i === 0 ? "animate-swap-down" : "animate-swap-up"}>
+              <span className={!swapped ? "" : i === 0 ? "animate-swap-down" : "animate-swap-up"}>
                 <Avatar name={owner.displayName} colour={owner.colour} size={48} />
               </span>
               <span className="min-w-0">
@@ -65,7 +67,7 @@ export function SwapAccepted({
               </span>
             </div>
           ))}
-          <SwapCircle className="absolute top-1/2 right-4 -translate-y-1/2 rotate-90 animate-spin-in" />
+          {swapped && <SwapCircle className="absolute top-1/2 right-4 -translate-y-1/2 rotate-90 animate-spin-in" />}
         </div>
         <section className="flex flex-col gap-3">
           <h3 className="text-lg font-bold">Effort that week</h3>

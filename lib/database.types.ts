@@ -183,14 +183,14 @@ isOneToOne: false
                   ]
                 },"swap_requests": {
                   Row: {
-                    "cancel_reason": string | null,"changed_fields": Json | null,"created_at": string,"household_id": string,"id": string,"note": string | null,"offered_chore_id": string,"offered_snapshot": NonNullable<Json>,"recipient_id": string,"requested_chore_id": string,"requested_snapshot": NonNullable<Json>,"resolved_at": string | null,"resolved_by": string | null,"sender_id": string,"status": string,"totals": Json | null
+                    "cancel_reason": string | null,"changed_fields": Json | null,"created_at": string,"household_id": string,"id": string,"kind": string,"note": string | null,"offered_chore_id": string,"offered_snapshot": NonNullable<Json>,"recipient_id": string,"requested_chore_id": string | null,"requested_snapshot": Json | null,"resolved_at": string | null,"resolved_by": string | null,"sender_id": string,"status": string,"totals": Json | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancel_reason"?: string | null,"changed_fields"?: Json | null,"created_at"?: string,"household_id": string,"id"?: string,"note"?: string | null,"offered_chore_id": string,"offered_snapshot": NonNullable<Json>,"recipient_id": string,"requested_chore_id": string,"requested_snapshot": NonNullable<Json>,"resolved_at"?: string | null,"resolved_by"?: string | null,"sender_id": string,"status"?: string,"totals"?: Json | null
+                    "cancel_reason"?: string | null,"changed_fields"?: Json | null,"created_at"?: string,"household_id": string,"id"?: string,"kind"?: string,"note"?: string | null,"offered_chore_id": string,"offered_snapshot": NonNullable<Json>,"recipient_id": string,"requested_chore_id"?: string | null,"requested_snapshot"?: Json | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"sender_id": string,"status"?: string,"totals"?: Json | null
                   }
                   Update: {
-                    "cancel_reason"?: string | null,"changed_fields"?: Json | null,"created_at"?: string,"household_id"?: string,"id"?: string,"note"?: string | null,"offered_chore_id"?: string,"offered_snapshot"?: NonNullable<Json>,"recipient_id"?: string,"requested_chore_id"?: string,"requested_snapshot"?: NonNullable<Json>,"resolved_at"?: string | null,"resolved_by"?: string | null,"sender_id"?: string,"status"?: string,"totals"?: Json | null
+                    "cancel_reason"?: string | null,"changed_fields"?: Json | null,"created_at"?: string,"household_id"?: string,"id"?: string,"kind"?: string,"note"?: string | null,"offered_chore_id"?: string,"offered_snapshot"?: NonNullable<Json>,"recipient_id"?: string,"requested_chore_id"?: string | null,"requested_snapshot"?: Json | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"sender_id"?: string,"status"?: string,"totals"?: Json | null
                   }
                   Relationships: [
                     {
@@ -237,7 +237,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "accept_invite":
+            "accept_cover":
+{ Args: { "p_actor": string,"p_request": string }; Returns: Json
+                           },
+"accept_invite":
 { Args: { "p_token": string }; Returns: string
                            },
 "accept_swap":
@@ -255,6 +258,9 @@ isOneToOne: false
 "can_see_household":
 { Args: { "p_household": string }; Returns: boolean
                            },
+"cancel_cover":
+{ Args: { "p_actor": string,"p_request": string }; Returns: undefined
+                           },
 "cancel_invite":
 { Args: { "p_actor": string,"p_invite": string }; Returns: undefined
                            },
@@ -270,6 +276,9 @@ isOneToOne: false
 "create_my_demo":
 { Args: { "p_today": string }; Returns: string
                            },
+"decline_cover":
+{ Args: { "p_actor": string,"p_request": string }; Returns: undefined
+                           },
 "decline_swap":
 { Args: { "p_actor": string,"p_request": string }; Returns: undefined
                            },
@@ -284,6 +293,9 @@ isOneToOne: false
                            },
 "mark_notifications_read":
 { Args: { "p_ids"?: (number)[] }; Returns: undefined
+                           },
+"request_cover":
+{ Args: { "p_actor": string,"p_chore": string,"p_note"?: string,"p_recipient": string }; Returns: string
                            },
 "request_swap":
 { Args: { "p_actor": string,"p_note"?: string,"p_offered_chore": string,"p_requested_chore": string }; Returns: string

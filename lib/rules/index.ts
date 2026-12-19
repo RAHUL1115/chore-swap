@@ -8,6 +8,7 @@ export * from "./types";
 export * from "./totals";
 export * from "./eligibility";
 export * from "./preview";
+export * from "./cover";
 export * from "./edits";
 export * from "./demo";
 export * from "./schemas";

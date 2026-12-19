@@ -18,13 +18,15 @@ export interface BoardMember {
   colour: string;
 }
 
-/** A pending Swap request: only who and which Chores matter to the board. */
+/** A pending Swap or Cover request: only its kind, who and which Chores matter to the board. */
 export interface BoardPendingRequest {
   id: string;
+  kind: "swap" | "cover";
   senderId: string;
   recipientId: string;
   offeredChoreId: string;
-  requestedChoreId: string;
+  /** Empty for a Cover request. */
+  requestedChoreId: string | null;
 }
 
 export type Whose = "everyone" | "mine";
@@ -46,8 +48,8 @@ export interface BoardInput {
 }
 
 export interface RowBadge {
-  /** "needs-reply": the acting Member is the recipient; otherwise "swap-pending". */
-  kind: "needs-reply" | "swap-pending";
+  /** "needs-reply": the acting Member is the recipient; otherwise "swap-pending" or "cover-pending" by the request's kind. */
+  kind: "needs-reply" | "swap-pending" | "cover-pending";
   requestId: string;
 }
 
@@ -57,7 +59,7 @@ export interface BoardRow {
   assignee: BoardMember | null;
   /** Unfinished and due before today. */
   overdue: boolean;
-  /** The Chore is in a pending Swap request. */
+  /** The Chore is in a pending Swap or Cover request. */
   badge: RowBadge | null;
   /** The acting Member is the Assignee. */
   isMine: boolean;
@@ -114,7 +116,12 @@ function toRow(chore: BoardChore, input: BoardInput): BoardRow {
     overdue: !chore.done && chore.dueDate < input.today,
     badge: request
       ? {
-          kind: request.recipientId === input.actingMemberId ? "needs-reply" : "swap-pending",
+          kind:
+            request.recipientId === input.actingMemberId
+              ? "needs-reply"
+              : request.kind === "cover"
+                ? "cover-pending"
+                : "swap-pending",
           requestId: request.id,
         }
       : null,
