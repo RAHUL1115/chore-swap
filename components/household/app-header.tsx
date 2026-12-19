@@ -14,6 +14,7 @@ import { useActingMember } from "./acting-member";
 import { useDemoReset } from "./demo-reset";
 import { BottomNav, HeaderNav } from "./household-nav";
 import { InvitesButton } from "./invites";
+import { NotificationsButton } from "./notifications";
 
 /** The app frame's header: a link back to the Households page, the Household name, the Demo label, "Viewing as", Invite (any Member of a real Household) and the Account menu (Change password, Sign out). */
 export function AppHeader() {
@@ -53,6 +54,7 @@ export function AppHeader() {
         <HeaderNav />
         {household.isDemo && <ViewingAs />}
         <InvitesButton />
+        <NotificationsButton />
         <AccountMenu />
       </header>
       <BottomNav />

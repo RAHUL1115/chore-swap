@@ -6,7 +6,7 @@
  * result is applied. Decisions: docs/specs/01-database-design.md ("Spec 4 decisions: votes").
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { adminClient, createTestAccount, deleteTestAccounts, serverToday, type TestAccount } from "../helpers/supabase";
 
 const createdHouseholds: string[] = [];
