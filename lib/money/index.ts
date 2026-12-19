@@ -1,4 +1,4 @@
-import { byErrorCode, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
+import { byErrorCode, HOUSEHOLD_ARCHIVED, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
 import { equalSplit } from "@/lib/rules";
 
 /**
@@ -139,6 +139,7 @@ const EXPENSE_ERRORS: Record<string, string> = {
   stale_expense: "This expense changed since you opened it. Check the latest version and try again.",
   reason_required: "Say why, in up to 200 characters.",
   proposal_not_found: "This request is no longer there for you.",
+  household_archived: HOUSEHOLD_ARCHIVED,
   not_allowed: NOT_ALLOWED,
 };
 

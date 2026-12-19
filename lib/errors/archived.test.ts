@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { choreSaveError } from "@/lib/board/errors";
 import { householdActionError } from "@/lib/household/errors";
 import { voteActionError } from "@/lib/household/votes";
+import { expenseActionError } from "@/lib/money";
 import { coverActionError, swapActionError } from "@/lib/requests";
 import { HOUSEHOLD_ARCHIVED } from "./codes";
 
@@ -14,6 +15,7 @@ describe("an archived Household", () => {
     expect(voteActionError(archived)).toBe(HOUSEHOLD_ARCHIVED);
     expect(swapActionError(archived)).toBe(HOUSEHOLD_ARCHIVED);
     expect(coverActionError(archived)).toBe(HOUSEHOLD_ARCHIVED);
+    expect(expenseActionError(archived)).toBe(HOUSEHOLD_ARCHIVED);
   });
 
   it("explains the archive and restore vote codes", () => {
