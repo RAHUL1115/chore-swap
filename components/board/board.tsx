@@ -73,10 +73,11 @@ export function Board({ onRequestSwap, onRequestCover, requestHref, renderSwapEn
   const heading = useRef<HTMLHeadingElement>(null);
 
   const members = useMemo<BoardMember[]>(
-    () => householdMembers.map((m) => ({ id: m.id, displayName: m.displayName, colour: m.colour })),
+    () => householdMembers.map((m) => ({ id: m.id, displayName: m.displayName, colour: m.colour, former: m.former })),
     [householdMembers],
   );
   const actingMemberId = member?.id ?? null;
+  const archived = Boolean(household.archivedAt);
 
   if (!data) {
     return (
@@ -271,13 +272,20 @@ export function Board({ onRequestSwap, onRequestCover, requestHref, renderSwapEn
                 type="button"
                 className={`${button.primary} max-md:hidden`}
                 onClick={(e) => open({ kind: "add" }, e.currentTarget)}
-                disabled={!actingMemberId}
+                disabled={!actingMemberId || archived}
               >
                 <Icon name="plus" />
                 Add chore
               </button>
             </div>
           </div>
+
+          {archived && (
+            <p role="status" className="rounded-lg bg-subtle p-4 font-semibold">
+              This Household is archived: its history stays, and nothing new can be added until everyone agrees to
+              restore it on the Household screen.
+            </p>
+          )}
 
           {board.progress.count > 0 && (
             <div>
@@ -481,7 +489,7 @@ export function Board({ onRequestSwap, onRequestCover, requestHref, renderSwapEn
         aria-label="Add chore"
         className="fixed right-4 bottom-[max(20px,env(safe-area-inset-bottom))] z-20 inline-flex h-13 w-16 items-center justify-center rounded-lg bg-primary text-white shadow-toast md:hidden"
         onClick={(e) => open({ kind: "add" }, e.currentTarget)}
-        disabled={!actingMemberId}
+        disabled={!actingMemberId || archived}
       >
         <Icon name="plus" />
       </button>

@@ -1,4 +1,4 @@
-import { byErrorCode, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
+import { byErrorCode, HOUSEHOLD_ARCHIVED, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
 
 /** The fixed codes create_household, create_invite, cancel_invite and set_household_time_zone raise (docs/specs/01-database-design.md, "Spec 2 decisions"). */
 const HOUSEHOLD_ERRORS: Record<string, string> = {
@@ -10,6 +10,7 @@ const HOUSEHOLD_ERRORS: Record<string, string> = {
   invalid_time_zone: "Choose a time zone from the list.",
   time_zone_already_set: "Someone has already chosen this Household's time zone.",
   not_allowed: NOT_ALLOWED,
+  household_archived: HOUSEHOLD_ARCHIVED,
 };
 
 /** A readable reason a Household or Invite action failed, from the database's error (or a network failure). */

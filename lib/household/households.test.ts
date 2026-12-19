@@ -13,11 +13,21 @@ describe("householdsView", () => {
           name: "Rahul's Demo household",
           membersLabel: "4 Members",
           isDemo: true,
+          archived: false,
           pendingInvitesLabel: null,
         },
       ],
       offerDemo: false,
     });
+  });
+});
+
+describe("householdsView: archived", () => {
+  it("marks an archived Household and leaves its Invites count out (archiving closed them)", () => {
+    const view = householdsView([
+      { id: "h1", name: "Old flat", isDemo: false, memberCount: 2, pendingInviteCount: 0, archived: true },
+    ]);
+    expect(view.cards[0]).toMatchObject({ archived: true, membersLabel: "2 Members", pendingInvitesLabel: null });
   });
 });
 
@@ -67,6 +77,11 @@ describe("canInvite", () => {
     expect(canInvite({ isDemo: false }, { id: "m1" })).toBe(true);
     expect(canInvite({ isDemo: true }, { id: "m1" })).toBe(false);
     expect(canInvite({ isDemo: false }, null)).toBe(false);
+  });
+
+  it("is false while the Household is archived", () => {
+    expect(canInvite({ isDemo: false, archivedAt: "2026-12-19T10:00:00Z" }, { id: "m1" })).toBe(false);
+    expect(canInvite({ isDemo: false, archivedAt: null }, { id: "m1" })).toBe(true);
   });
 });
 

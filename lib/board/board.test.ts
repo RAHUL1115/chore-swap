@@ -187,6 +187,20 @@ describe("workload and progress", () => {
     ]);
     expect(b.progress).toEqual({ done: 1, count: 3, effortAssigned: 5 });
   });
+  it("leaves a Former Member out of the workload unless they have Chores in the week, and keeps their name on them", () => {
+    const sam: BoardMember = { id: "sam", displayName: "Sam", colour: "m3", former: true };
+    const quiet = board({ members: [maya, dev, sam] });
+    expect(quiet.workload.map((w) => w.member.id)).toEqual(["maya", "dev"]);
+
+    const busy = board({ members: [maya, dev, sam], chores: [chore({ id: "a", assigneeId: "sam", done: true, effort: 2 })] });
+    expect(busy.workload.map((w) => w.member.id)).toEqual(["maya", "dev", "sam"]);
+    expect(busy.days[0].rows[0].assignee?.displayName).toBe("Sam");
+  });
+
+  it("doesn't count a Former Member as someone who has joined", () => {
+    const sam: BoardMember = { id: "sam", displayName: "Sam", colour: "m3", former: true };
+    expect(board({ members: [maya, sam] }).empty).toBe("new-household");
+  });
 });
 
 describe("empty states", () => {
