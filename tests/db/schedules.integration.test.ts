@@ -322,6 +322,21 @@ describe("Rotations and membership", () => {
   });
 });
 
+describe("a joiner after the last turn-taker leaves", () => {
+  it("is next in line rather than reusing the leaver's place", async () => {
+    const f = await flat("Turnover flat", ["Ada", "Ben"]);
+    const [ada, ben] = f.people;
+    const id = await schedule(ada);
+    // Ada today, Ben next week: Ben, the last in the Rotation, took the latest turn.
+    expect((await ben.account.client.rpc("leave_household", { p_actor: ben.member })).error).toBeNull();
+    const cy = await join(f.id, ada, await person("Cy"));
+
+    await weekPasses(id);
+    await generate(ada, f.id);
+    expect((await occurrences(id)).at(-1)!.assignee_id).toBe(cy.member);
+  });
+});
+
 describe("stopping and archive", () => {
   it("stopping ends generation and keeps the Chores already made", async () => {
     const f = await flat("Stop flat", ["Ada", "Ben"]);

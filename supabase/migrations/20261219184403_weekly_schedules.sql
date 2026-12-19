@@ -141,8 +141,11 @@ begin
     end if;
   elsif tg_op = 'INSERT' or old.left_at is not null then
     insert into public.schedule_rotations (household_id, schedule_id, member_id, position)
+    -- After every position still held and the last one used (next_position - 1,
+    -- whose holder may have left since), so no position is ever reused.
     select s.household_id, s.id, new.id,
-           coalesce((select max(r.position) from public.schedule_rotations r where r.schedule_id = s.id), 0) + 1
+           greatest(coalesce((select max(r.position) from public.schedule_rotations r where r.schedule_id = s.id), 0),
+                    s.next_position - 1) + 1
     from public.schedules s
     where s.household_id = new.household_id and s.is_general and s.stopped_at is null
     on conflict do nothing;
@@ -320,6 +323,8 @@ begin
   if not public.can_see_household(p_household) then
     raise exception 'not_allowed';
   end if;
+  -- Again under the lock: the time zone may have changed meanwhile.
+  v_today := private.chore_today(p_household, p_today);
   return private.generate_schedules(p_household, v_today);
 end;
 $$;
@@ -358,6 +363,9 @@ declare
   v_names text;
 begin
   v_today := private.chore_today(v_actor.household_id, p_today);
+  if p_starts_on is null then
+    raise exception 'invalid_start_date';
+  end if;
   v_fields := private.clean_chore_fields(v_today, p_name, p_starts_on, p_effort, p_room, p_notes, false);
   if p_starts_on < v_today or p_starts_on > v_today + 365 then
     raise exception 'invalid_start_date';
