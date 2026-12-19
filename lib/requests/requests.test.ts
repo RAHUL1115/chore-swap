@@ -3,6 +3,7 @@ import {
   acceptOutcome,
   cancelReasonText,
   changedRows,
+  coverActionError,
   describeRequest,
   initialTab,
   requestFromRow,
@@ -18,6 +19,7 @@ const names = { maya: "Maya", dev: "Dev", priya: "Priya", sam: "Sam" };
 
 function request(o: Partial<SwapRequestView> & Pick<SwapRequestView, "id">): SwapRequestView {
   return {
+    kind: "swap",
     senderId: "maya",
     recipientId: "dev",
     offeredChoreId: "bathroom",
@@ -34,6 +36,18 @@ function request(o: Partial<SwapRequestView> & Pick<SwapRequestView, "id">): Swa
     resolvedBy: null,
     ...o,
   };
+}
+
+/** Maya asks Dev to cover Take out bins. */
+function cover(o: Partial<SwapRequestView> & Pick<SwapRequestView, "id">): SwapRequestView {
+  return request({
+    kind: "cover",
+    offeredChoreId: "bins",
+    requestedChoreId: null,
+    offered: { name: "Take out bins", dueDate: "2026-12-18", effort: 2, assigneeId: "maya" },
+    requested: null,
+    ...o,
+  });
 }
 
 describe("Requests tabs", () => {
@@ -94,7 +108,7 @@ describe("a request card's wording", () => {
     const card = describeRequest(pending, "sam", names);
     expect(card.title).toBe("Maya asked Dev to swap");
     expect(card.left.label).toBe("Maya gives");
-    expect(card.right.label).toBe("Maya receives");
+    expect(card.right?.label).toBe("Maya receives");
   });
 
   it("says who now has what once accepted", () => {
@@ -113,7 +127,7 @@ describe("a request card's wording", () => {
     const declined = describeRequest(request({ id: "r1", status: "declined" }), "maya", names);
     expect(declined.pill).toEqual({ label: "Declined", tone: "neutral", icon: "minus" });
     expect(declined.left.label).toBe("You would have given");
-    expect(declined.right.label).toBe("You would have received");
+    expect(declined.right?.label).toBe("You would have received");
     expect(declined.outcome).toBe("Nothing changed. Everyone kept their own chores.");
     const cancelled = describeRequest(request({ id: "r1", status: "cancelled" }), "sam", names);
     expect(cancelled.pill).toEqual({ label: "Cancelled", tone: "neutral", icon: "x" });
@@ -321,6 +335,7 @@ describe("reading a request from the database", () => {
   it("turns the stored snapshots and JSON into the screen's shape", () => {
     const view = requestFromRow({
       id: "r",
+      kind: "swap",
       sender_id: "maya",
       recipient_id: "dev",
       offered_chore_id: "bathroom",
@@ -360,5 +375,97 @@ describe("the tab Requests opens on", () => {
     expect(initialTab(groups({ betweenOthers: 1 }))).toBe("betweenOthers");
     expect(initialTab(groups({ past: 1 }))).toBe("past");
     expect(initialTab(groups({}))).toBe("incoming");
+  });
+});
+
+describe("a Cover request card", () => {
+  const pending = cover({ id: "c1" });
+
+  it("asks the recipient to take one chore on, with nothing in return", () => {
+    const card = describeRequest(pending, "dev", names);
+    expect(card.title).toBe("Maya asked you to cover");
+    expect(card.pill).toEqual({ label: "Needs your reply", tone: "info", icon: "inbox" });
+    expect(card.left).toEqual({ label: "You would take on", chore: pending.offered });
+    expect(card.right).toBeNull();
+    expect(card.previewTitle).toBe("If you accept");
+    expect(card.outcome).toBeNull();
+  });
+
+  it("reads from the sender's side for the sender and third parties", () => {
+    expect(describeRequest(pending, "maya", names)).toMatchObject({
+      title: "You asked Dev to cover",
+      pill: { label: "Waiting for Dev" },
+      left: { label: "Dev would take on" },
+      previewTitle: "If Dev accepts",
+    });
+    expect(describeRequest(pending, "sam", names).title).toBe("Maya asked Dev to cover");
+  });
+
+  it("says who now has the chore, or that the sender kept it", () => {
+    const accepted = cover({ id: "c1", status: "accepted" });
+    expect(describeRequest(accepted, "dev", names)).toMatchObject({
+      left: { label: "You took on" },
+      outcome: "You now have Take out bins.",
+    });
+    expect(describeRequest(accepted, "maya", names).outcome).toBe("Dev now has Take out bins.");
+    expect(describeRequest(cover({ id: "c1", status: "declined" }), "maya", names)).toMatchObject({
+      left: { label: "Dev would have taken on" },
+      outcome: "Nothing changed. You kept Take out bins.",
+    });
+    expect(describeRequest(cover({ id: "c1", status: "cancelled" }), "dev", names).outcome).toBe(
+      "Nothing changed. Maya kept Take out bins.",
+    );
+  });
+
+  it("explains an automatic cancellation and a stale Accept with the one chore", () => {
+    const edited = cover({
+      id: "c1",
+      status: "cancelled",
+      cancelReason: "chore_edited",
+      changedFields: { offered: { effort: { when_requested: 2, now: 3 } } },
+      resolvedBy: "sam",
+    });
+    expect(cancelReasonText(edited, "maya", names)).toBe("Cancelled automatically: Take out bins was changed by Sam.");
+    expect(changedRows(edited, names)).toEqual([{ detail: "Take out bins, effort", whenRequested: "2 pts", now: "3 pts" }]);
+    expect(
+      acceptOutcome({ status: "stale", changed: { offered: { done: { when_requested: false, now: true } } } }, pending, names),
+    ).toEqual({
+      kind: "refused",
+      message: "This cover request changed after it was sent, so it can't be accepted as sent. Nothing moved.",
+      rows: [{ detail: "Take out bins", whenRequested: "To do", now: "Completed" }],
+    });
+  });
+
+  it("reads a cover row, which has no requested side", () => {
+    expect(
+      requestFromRow({
+        id: "c1",
+        kind: "cover",
+        sender_id: "maya",
+        recipient_id: "dev",
+        offered_chore_id: "bins",
+        requested_chore_id: null,
+        offered_snapshot: { name: "Take out bins", due_date: "2026-12-18", effort: 2, assignee_id: "maya" },
+        requested_snapshot: null,
+        note: null,
+        status: "pending",
+        cancel_reason: null,
+        changed_fields: null,
+        totals: null,
+        created_at: "2026-12-17T09:00:00Z",
+        resolved_at: null,
+        resolved_by: null,
+      }),
+    ).toEqual(pending);
+  });
+
+  it("maps the cover-only error codes", () => {
+    expect(swapActionError({ message: "invalid_recipient" })).toBe(
+      "That person is no longer in this Household. Choose someone else.",
+    );
+    expect(swapActionError({ message: "same_member" })).toBe("Choose someone other than yourself.");
+    expect(coverActionError({ message: "chore_in_pending_request" })).toBe(
+      "This chore is already in a pending request. Wait for it to be answered first.",
+    );
   });
 });

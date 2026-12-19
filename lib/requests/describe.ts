@@ -12,12 +12,16 @@ export interface SwapSide {
 }
 
 export interface RequestCard {
-  /** "Maya asked you to swap". */
+  /** "Maya asked you to swap" / "Maya asked you to cover". */
   title: string;
   pill: StatusPill;
-  /** The lead's side: what they give (the recipient leads on their own card). */
+  /**
+   * Swap: the lead's side, what they give (the recipient leads on their own
+   * card). Cover: the one Chore, labelled from the recipient's side.
+   */
   left: SwapSide;
-  right: SwapSide;
+  /** What the lead receives; empty for a Cover request. */
+  right: SwapSide | null;
   /** Heading over the before/after totals. */
   previewTitle: string;
   /** Past requests only: what the outcome means for the board. */
@@ -31,6 +35,7 @@ const nameOf = (names: MemberNames, id: string) => names[id] ?? "Someone";
  * side on the left; the sender and third parties see the sender's side.
  */
 export function describeRequest(r: SwapRequestView, me: string | null, names: MemberNames): RequestCard {
+  if (r.kind === "cover" || !r.requested) return describeCover(r, me, names);
   const iSent = r.senderId === me;
   const iAnswer = r.recipientId === me;
   const sender = iSent ? "You" : nameOf(names, r.senderId);
@@ -56,16 +61,7 @@ export function describeRequest(r: SwapRequestView, me: string | null, names: Me
     getLabel = `${lead} would have received`;
   }
 
-  const pill: StatusPill =
-    r.status === "pending"
-      ? iAnswer
-        ? { label: "Needs your reply", tone: "info", icon: "inbox" }
-        : { label: `Waiting for ${nameOf(names, r.recipientId)}`, tone: "warn", icon: "clock" }
-      : r.status === "accepted"
-        ? { label: "Accepted", tone: "success", icon: "done" }
-        : r.status === "declined"
-          ? { label: "Declined", tone: "neutral", icon: "minus" }
-          : { label: "Cancelled", tone: "neutral", icon: "x" };
+  const pill = statusPill(r, iAnswer, names);
 
   const has = (who: string) => (who === "You" ? "You now have" : `${who} now has`);
   const outcome =
@@ -80,12 +76,56 @@ export function describeRequest(r: SwapRequestView, me: string | null, names: Me
     pill,
     left: { label: giveLabel, chore: leadGives },
     right: { label: getLabel, chore: leadGets },
-    previewTitle:
-      r.status === "accepted"
-        ? "Effort before and after"
-        : iAnswer
-          ? "If you accept"
-          : `If ${nameOf(names, r.recipientId)} accepts`,
+    previewTitle: previewTitle(r, iAnswer, names),
+    outcome,
+  };
+}
+
+function statusPill(r: SwapRequestView, iAnswer: boolean, names: MemberNames): StatusPill {
+  return r.status === "pending"
+    ? iAnswer
+      ? { label: "Needs your reply", tone: "info", icon: "inbox" }
+      : { label: `Waiting for ${nameOf(names, r.recipientId)}`, tone: "warn", icon: "clock" }
+    : r.status === "accepted"
+      ? { label: "Accepted", tone: "success", icon: "done" }
+      : r.status === "declined"
+        ? { label: "Declined", tone: "neutral", icon: "minus" }
+        : { label: "Cancelled", tone: "neutral", icon: "x" };
+}
+
+function previewTitle(r: SwapRequestView, iAnswer: boolean, names: MemberNames): string {
+  return r.status === "accepted"
+    ? "Effort before and after"
+    : iAnswer
+      ? "If you accept"
+      : `If ${nameOf(names, r.recipientId)} accepts`;
+}
+
+/** A Cover request: one Chore, which the recipient would take on with nothing in return. */
+function describeCover(r: SwapRequestView, me: string | null, names: MemberNames): RequestCard {
+  const iSent = r.senderId === me;
+  const iAnswer = r.recipientId === me;
+  const sender = iSent ? "You" : nameOf(names, r.senderId);
+  const recipient = iAnswer ? "You" : nameOf(names, r.recipientId);
+  const label =
+    r.status === "pending"
+      ? `${recipient} would take on`
+      : r.status === "accepted"
+        ? `${recipient} took on`
+        : `${recipient} would have taken on`;
+  const chore = r.offered.name;
+  const outcome =
+    r.status === "pending"
+      ? null
+      : r.status === "accepted"
+        ? `${iAnswer ? "You now have" : `${recipient} now has`} ${chore}.`
+        : `Nothing changed. ${sender} kept ${chore}.`;
+  return {
+    title: `${sender} asked ${iAnswer ? "you" : recipient} to cover`,
+    pill: statusPill(r, iAnswer, names),
+    left: { label, chore: r.offered },
+    right: null,
+    previewTitle: previewTitle(r, iAnswer, names),
     outcome,
   };
 }

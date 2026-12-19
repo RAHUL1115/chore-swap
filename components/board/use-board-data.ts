@@ -37,7 +37,7 @@ async function load(household: Pick<HouseholdSummary, "id" | "isDemo" | "timeZon
       .order("id"),
     supabase
       .from("swap_requests")
-      .select("id, sender_id, recipient_id, offered_chore_id, requested_chore_id")
+      .select("id, kind, sender_id, recipient_id, offered_chore_id, requested_chore_id")
       .eq("household_id", householdId)
       .eq("status", "pending"),
   ]);
@@ -57,6 +57,7 @@ async function load(household: Pick<HouseholdSummary, "id" | "isDemo" | "timeZon
     })),
     pendingRequests: requests.data.map((r) => ({
       id: r.id,
+      kind: r.kind === "cover" ? ("cover" as const) : ("swap" as const),
       senderId: r.sender_id,
       recipientId: r.recipient_id,
       offeredChoreId: r.offered_chore_id,

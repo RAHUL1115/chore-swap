@@ -20,7 +20,8 @@ export interface FactsRequest {
   senderId: string;
   recipientId: string;
   offered: { name: string };
-  requested: { name: string };
+  /** Empty for a Cover request. */
+  requested: { name: string } | null;
   status: TourRequest["status"];
 }
 
@@ -42,7 +43,8 @@ function slotOf(members: readonly FactsMember[], id: string | null): DemoSlot | 
 function asTourRequest(r: FactsRequest, members: readonly FactsMember[]): TourRequest | null {
   const from = slotOf(members, r.senderId);
   const to = slotOf(members, r.recipientId);
-  if (!from || !to) return null;
+  // The tour follows Swap requests only.
+  if (!from || !to || !r.requested) return null;
   return { from, to, offered: r.offered.name, requested: r.requested.name, status: r.status };
 }
 
