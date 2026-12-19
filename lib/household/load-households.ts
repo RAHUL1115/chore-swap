@@ -12,7 +12,7 @@ import type { HouseholdListing } from "@/lib/household/households";
 export async function loadHouseholds(client: SupabaseClient<Database>, now: Date): Promise<HouseholdListing[] | null> {
   const { data, error } = await client
     .from("households")
-    .select("id, name, is_demo, members(count), pending:invites(expires_at)")
+    .select("id, name, is_demo, archived_at, members(count), pending:invites(expires_at)")
     .is("members.left_at", null)
     .is("pending.used_at", null)
     .is("pending.cancelled_at", null)
@@ -23,6 +23,7 @@ export async function loadHouseholds(client: SupabaseClient<Database>, now: Date
     id: h.id,
     name: h.name,
     isDemo: h.is_demo,
+    archived: h.archived_at !== null,
     memberCount: h.members[0]?.count ?? 0,
     pendingInviteCount: h.pending.length,
   }));

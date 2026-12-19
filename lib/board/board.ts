@@ -16,6 +16,8 @@ export interface BoardMember {
   id: string;
   displayName: string;
   colour: string;
+  /** No longer a Member: still named on their Chores, never offered as an Assignee. */
+  former?: boolean;
 }
 
 /** A pending Swap or Cover request: only its kind, who and which Chores matter to the board. */
@@ -152,12 +154,14 @@ export function buildBoard(input: BoardInput): Board {
     input.members.map((m) => ({ id: m.id, name: m.displayName })),
     input.weekStart,
   );
-  const workload = input.members.map((member) => ({ member, ...totals.byMember[member.id] }));
+  const workload = input.members
+    .filter((m) => !m.former || inWeek.some((c) => c.assigneeId === m.id))
+    .map((member) => ({ member, ...totals.byMember[member.id] }));
   const doneCount = inWeek.filter((c) => c.done).length;
   const shownCount = shown.length;
 
   let empty: Board["empty"] = null;
-  if (input.chores.length === 0 && !input.isDemo && input.members.length === 1) empty = "new-household";
+  if (input.chores.length === 0 && !input.isDemo && input.members.filter((m) => !m.former).length === 1) empty = "new-household";
   else if (inWeek.length === 0) empty = "empty-week";
   else if (shownCount === 0) empty = input.whose === "mine" && input.status !== "done" ? "mine-clear" : "no-match";
 

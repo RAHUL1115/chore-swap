@@ -29,6 +29,13 @@ const demo = [
 ];
 
 describe("lightest-load hint", () => {
+  it("never offers a Former Member, even with the lightest load", () => {
+    const withFormer = [...members, { id: "ex", displayName: "Ex", colour: "m5", former: true }];
+    const hint = assigneeHint({ chores: demo, members: withFormer, today: TODAY, dueDate: "2026-12-20", effort: 2 });
+    expect(hint.options.map((o) => o.member.id)).toEqual(["maya", "dev", "priya", "sam"]);
+    expect(hint.tip).toBe("Priya has the lightest load this week. This chore would bring Priya to 7 pts.");
+  });
+
   it("names the one lightest Member and what this Chore would bring them to (demo step 1)", () => {
     const hint = assigneeHint({ chores: demo, members, today: TODAY, dueDate: "2026-12-20", effort: 2 });
     expect(hint.tip).toBe("Priya has the lightest load this week. This chore would bring Priya to 7 pts.");

@@ -297,14 +297,14 @@ isOneToOne: false
                   ]
                 },"households": {
                   Row: {
-                    "created_at": string,"currency": string,"id": string,"is_demo": boolean,"name": string,"owner": string | null,"time_zone": string | null
+                    "archived_at": string | null,"created_at": string,"currency": string,"id": string,"is_demo": boolean,"name": string,"owner": string | null,"restorer_id": string | null,"time_zone": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"currency"?: string,"id"?: string,"is_demo"?: boolean,"name": string,"owner"?: string | null,"time_zone"?: string | null
+                    "archived_at"?: string | null,"created_at"?: string,"currency"?: string,"id"?: string,"is_demo"?: boolean,"name": string,"owner"?: string | null,"restorer_id"?: string | null,"time_zone"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"currency"?: string,"id"?: string,"is_demo"?: boolean,"name"?: string,"owner"?: string | null,"time_zone"?: string | null
+                    "archived_at"?: string | null,"created_at"?: string,"currency"?: string,"id"?: string,"is_demo"?: boolean,"name"?: string,"owner"?: string | null,"restorer_id"?: string | null,"time_zone"?: string | null
                   }
                   Relationships: [
                     
@@ -676,14 +676,23 @@ isOneToOne: false
 "invite_preview":
 { Args: { "p_token": string }; Returns: Json
                            },
+"leave_household":
+{ Args: { "p_actor": string }; Returns: Json
+                           },
 "mark_notifications_read":
 { Args: { "p_ids"?: (number)[] }; Returns: undefined
+                           },
+"propose_archive":
+{ Args: { "p_actor": string }; Returns: Json
                            },
 "propose_removal":
 { Args: { "p_actor": string,"p_reason": string,"p_subject": string }; Returns: Json
                            },
 "propose_time_zone":
 { Args: { "p_actor": string,"p_time_zone": string }; Returns: Json
+                           },
+"propose_restore":
+{ Args: { "p_actor": string }; Returns: Json
                            },
 "rename_household":
 { Args: { "p_actor": string,"p_name": string }; Returns: undefined
@@ -697,8 +706,14 @@ isOneToOne: false
 "reset_demo":
 { Args: { "p_household": string,"p_today": string }; Returns: undefined
                            },
+"restorable_households":
+{ Args: never; Returns: { "archived_at": string,"id": string,"name": string }[]
+                           },
 "restore_chore":
 { Args: { "p_actor": string,"p_chore": string }; Returns: undefined
+                           },
+"restore_household":
+{ Args: { "p_household": string }; Returns: string
                            },
 "set_done":
 { Args: { "p_actor": string,"p_chore": string,"p_done": boolean }; Returns: undefined

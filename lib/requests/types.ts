@@ -11,7 +11,15 @@ export interface SwapSnapshot {
 /** swap: two Chores change Assignees. cover: the recipient takes over the offered Chore. */
 export type RequestKind = "swap" | "cover";
 export type RequestStatus = "pending" | "accepted" | "declined" | "cancelled";
-export type CancelReason = "chore_edited" | "chore_completed" | "chore_deleted" | "sender_cancelled";
+export type CancelReason =
+  | "chore_edited"
+  | "chore_completed"
+  | "chore_deleted"
+  | "sender_cancelled"
+  /** The sender or recipient left or was removed. */
+  | "member_left"
+  /** The Household was archived. */
+  | "household_archived";
 
 /** One side's differences: `{field: {when_requested, now}}` as the database stores them. */
 export type ChangedSide = Record<string, { when_requested: unknown; now: unknown }>;
