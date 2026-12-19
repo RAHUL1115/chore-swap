@@ -32,7 +32,15 @@ export type ActivityKind =
   | "vote_invalidated"
   | "vote_withdrawn"
   | "time_zone_changed"
-  | "member_removed";
+  | "member_removed"
+  | "currency_set"
+  | "expense_added"
+  | "expense_edited"
+  | "expense_reversed"
+  | "expense_proposed"
+  | "expense_consent_given"
+  | "expense_consent_declined"
+  | "expense_proposal_withdrawn";
 
 /** One Activity log row as read from the database. */
 export interface ActivityRow {

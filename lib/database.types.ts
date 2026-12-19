@@ -89,16 +89,196 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"households": {
+                },"currencies": {
                   Row: {
-                    "created_at": string,"id": string,"is_demo": boolean,"name": string,"owner": string | null,"time_zone": string | null
+                    "code": string,"minor_digits": number,"symbol": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"is_demo"?: boolean,"name": string,"owner"?: string | null,"time_zone"?: string | null
+                    "code": string,"minor_digits": number,"symbol": string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"is_demo"?: boolean,"name"?: string,"owner"?: string | null,"time_zone"?: string | null
+                    "code"?: string,"minor_digits"?: number,"symbol"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"expense_consents": {
+                  Row: {
+                    "amount_minor": number,"decided_at": string | null,"decision": string | null,"household_id": string,"member_id": string,"proposal_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_minor": number,"decided_at"?: string | null,"decision"?: string | null,"household_id": string,"member_id": string,"proposal_id": string
+                  }
+                  Update: {
+                    "amount_minor"?: number,"decided_at"?: string | null,"decision"?: string | null,"household_id"?: string,"member_id"?: string,"proposal_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "expense_consents_member_fk"
+      columns: ["household_id","member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "expense_consents_proposal_fk"
+      columns: ["household_id","proposal_id"]
+isOneToOne: false
+      referencedRelation: "expense_proposals"
+      referencedColumns: ["household_id","id"]
+    }
+                  ]
+                },"expense_proposals": {
+                  Row: {
+                    "base_version": number | null,"created_at": string,"currency": string,"expense_id": string | null,"household_id": string,"id": string,"payer_id": string,"proposal": NonNullable<Json>,"reason": string | null,"resolved_at": string | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "base_version"?: number | null,"created_at"?: string,"currency": string,"expense_id"?: string | null,"household_id": string,"id"?: string,"payer_id": string,"proposal": NonNullable<Json>,"reason"?: string | null,"resolved_at"?: string | null,"status"?: string
+                  }
+                  Update: {
+                    "base_version"?: number | null,"created_at"?: string,"currency"?: string,"expense_id"?: string | null,"household_id"?: string,"id"?: string,"payer_id"?: string,"proposal"?: NonNullable<Json>,"reason"?: string | null,"resolved_at"?: string | null,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "expense_proposals_currency_fkey"
+      columns: ["currency"]
+isOneToOne: false
+      referencedRelation: "currencies"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "expense_proposals_expense_fk"
+      columns: ["household_id","expense_id"]
+isOneToOne: false
+      referencedRelation: "expenses"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "expense_proposals_expense_fk"
+      columns: ["household_id","expense_id"]
+isOneToOne: false
+      referencedRelation: "ledger_entries"
+      referencedColumns: ["household_id","source_id"]
+    },{
+      foreignKeyName: "expense_proposals_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "expense_proposals_payer_fk"
+      columns: ["household_id","payer_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    }
+                  ]
+                },"expense_revisions": {
+                  Row: {
+                    "actor_member_id": string,"created_at": string,"expense_id": string,"household_id": string,"id": number,"kind": string,"reason": string | null,"snapshot": NonNullable<Json>,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_member_id": string,"created_at"?: string,"expense_id": string,"household_id": string,"id"?: never,"kind": string,"reason"?: string | null,"snapshot": NonNullable<Json>,"version": number
+                  }
+                  Update: {
+                    "actor_member_id"?: string,"created_at"?: string,"expense_id"?: string,"household_id"?: string,"id"?: never,"kind"?: string,"reason"?: string | null,"snapshot"?: NonNullable<Json>,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "expense_revisions_actor_fk"
+      columns: ["household_id","actor_member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "expense_revisions_expense_fk"
+      columns: ["household_id","expense_id"]
+isOneToOne: false
+      referencedRelation: "expenses"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "expense_revisions_expense_fk"
+      columns: ["household_id","expense_id"]
+isOneToOne: false
+      referencedRelation: "ledger_entries"
+      referencedColumns: ["household_id","source_id"]
+    }
+                  ]
+                },"expense_shares": {
+                  Row: {
+                    "amount_minor": number,"expense_id": string,"household_id": string,"member_id": string,"position": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_minor": number,"expense_id": string,"household_id": string,"member_id": string,"position": number
+                  }
+                  Update: {
+                    "amount_minor"?: number,"expense_id"?: string,"household_id"?: string,"member_id"?: string,"position"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "expense_shares_expense_fk"
+      columns: ["household_id","expense_id"]
+isOneToOne: false
+      referencedRelation: "expenses"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "expense_shares_expense_fk"
+      columns: ["household_id","expense_id"]
+isOneToOne: false
+      referencedRelation: "ledger_entries"
+      referencedColumns: ["household_id","source_id"]
+    },{
+      foreignKeyName: "expense_shares_member_fk"
+      columns: ["household_id","member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    }
+                  ]
+                },"expenses": {
+                  Row: {
+                    "category": string,"created_at": string,"currency": string,"description": string,"household_id": string,"id": string,"payer_id": string,"reversal_reason": string | null,"reversed_at": string | null,"spent_on": string,"split": string,"total_minor": number,"updated_at": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category": string,"created_at"?: string,"currency": string,"description": string,"household_id": string,"id"?: string,"payer_id": string,"reversal_reason"?: string | null,"reversed_at"?: string | null,"spent_on": string,"split": string,"total_minor": number,"updated_at"?: string,"version"?: number
+                  }
+                  Update: {
+                    "category"?: string,"created_at"?: string,"currency"?: string,"description"?: string,"household_id"?: string,"id"?: string,"payer_id"?: string,"reversal_reason"?: string | null,"reversed_at"?: string | null,"spent_on"?: string,"split"?: string,"total_minor"?: number,"updated_at"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "expenses_currency_fkey"
+      columns: ["currency"]
+isOneToOne: false
+      referencedRelation: "currencies"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "expenses_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "expenses_payer_fk"
+      columns: ["household_id","payer_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    }
+                  ]
+                },"households": {
+                  Row: {
+                    "created_at": string,"currency": string,"id": string,"is_demo": boolean,"name": string,"owner": string | null,"time_zone": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"currency"?: string,"id"?: string,"is_demo"?: boolean,"name": string,"owner"?: string | null,"time_zone"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"currency"?: string,"id"?: string,"is_demo"?: boolean,"name"?: string,"owner"?: string | null,"time_zone"?: string | null
                   }
                   Relationships: [
                     
@@ -298,9 +478,53 @@ isOneToOne: false
                 }
           }
           Views: {
-            [_ in never]: never
+            "ledger_entries": {
+                  Row: {
+                    "amount_minor": number,"creditor_id": string,"currency": string,"debtor_id": string,"disputed": boolean | null,"household_id": string,"occurred_on": string,"source": string | null,"source_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "expenses_currency_fkey"
+      columns: ["currency"]
+isOneToOne: false
+      referencedRelation: "currencies"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "expenses_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "expenses_payer_fk"
+      columns: ["household_id","creditor_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    }
+                  ]
+                }
           }
           Functions: {
+"set_household_currency":
+{ Args: { "p_actor": string,"p_currency": string }; Returns: undefined
+                           },
+"record_expense":
+{ Args: { "p_actor": string,"p_amounts"?: (number)[],"p_category": string,"p_description": string,"p_participants": (string)[],"p_spent_on": string,"p_split": string,"p_today": string,"p_total": number }; Returns: Json
+                           },
+"edit_expense":
+{ Args: { "p_actor": string,"p_amounts": (number)[],"p_category": string,"p_description": string,"p_expense": string,"p_participants": (string)[],"p_reason": string,"p_spent_on": string,"p_split": string,"p_today": string,"p_total": number,"p_version": number }; Returns: Json
+                           },
+"reverse_expense":
+{ Args: { "p_actor": string,"p_expense": string,"p_reason": string,"p_version": number }; Returns: undefined
+                           },
+"respond_expense_proposal":
+{ Args: { "p_accept": boolean,"p_actor": string,"p_proposal": string }; Returns: Json
+                           },
+"withdraw_expense_proposal":
+{ Args: { "p_actor": string,"p_proposal": string }; Returns: undefined
+                           },
             "accept_cover":
 { Args: { "p_actor": string,"p_request": string }; Returns: Json
                            },
