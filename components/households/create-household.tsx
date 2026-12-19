@@ -7,6 +7,7 @@ import { householdPath, SIGN_IN_PATH } from "@/lib/auth/routes";
 import { hasErrorCode } from "@/lib/errors/codes";
 import { householdActionError } from "@/lib/household/errors";
 import { checkHouseholdName } from "@/lib/household/households";
+import { browserTimeZone } from "@/lib/household/today";
 import { Field, FormAlert } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icons";
 import { button } from "@/components/ui/styles";
@@ -30,7 +31,12 @@ export function CreateHousehold() {
     }
     setNameError(undefined);
     setBusy(true);
-    const { data, error } = await createClient().rpc("create_household", { p_name: checked.name });
+    // The Household's calendar starts in its creator's time zone (UTC if the browser can't say).
+    const timeZone = browserTimeZone();
+    const { data, error } = await createClient().rpc(
+      "create_household",
+      timeZone ? { p_name: checked.name, p_time_zone: timeZone } : { p_name: checked.name },
+    );
     if (error || !data) {
       setBusy(false);
       if (hasErrorCode(error, "not_allowed")) return router.replace(SIGN_IN_PATH);

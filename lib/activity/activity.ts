@@ -19,7 +19,8 @@ export type ActivityKind =
   | "invite_created"
   | "invite_cancelled"
   | "member_joined"
-  | "member_rejoined";
+  | "member_rejoined"
+  | "time_zone_set";
 
 /** One Activity log row as read from the database. */
 export interface ActivityRow {

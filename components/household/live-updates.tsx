@@ -36,8 +36,8 @@ let subscriptionCount = 0;
 
 /**
  * Live updates for one Household: a single Realtime subscription on chores,
- * swap requests, activity and members, filtered to the Household. Any change
- * re-fetches every screen that registered with `useLiveRefetch`. Also
+ * swap requests, activity, members and the Household's own row, filtered to
+ * the Household. Any change re-fetches every screen that registered with `useLiveRefetch`. Also
  * re-fetches after subscribing, after reconnecting and when the window
  * regains focus, and shows a connection-lost message with Retry. If the
  * channel can't be signed in, it says the connection is lost and tries again
@@ -96,6 +96,15 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
         .on("postgres_changes", { event: "*", schema: "public", table: "activity", filter }, scheduleRefetch)
         // Each Member reads only the Invites they created, so they get only those.
         .on("postgres_changes", { event: "*", schema: "public", table: "invites", filter }, scheduleRefetch)
+        // The Household's own row (its time zone) also comes from the frame.
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "households", filter: `id=eq.${householdId}` },
+          () => {
+            router.refresh();
+            scheduleRefetch();
+          },
+        )
         .on("postgres_changes", { event: "*", schema: "public", table: "members", filter }, () => {
           // The Member list comes from the server-rendered frame.
           router.refresh();

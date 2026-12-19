@@ -9,6 +9,13 @@ describe("householdActionError", () => {
     expect(householdActionError({ message: "invalid_email" })).toBe("Enter a valid email address.");
   });
 
+  it("explains the codes set_household_time_zone raises", () => {
+    expect(householdActionError({ message: "invalid_time_zone" })).toBe("Choose a time zone from the list.");
+    expect(householdActionError({ message: "time_zone_already_set" })).toBe(
+      "Someone has already chosen this Household's time zone.",
+    );
+  });
+
   it("falls back for anything else", () => {
     expect(householdActionError({ message: "Failed to fetch" })).toBe(SAVE_FAILED);
   });
