@@ -89,7 +89,9 @@ async function record(client: SupabaseClient, actor: string, input: ExpenseInput
 }
 
 function editArgs(actor: string, expense: string, version: number, input: ExpenseInput, reason: string) {
-  const { p_actor, p_today, ...rest } = recordArgs(actor, input);
+  // A correction keeps the expense's own currency: no p_currency.
+  const { p_actor, p_today, p_currency: _currency, ...rest } = recordArgs(actor, input);
+  void _currency;
   return { p_actor, p_expense: expense, p_version: version, ...rest, p_today, p_reason: reason };
 }
 

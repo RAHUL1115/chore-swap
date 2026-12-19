@@ -264,7 +264,7 @@ Migration `20261219231026_demo_practice.sql`. Story 31: the Demo household lets 
 
 ## Spec 4 decisions: review fixes (20 Dec 2026)
 
-Migration `20261219233318_spec4_review_fixes.sql`, after the Spec 4 review (Codex and the Standards and Spec reviews). Tests: `tests/db/spec4-review.integration.test.ts`.
+Migrations `20261219233318_spec4_review_fixes.sql` and `20261219234746_time_zone_vote_archived_first.sql` (an archived Household answers `household_archived` before `time_zone_not_set`), after the Spec 4 review (Codex and the Standards and Spec reviews). Tests: `tests/db/spec4-review.integration.test.ts`.
 
 - **Consent and departure**: a trigger on `members.left_at` marks every pending expense proposal that includes the leaver as a participant `stale` (the Payer's own are still `withdrawn` by `end_membership`). Rejoining never revives one, so nobody inherits a debt they didn't agree to after coming back.
 - **Corrections keep Former Members' Shares**: `edit_expense` uses `private.build_shares(..., p_expense)`: a Former Member who already has a Share in that expense may stay, at the same Share or lower; raising it is `former_share_raised`, adding a Former Member anew stays `invalid_participant`. New expenses take current Members only. `respond_expense_proposal` treats such a kept Share as fine. Nothing is forgiven or reassigned automatically.
