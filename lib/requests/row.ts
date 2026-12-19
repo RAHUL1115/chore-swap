@@ -3,19 +3,21 @@ import type { Json, Tables } from "@/lib/database.types";
 import type {
   CancelReason,
   ChangedFields,
+  RequestKind,
   RequestStatus,
   SwapRequestView,
   SwapSnapshot,
   SwapTotals,
 } from "./types";
 
-/** The swap_requests columns the screens read. */
+/** The swap_requests columns the screens read (Swap and Cover requests). */
 export const REQUEST_COLUMNS =
-  "id, sender_id, recipient_id, offered_chore_id, requested_chore_id, offered_snapshot, requested_snapshot, note, status, cancel_reason, changed_fields, totals, created_at, resolved_at, resolved_by";
+  "id, kind, sender_id, recipient_id, offered_chore_id, requested_chore_id, offered_snapshot, requested_snapshot, note, status, cancel_reason, changed_fields, totals, created_at, resolved_at, resolved_by";
 
 export type RequestRow = Pick<
   Tables<"swap_requests">,
   | "id"
+  | "kind"
   | "sender_id"
   | "recipient_id"
   | "offered_chore_id"
@@ -41,12 +43,13 @@ function snapshot(json: Json): SwapSnapshot {
 export function requestFromRow(row: RequestRow): SwapRequestView {
   return {
     id: row.id,
+    kind: row.kind as RequestKind,
     senderId: row.sender_id,
     recipientId: row.recipient_id,
     offeredChoreId: row.offered_chore_id,
     requestedChoreId: row.requested_chore_id,
     offered: snapshot(row.offered_snapshot),
-    requested: snapshot(row.requested_snapshot),
+    requested: row.requested_snapshot === null ? null : snapshot(row.requested_snapshot),
     note: row.note,
     status: row.status as RequestStatus,
     cancelReason: row.cancel_reason as CancelReason | null,
