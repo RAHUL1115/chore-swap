@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expenseActionError, formatMoney, parseAmount, sharePreview } from "@/lib/money";
+import { expenseActionError, formatMoney, parseAmount, settlementActionError, sharePreview } from "@/lib/money";
 
 describe("money in minor units", () => {
   it("shows amounts with the currency's symbol and decimals", () => {
@@ -62,5 +62,17 @@ describe("expense errors", () => {
     expect(expenseActionError({ message: "stale_expense" })).toMatch(/changed/i);
     expect(expenseActionError({ message: "currency_locked" })).toMatch(/currency/i);
     expect(expenseActionError({ message: "something new" })).toMatch(/couldn't save/i);
+  });
+});
+
+describe("repayment and Dispute errors", () => {
+  it("explains each refusal in words", () => {
+    expect(settlementActionError({ message: "exceeds_balance" })).toMatch(/more than/i);
+    expect(settlementActionError({ message: "duplicate_repayment" })).toMatch(/already/i);
+    expect(settlementActionError({ message: "not_recipient" })).toMatch(/recipient|only/i);
+    expect(settlementActionError({ message: "reminded_recently" })).toMatch(/tomorrow|day/i);
+    expect(settlementActionError({ message: "already_disputed" })).toMatch(/already/i);
+    expect(settlementActionError({ message: "not_disputer" })).toMatch(/only/i);
+    expect(settlementActionError({ message: "something new" })).toMatch(/couldn't save/i);
   });
 });
