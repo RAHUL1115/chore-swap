@@ -47,7 +47,7 @@ export function CoverFlow({
   onSent: (sent: SentCover) => void;
 }) {
   const { household, members, member } = useActingMember();
-  const { data, refetch } = useBoardData(household.id, 0);
+  const { data, refetch } = useBoardData(household, 0);
   const [activeIds, setActiveIds] = useState<string[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const me = member?.id ?? null;

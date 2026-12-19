@@ -654,6 +654,7 @@ isOneToOne: false
                            },
 "create_household":
 { Args: { "p_name": string }; Returns: string
+                           } | { Args: { "p_name": string,"p_time_zone": string }; Returns: string
                            },
 "create_invite":
 { Args: { "p_actor": string,"p_email": string }; Returns: Json
@@ -672,6 +673,9 @@ isOneToOne: false
                            },
 "edit_chore":
 { Args: { "p_actor": string,"p_chore": string,"p_due_date": string,"p_effort": number,"p_name": string,"p_notes": string,"p_room": string,"p_today": string }; Returns: undefined
+                           },
+"household_today":
+{ Args: { "p_at"?: string,"p_household": string }; Returns: string
                            },
 "invite_preview":
 { Args: { "p_token": string }; Returns: Json
@@ -702,6 +706,9 @@ isOneToOne: false
                            },
 "set_done":
 { Args: { "p_actor": string,"p_chore": string,"p_done": boolean }; Returns: undefined
+                           },
+"set_household_time_zone":
+{ Args: { "p_actor": string,"p_time_zone": string }; Returns: undefined
                            },
 "withdraw_proposal":
 { Args: { "p_actor": string,"p_proposal": string }; Returns: undefined

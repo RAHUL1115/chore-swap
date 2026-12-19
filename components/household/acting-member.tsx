@@ -10,6 +10,8 @@ export interface HouseholdSummary {
   id: string;
   name: string;
   isDemo: boolean;
+  /** The shared IANA time zone of a real Household's calendar; null until chosen (UTC meanwhile). */
+  timeZone: string | null;
 }
 
 export interface ActingMemberValue {

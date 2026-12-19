@@ -34,7 +34,7 @@ export function SwapFlow({
   onSent: (sent: SentSwap) => void;
 }) {
   const { household, members, member } = useActingMember();
-  const { data, refetch } = useBoardData(household.id, 0);
+  const { data, refetch } = useBoardData(household, 0);
   const me = member?.id ?? null;
   const startsMine = start.assigneeId === me;
 
