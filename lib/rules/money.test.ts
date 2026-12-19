@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { equalSplit, memberNets, pairBalances } from "@/lib/rules";
+import { equalSplit, memberNets, pairBalances, repayable, type LedgerEntry } from "@/lib/rules";
 
 describe("equal split", () => {
   it("gives the remainder one minor unit at a time to the first participants: ₹100 among three is 33.34, 33.33, 33.33", () => {
@@ -54,5 +54,54 @@ describe("pair balances", () => {
     );
     expect(nets).toEqual({ rahul: 6542, maya: -3334, priya: -3208 });
     expect(Object.values(nets).reduce((a, b) => a + b, 0)).toBe(0);
+  });
+});
+
+describe("repayments", () => {
+  const item = (sourceId: string, debtorId: string, creditorId: string, amount: number, extra: Partial<LedgerEntry> = {}) => ({
+    source: "expense",
+    sourceId,
+    debtorId,
+    creditorId,
+    amount,
+    occurredOn: "2026-12-01",
+    disputed: false,
+    ...extra,
+  });
+
+  it("counts a confirmed Settlement once, the other way, so a partial repayment leaves the rest owed", () => {
+    const balances = pairBalances([
+      item("rent", "maya", "rahul", 10000),
+      item("repaid", "rahul", "maya", 4000, { source: "settlement" }),
+    ]);
+    expect(balances).toMatchObject([{ debtorId: "maya", creditorId: "rahul", amount: 6000 }]);
+  });
+
+  it("shows a credit when a confirmed Settlement is more than what is now owed", () => {
+    const balances = pairBalances([
+      item("rent", "maya", "rahul", 6000),
+      item("repaid", "rahul", "maya", 10000, { source: "settlement" }),
+    ]);
+    expect(balances).toMatchObject([{ debtorId: "rahul", creditorId: "maya", amount: 4000 }]);
+    expect(Object.values(memberNets(balances)).reduce((a, b) => a + b, 0)).toBe(0);
+  });
+
+  it("suggests repaying the actionable debt less pending repayments, never a disputed amount or a credit", () => {
+    const balances = pairBalances([
+      item("rent", "maya", "rahul", 10000),
+      item("pizza", "maya", "rahul", 1500, { disputed: true }),
+      item("taxi", "sam", "rahul", 500),
+      item("repaid", "sam", "maya", 900, { source: "settlement" }),
+    ]);
+    const pending = [
+      { payerId: "maya", recipientId: "rahul", amount: 2500 },
+      { payerId: "sam", recipientId: "rahul", amount: 100 },
+    ];
+    expect(repayable(balances, pending, "maya", "rahul")).toBe(7500);
+    expect(repayable(balances, pending, "sam", "rahul")).toBe(400);
+    expect(repayable(balances, pending, "rahul", "maya")).toBe(0);
+    // Maya repaid Sam 900 he wasn't owed: a credit he can pay back.
+    expect(repayable(balances, pending, "sam", "maya")).toBe(900);
+    expect(repayable(balances, pending, "maya", "sam")).toBe(0);
   });
 });

@@ -144,3 +144,30 @@ const EXPENSE_ERRORS: Record<string, string> = {
 
 /** A readable reason an expense action failed. */
 export const expenseActionError = byErrorCode(EXPENSE_ERRORS, SAVE_FAILED);
+
+/** The fixed codes the repayment and Dispute functions raise. */
+const SETTLEMENT_ERRORS: Record<string, string> = {
+  invalid_amount: "Enter an amount above zero.",
+  invalid_recipient: "Pick another Member of this Household.",
+  invalid_note: "Keep the note to 200 characters.",
+  exceeds_balance:
+    "That's more than you owe them now, counting repayments still waiting for confirmation. Disputed expenses don't count.",
+  duplicate_repayment: "You've already recorded a repayment of that amount to them. Wait for them to confirm it.",
+  repayment_not_found: "This repayment no longer exists.",
+  not_recipient: "Only the Member who received the money can confirm or reject it.",
+  not_payer: "Only the Member concerned can do this.",
+  reminded_recently: "You've already sent a reminder today. Try again tomorrow.",
+  expense_not_found: "This expense no longer exists.",
+  expense_reversed: "This expense has been reversed, so there's nothing to dispute.",
+  not_participant: "Only a Member with a Share in this expense, other than its Payer, can dispute it.",
+  already_disputed: "You've already disputed this expense.",
+  reason_required: "Say why, in up to 200 characters.",
+  response_required: "Write a response, in up to 200 characters.",
+  dispute_not_found: "This Dispute no longer exists.",
+  dispute_closed: "This Dispute is already closed.",
+  not_disputer: "Only the Member who opened the Dispute can close it.",
+  not_allowed: NOT_ALLOWED,
+};
+
+/** A readable reason a repayment or Dispute action failed. */
+export const settlementActionError = byErrorCode(SETTLEMENT_ERRORS, SAVE_FAILED);

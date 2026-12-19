@@ -12,8 +12,9 @@ import { useToast } from "@/components/ui/toast";
 import { shortDate } from "@/lib/board/weeks";
 import { categoryLabel, CURRENCIES, expenseActionError, formatMoney, isCurrency } from "@/lib/money";
 import type { ExpenseView, MoneyData, ProposalView } from "@/lib/money/load";
-import { memberNets, pairBalances, type PairBalance } from "@/lib/rules";
+import { memberNets, pairBalances, repayable, type PairBalance } from "@/lib/rules";
 import { ExpenseForm, type SaveOutcome } from "./expense-form";
+import { ExpenseDisputes, RepaymentPanel, Repayments } from "./settle-up";
 import { useMoneyData } from "./use-money-data";
 
 
@@ -21,7 +22,9 @@ import { useMoneyData } from "./use-money-data";
  * Money: the Household's Shared expenses and who owes whom. Every current
  * Member sees every expense, including ones from before they joined, but owes
  * only Shares they were given (or agreed to). Only the Payer corrects or
- * reverses an expense.
+ * reverses an expense. A debtor records repayments, which count once the
+ * recipient confirms them; a participant can dispute an expense, keeping it
+ * out of balances until they say it's resolved.
  */
 export function MoneyScreen() {
   const { household, members, member, dataVersion } = useActingMember();
@@ -30,6 +33,7 @@ export function MoneyScreen() {
   const [form, setForm] = useState<{ editing: ExpenseView | null } | null>(null);
   const [reversing, setReversing] = useState<ExpenseView | null>(null);
   const [busyProposal, setBusyProposal] = useState<string | null>(null);
+  const [repaying, setRepaying] = useState<{ recipientId: string; recipientName: string; suggested: number } | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const me = member?.id ?? null;
 
@@ -126,7 +130,13 @@ export function MoneyScreen() {
             </p>
           )}
           <Proposals data={data} me={me} name={name} busy={busyProposal} onAnswer={answer} onWithdraw={withdraw} />
-          <Balances data={data} me={me} name={name} />
+          <Balances
+            data={data}
+            me={me}
+            name={name}
+            onRepay={(recipientId, suggested) => setRepaying({ recipientId, recipientName: name(recipientId), suggested })}
+          />
+          <Repayments data={data} me={me} name={name} onChanged={() => void refetch()} />
           <Expenses
             data={data}
             me={me}
@@ -134,6 +144,7 @@ export function MoneyScreen() {
             colourOf={(id) => names.get(id)?.colour ?? "m0"}
             onEdit={(expense) => setForm({ editing: expense })}
             onReverse={setReversing}
+            onChanged={() => void refetch()}
           />
           {me && <Currency data={data} actorId={me} onChanged={() => void refetch()} />}
         </>
@@ -148,6 +159,20 @@ export function MoneyScreen() {
           editing={form?.editing ?? null}
           onClose={() => setForm(null)}
           onSaved={saved}
+        />
+      )}
+      {me && data && (
+        <RepaymentPanel
+          target={repaying}
+          actorId={me}
+          currency={data.currency}
+          onClose={() => setRepaying(null)}
+          onRecorded={() => {
+            const to = repaying?.recipientName ?? "them";
+            setRepaying(null);
+            showToast({ text: `Repayment recorded. It counts once ${to} confirms it.` });
+            void refetch();
+          }}
         />
       )}
       {me && (
@@ -240,7 +265,17 @@ function Proposals({
   );
 }
 
-function Balances({ data, me, name }: { data: MoneyData; me: string | null; name: (id: string) => string }) {
+function Balances({
+  data,
+  me,
+  name,
+  onRepay,
+}: {
+  data: MoneyData;
+  me: string | null;
+  name: (id: string) => string;
+  onRepay: (recipientId: string, suggested: number) => void;
+}) {
   const balances = useMemo(() => pairBalances(data.ledger), [data.ledger]);
   const mine = balances.filter((b) => b.debtorId === me || b.creditorId === me);
   const others = balances.filter((b) => b.debtorId !== me && b.creditorId !== me);
@@ -263,7 +298,15 @@ function Balances({ data, me, name }: { data: MoneyData; me: string | null; name
       ) : (
         <ul className="flex flex-col gap-2">
           {[...mine, ...others].map((b) => (
-            <BalanceRow key={`${b.debtorId}|${b.creditorId}`} balance={b} data={data} me={me} name={name} />
+            <BalanceRow
+              key={`${b.debtorId}|${b.creditorId}`}
+              balance={b}
+              data={data}
+              me={me}
+              name={name}
+              repayableNow={b.debtorId === me ? repayable(balances, data.pending, me, b.creditorId) : 0}
+              onRepay={() => onRepay(b.creditorId, repayable(balances, data.pending, me!, b.creditorId))}
+            />
           ))}
         </ul>
       )}
@@ -276,11 +319,16 @@ function BalanceRow({
   data,
   me,
   name,
+  repayableNow,
+  onRepay,
 }: {
   balance: PairBalance;
   data: MoneyData;
   me: string | null;
   name: (id: string) => string;
+  /** What the acting Member can still record repaying here (0: nothing, or not theirs to repay). */
+  repayableNow: number;
+  onRepay: () => void;
 }) {
   const money = (n: number) => formatMoney(n, data.currency);
   const who = (id: string) => (id === me ? "You" : name(id));
@@ -290,8 +338,24 @@ function BalanceRow({
       : balance.creditorId === me
         ? `${name(balance.debtorId)} owes you ${money(balance.amount)}`
         : `${name(balance.debtorId)} owes ${name(balance.creditorId)} ${money(balance.amount)}`;
+  const pendingHere = data.pending
+    .filter((p) => p.payerId === balance.debtorId && p.recipientId === balance.creditorId)
+    .reduce((sum, p) => sum + p.amount, 0);
   return (
     <li className="rounded-lg bg-surface inset-shadow-ring">
+      {(pendingHere > 0 || repayableNow > 0) && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2 text-sm">
+          <span className="flex-1 text-muted">
+            {pendingHere > 0 && `${money(pendingHere)} repaid, waiting for ${balance.creditorId === me ? "you" : name(balance.creditorId)} to confirm.`}
+          </span>
+          {repayableNow > 0 && (
+            <button type="button" className={button.primary} onClick={onRepay}>
+              <Icon name="wallet" />
+              Record repayment
+            </button>
+          )}
+        </div>
+      )}
       <details className="group">
         <summary className="flex min-h-13 cursor-pointer list-none items-center gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden">
           <span className="flex-1 font-semibold">{headline}</span>
@@ -304,6 +368,19 @@ function BalanceRow({
         <ul className="border-t border-line px-4 py-2 text-sm">
           {balance.items.map((item, i) => {
             const source = data.sources.get(item.sourceId);
+            if (item.source === "settlement") {
+              // Flows the other way: the creditor here is who repaid.
+              return (
+                <li key={`${item.sourceId}:${i}`} className="flex gap-3 py-1.5">
+                  <span className="min-w-0 flex-1">
+                    {source?.description ?? "Repayment"} <span className="text-muted">· {shortDate(item.occurredOn)}</span>
+                  </span>
+                  <span className="tabular-nums">
+                    {who(item.creditorId)} repaid {item.debtorId === me ? "you" : name(item.debtorId)} {money(item.amount)}
+                  </span>
+                </li>
+              );
+            }
             return (
               <li key={`${item.sourceId}:${i}`} className="flex gap-3 py-1.5">
                 <span className="min-w-0 flex-1">
@@ -331,6 +408,7 @@ function Expenses({
   colourOf,
   onEdit,
   onReverse,
+  onChanged,
 }: {
   data: MoneyData;
   me: string | null;
@@ -338,6 +416,7 @@ function Expenses({
   colourOf: (id: string) => string;
   onEdit: (e: ExpenseView) => void;
   onReverse: (e: ExpenseView) => void;
+  onChanged: () => void;
 }) {
   return (
     <Section title="Expenses">
@@ -382,6 +461,13 @@ function Expenses({
                     ))}
                   </ul>
                 </details>
+                <ExpenseDisputes
+                  expense={e}
+                  disputes={data.disputes.filter((d) => d.expenseId === e.id)}
+                  me={me}
+                  name={name}
+                  onChanged={onChanged}
+                />
                 {e.payerId === me && !reversed && (
                   <div className="flex gap-2">
                     <button type="button" className={button.ghost} onClick={() => onEdit(e)}>

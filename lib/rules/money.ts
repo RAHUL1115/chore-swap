@@ -94,3 +94,29 @@ export function memberNets(balances: readonly PairBalance[]): Record<string, num
   }
   return nets;
 }
+
+/** A repayment the recipient hasn't confirmed or rejected yet. */
+export interface PendingRepayment {
+  payerId: string;
+  recipientId: string;
+  amount: number;
+}
+
+/**
+ * The most `payerId` can claim to have repaid `recipientId` now: what they
+ * actionably owe (disputed items left out) less the repayments to them still
+ * pending. Zero when nothing is owed that way. The database's
+ * `record_repayment` refuses anything more (`exceeds_balance`).
+ */
+export function repayable(
+  balances: readonly PairBalance[],
+  pending: readonly PendingRepayment[],
+  payerId: string,
+  recipientId: string,
+): number {
+  const owed = balances.find((b) => b.debtorId === payerId && b.creditorId === recipientId)?.amount ?? 0;
+  const claimed = pending
+    .filter((p) => p.payerId === payerId && p.recipientId === recipientId)
+    .reduce((sum, p) => sum + p.amount, 0);
+  return Math.max(0, owed - claimed);
+}

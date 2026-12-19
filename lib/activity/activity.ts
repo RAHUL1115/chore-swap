@@ -40,7 +40,16 @@ export type ActivityKind =
   | "expense_proposed"
   | "expense_consent_given"
   | "expense_consent_declined"
-  | "expense_proposal_withdrawn";
+  | "expense_proposal_withdrawn"
+  | "repayment_recorded"
+  | "repayment_confirmed"
+  | "repayment_rejected"
+  | "repayment_cancelled"
+  | "repayment_reminded"
+  | "dispute_opened"
+  | "dispute_responded"
+  | "dispute_resolved"
+  | "dispute_withdrawn";
 
 /** One Activity log row as read from the database. */
 export interface ActivityRow {

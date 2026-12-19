@@ -16,7 +16,7 @@ let subscriptionCount = 0;
 
 /**
  * The money screen's data, kept live on its own Realtime channel (expenses,
- * proposals and consents, filtered to the Household) so financial changes
+ * proposals, consents, repayments and Disputes, filtered to the Household) so financial changes
  * never re-fetch the board, and board changes never re-fetch this. Also
  * re-fetches when the window regains focus. Older responses never overwrite
  * newer ones; a failed re-fetch keeps the last good data.
@@ -58,6 +58,8 @@ export function useMoneyData(householdId: string, dataVersion: number) {
         .on("postgres_changes", { event: "*", schema: "public", table: "expenses", filter }, schedule)
         .on("postgres_changes", { event: "*", schema: "public", table: "expense_proposals", filter }, schedule)
         .on("postgres_changes", { event: "*", schema: "public", table: "expense_consents", filter }, schedule)
+        .on("postgres_changes", { event: "*", schema: "public", table: "settlements", filter }, schedule)
+        .on("postgres_changes", { event: "*", schema: "public", table: "disputes", filter }, schedule)
         .subscribe((status) => {
           if (active && status === "SUBSCRIBED") schedule();
         });
