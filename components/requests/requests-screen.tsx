@@ -39,7 +39,7 @@ const readHash = () => window.location.hash;
 
 export type CardAction = "accept" | "decline" | "cancel";
 
-/** Requests: Incoming, Sent, Between others and Past, with accept, decline and cancel. */
+/** Requests (Swap and Cover): Incoming, Sent, Between others and Past, with accept, decline and cancel. */
 export function RequestsScreen() {
   const { household, members, member } = useActingMember();
   const { status, data, needsReply, refetchRequests } = useRequests();
@@ -90,9 +90,10 @@ export function RequestsScreen() {
     });
     const supabase = createClient();
     const args = { p_actor: me, p_request: request.id };
+    const cover = request.kind === "cover";
 
     if (action === "accept") {
-      const { data: result, error } = await supabase.rpc("accept_swap", args);
+      const { data: result, error } = await supabase.rpc(cover ? "accept_cover" : "accept_swap", args);
       await refetchRequests();
       setBusy(null);
       if (error) {
@@ -109,7 +110,10 @@ export function RequestsScreen() {
       return focusAfter(from);
     }
 
-    const { error } = await supabase.rpc(action === "decline" ? "decline_swap" : "cancel_swap", args);
+    const { error } = await supabase.rpc(
+      action === "decline" ? (cover ? "decline_cover" : "decline_swap") : cover ? "cancel_cover" : "cancel_swap",
+      args,
+    );
     const fresh = await refetchRequests();
     setBusy(null);
     focusAfter(from);
@@ -120,7 +124,11 @@ export function RequestsScreen() {
     const now = fresh?.find((r) => r.id === request.id);
     const mine = now?.resolvedBy === me;
     if (action === "decline" && now?.status === "declined" && mine) {
-      showToast({ text: "Declined. Everyone keeps their own chores." });
+      showToast({
+        text: cover
+          ? `Declined. ${names[request.senderId] ?? "They"} keeps ${request.offered.name}.`
+          : "Declined. Everyone keeps their own chores.",
+      });
     } else if (action === "cancel" && now?.status === "cancelled" && now.cancelReason === "sender_cancelled" && mine) {
       showToast({ text: "Request cancelled. Nothing changed on the board." });
     } else if (now && now.status !== "pending") {
@@ -162,8 +170,8 @@ export function RequestsScreen() {
           )
         ) : data.requests.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-lg bg-surface px-6 py-10 text-center shadow-card">
-            <h2 className="text-xl font-bold">No swap requests yet</h2>
-            <p className="text-muted">Start one from a chore on the board.</p>
+            <h2 className="text-xl font-bold">No requests yet</h2>
+            <p className="text-muted">Propose a swap or ask for cover from a chore on the board.</p>
             <Link href={boardHref} className={`${button.secondary} mt-2`}>
               Back to board
             </Link>

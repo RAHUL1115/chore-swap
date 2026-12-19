@@ -14,7 +14,7 @@ import {
   type StatusPill,
   type SwapRequestView,
 } from "@/lib/requests";
-import { swapPreview, type RuleChore } from "@/lib/rules";
+import { coverPreview, swapPreview, type RuleChore } from "@/lib/rules";
 import { TOUR_HOOK, type TourHook } from "@/lib/tour";
 import type { CardAction } from "./requests-screen";
 import { formatWhen } from "./format-time";
@@ -26,7 +26,10 @@ const PILL_TONE: Record<StatusPill["tone"], string> = {
   neutral: "bg-subtle text-muted",
 };
 
-/** One Swap request: who asked whom, both Chores, the note, totals, outcome and the actions this Member may take. */
+/**
+ * One Swap or Cover request: who asked whom, its Chore(s), the note, totals,
+ * outcome and the actions this Member may take.
+ */
 export function RequestCard({
   request: r,
   me,
@@ -70,9 +73,16 @@ export function RequestCard({
       ];
     } else if (pending) {
       const offered = chores.find((c) => c.id === r.offeredChoreId);
-      const requested = chores.find((c) => c.id === r.requestedChoreId);
-      if (offered?.assigneeId && requested?.assigneeId) {
-        const p = swapPreview(chores, offered, requested);
+      const requested = r.requestedChoreId ? chores.find((c) => c.id === r.requestedChoreId) : undefined;
+      const p =
+        r.kind === "cover"
+          ? offered?.assigneeId
+            ? coverPreview(chores, offered, r.recipientId)
+            : null
+          : offered?.assigneeId && requested?.assigneeId
+            ? swapPreview(chores, offered, requested)
+            : null;
+      if (p) {
         totals = [
           { name: label(sender), colour: sender.colour, ...p.sender },
           { name: label(recipient), colour: recipient.colour, ...p.recipient },
@@ -117,11 +127,17 @@ export function RequestCard({
         </div>
       )}
 
-      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center" data-tour={TOUR_HOOK.requestTerms}>
-        <ChoreTile label={card.left.label} chore={card.left.chore} />
-        <SwapCircle className="max-sm:rotate-90" />
-        <ChoreTile label={card.right.label} chore={card.right.chore} />
-      </div>
+      {card.right ? (
+        <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center" data-tour={TOUR_HOOK.requestTerms}>
+          <ChoreTile label={card.left.label} chore={card.left.chore} />
+          <SwapCircle className="max-sm:rotate-90" />
+          <ChoreTile label={card.right.label} chore={card.right.chore} />
+        </div>
+      ) : (
+        <div className="flex">
+          <ChoreTile label={card.left.label} chore={card.left.chore} sub="Nothing in return" />
+        </div>
+      )}
 
       {r.note && (
         <p className="text-sm">
@@ -157,7 +173,7 @@ export function RequestCard({
             aria-disabled={busyBlock || undefined}
             onClick={(e) => !busyBlock && onAction("accept", e.currentTarget)}
           >
-            {busy === "accept" ? "Accepting…" : "Accept swap"}
+            {busy === "accept" ? "Accepting…" : r.kind === "cover" ? "Accept cover" : "Accept swap"}
           </button>
           <button
             type="button"

@@ -44,14 +44,19 @@ export interface BoardProps {
    * with the Chore to start from. While it's missing, no swap controls show.
    */
   onRequestSwap?: (chore: BoardChore, returnFocusTo: HTMLElement | null) => void;
-  /** Where a "Swap pending" / "Needs your reply" badge links (T8's Requests). */
+  /**
+   * The Cover request flow's entry point: called from the menu of one of the
+   * acting Member's unfinished Chores. While it's missing, no cover controls show.
+   */
+  onRequestCover?: (chore: BoardChore, returnFocusTo: HTMLElement | null) => void;
+  /** Where a "Swap pending" / "Cover pending" / "Needs your reply" badge links (Requests). */
   requestHref?: (requestId: string) => string;
   /** T8: a "Request a swap" control for the edit panel's "Who's doing it" box. */
   renderSwapEntry?: (chore: BoardChore) => ReactNode;
 }
 
 /** The board: the week's Chores by day, the Unassigned group and everyone's Weekly totals. */
-export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProps) {
+export function Board({ onRequestSwap, onRequestCover, requestHref, renderSwapEntry }: BoardProps) {
   const { household, members: householdMembers, member, dataVersion } = useActingMember();
   const { status, data, refetch } = useBoardData(household.id, dataVersion);
   const invites = useInvites();
@@ -191,6 +196,8 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
         return open({ kind: "delete", choreId: chore.id }, from);
       case "request-swap":
         return onRequestSwap?.(chore, from);
+      case "request-cover":
+        return onRequestCover?.(chore, from);
       case "toggle-done":
         // Completing a Chore in a pending request cancels it: say so first.
         if (!chore.done && row.badge) return open({ kind: "confirm-complete", choreId: chore.id }, from);
@@ -214,6 +221,7 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
     row,
     busy: busyChore === row.chore.id,
     canRequestSwap: Boolean(onRequestSwap),
+    canRequestCover: Boolean(onRequestCover),
     requestHref,
     tourHook: tourHooks[row.chore.id],
     onAction: (action: RowAction, from: HTMLElement | null) => onRowAction(row, action, from),

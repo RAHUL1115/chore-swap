@@ -124,6 +124,17 @@ Supersedes the Admin rules in "Spec 2 decisions" (ADR 0001). Migration `20261219
 - **Activity kinds** live in `public.activity_kinds` (foreign key from `activity.kind` and `notifications.kind`) instead of a check constraint. Add a kind with `insert into public.activity_kinds (kind) values ('…') on conflict do nothing;`.
 - **Notifications**: `public.notifications` (`household_id`, recipient `account_id`, `kind`, `summary`, optional `activity_id` and `data`, `created_at`, `read_at`). Each Account reads only its own, whatever its membership; nobody writes directly. Written by `private.notify(household, account, kind, summary, activity, data)` and `private.notify_members(household, kind, summary, activity, except_member, data)` (every active Member with an Account). `mark_notifications_read(p_ids bigint[] default null)` marks the caller's (all when null). In Realtime. Joins and rejoins notify the other active Members.
 
+## Spec 4 decisions: Cover requests (S4-T7, 19 Dec 2026)
+
+Migration `20261219173606_cover_requests.sql`. Rules mirrored in `lib/rules/cover.ts`.
+
+- **One table, two kinds.** A Cover request is a `swap_requests` row with `kind = 'cover'` (`'swap'` is the default for every earlier row). It has no requested Chore: `requested_chore_id` and `requested_snapshot` are null exactly when `kind = 'cover'` (check `swap_requests_kind_shape`). So both kinds share the one-pending-request rule (partial unique index on `offered_chore_id` plus the explicit check under the Household lock), `activity.request_id`, row-level security and the Realtime channel.
+- **`request_cover(p_actor, p_chore, p_recipient, p_note)`**: only the Chore's Assignee (`not_assignee`), for unfinished work (`chore_done`), of another (`same_member`) active Member of the Household (`invalid_recipient`, also for Former Members), for a Chore in no pending request of either kind (`chore_in_pending_request`), note up to 200 (`invalid_note`). Overdue Chores are allowed. `request_swap` refuses a Chore in a pending Cover request the same way.
+- **`accept_cover` / `decline_cover` / `cancel_cover(p_actor, p_request)`**: same shape and results as the Swap functions (`not_recipient`, `not_sender`; accept returns `accepted | stale | already_accepted | cancelled | declined`). Acceptance re-reads the Chore under the lock, changes only its Assignee and records `{sender, recipient}` Weekly totals. The Swap functions and the Cover functions each raise `request_not_found` for the other kind (`private.household_request_of`).
+- **Automatic cancellation** (`private.after_chore_change`) applies to both kinds with the existing rules: deletion, completion or a change to name, due date or Effort cancels; Room, notes and undo don't. A Cover request logs `cover_cancelled` ("Rahul's cover request was cancelled because Sam edited Bins: Bins").
+- **Activity kinds**: `cover_requested` ("Rahul asked Maya to cover Bins"), `cover_accepted` ("Maya accepted Rahul's cover request: Bins", changes `{assignee_id: {old, new}}`), `cover_declined`, `cover_cancelled`.
+- **Notifications** (`private.notify_member`, Account-backed active Members only, `data = {request_id}`): the recipient on a new request and on the sender's withdrawal; the sender on acceptance and decline; on automatic cancellation, the sender and recipient except whoever made the change. Swap requests still write none.
+
 ## Spec 4 decisions: shared expenses (S4-T8, 19 Dec 2026)
 
 Migrations `20261219173914_shared_expenses.sql`, `20261219174416_expense_member_fks_deferred.sql`.

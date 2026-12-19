@@ -23,7 +23,7 @@ function culprit(r: SwapRequestView): string | null {
   const has = (side: ChangedSide | undefined, keys: string[]) => side && keys.some((k) => k in side);
   const { keys } = automaticReason(r);
   if (has(fields.offered, keys)) return r.offered.name;
-  if (has(fields.requested, keys)) return r.requested.name;
+  if (r.requested && has(fields.requested, keys)) return r.requested.name;
   return null;
 }
 
@@ -67,5 +67,8 @@ export function changedFieldRows(
   names: MemberNames,
 ): ChangedRow[] {
   if (!fields) return [];
-  return [...sideRows(r.offered.name, fields.offered, names), ...sideRows(r.requested.name, fields.requested, names)];
+  return [
+    ...sideRows(r.offered.name, fields.offered, names),
+    ...(r.requested ? sideRows(r.requested.name, fields.requested, names) : []),
+  ];
 }
