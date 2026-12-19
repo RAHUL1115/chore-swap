@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { useLiveData, type LiveDataState } from "@/components/household/live-updates";
 import { createClient } from "@/lib/supabase/client";
 import { householdToday } from "@/lib/household/today";
+import { generateScheduledChores } from "@/lib/schedules";
 import type { HouseholdSummary } from "@/components/household/acting-member";
 import { boardWeeks, type BoardChore, type BoardPendingRequest } from "@/lib/board";
 import { addDays, type Effort, type IsoDate } from "@/lib/rules";
@@ -23,6 +24,8 @@ async function load(household: Pick<HouseholdSummary, "id" | "isDemo" | "timeZon
   const supabase = createClient();
   const today = householdToday(household);
   const { thisWeek, nextWeek } = boardWeeks(today);
+  // Weekly Schedules' Chores for This week and Next week, before reading them.
+  await generateScheduledChores(supabase, householdId, today);
   // Row-level security limits both reads to Households this person can see.
   const [chores, requests] = await Promise.all([
     supabase

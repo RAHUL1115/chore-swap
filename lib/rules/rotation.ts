@@ -30,6 +30,12 @@ export function occurrenceDates(startsOn: IsoDate, from: IsoDate, through: IsoDa
   return dates;
 }
 
+/** A weekly Schedule's next `count` occurrence dates after `after` (exclusive). */
+export function nextOccurrences(startsOn: IsoDate, after: IsoDate, count: number): IsoDate[] {
+  const from = addDays(after, 1);
+  return occurrenceDates(startsOn, from, addDays(from > startsOn ? from : startsOn, 7 * count)).slice(0, count);
+}
+
 function isAway(memberId: string, date: IsoDate, unavailable: readonly Unavailability[]): boolean {
   return unavailable.some((u) => u.memberId === memberId && u.startsOn <= date && date <= u.endsOn);
 }

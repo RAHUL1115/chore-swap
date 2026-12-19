@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useActingMember } from "@/components/household/acting-member";
@@ -250,6 +251,14 @@ export function Board({ onRequestSwap, onRequestCover, requestHref, renderSwapEn
                 {weekRange(week)}
                 {zoneLabel && <span className="whitespace-nowrap"> · {zoneLabel}</span>}
               </p>
+              {/* The phone's tab bar has no room for Schedules. */}
+              <Link
+                href={`/h/${household.id}/schedules`}
+                className="mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary md:hidden"
+              >
+                <Icon name="repeat" small />
+                Weekly schedules
+              </Link>
             </div>
             <div className="flex items-center gap-3">
               <div role="group" aria-label="Week" className="flex rounded-sm bg-subtle p-1">

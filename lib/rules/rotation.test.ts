@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { occurrenceDates, rotationTurns, type RotationSlot } from "./rotation";
+import { nextOccurrences, occurrenceDates, rotationTurns, type RotationSlot } from "./rotation";
 
 const ada: RotationSlot = { memberId: "ada", position: 1 };
 const ben: RotationSlot = { memberId: "ben", position: 2 };
@@ -17,6 +17,14 @@ describe("occurrenceDates", () => {
 
   it("skips dates before the start date inside the window", () => {
     expect(occurrenceDates("2026-12-30", "2026-12-21", "2027-01-03")).toEqual(["2026-12-30"]);
+  });
+});
+
+describe("nextOccurrences", () => {
+  it("lists the next dates strictly after a day, never before the start date", () => {
+    expect(nextOccurrences("2026-12-23", "2027-01-03", 3)).toEqual(["2027-01-06", "2027-01-13", "2027-01-20"]);
+    expect(nextOccurrences("2027-02-03", "2027-01-03", 2)).toEqual(["2027-02-03", "2027-02-10"]);
+    expect(nextOccurrences("2026-12-23", "2026-12-23", 1)).toEqual(["2026-12-30"]);
   });
 });
 

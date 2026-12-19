@@ -47,7 +47,7 @@ let subscriptionCount = 0;
 
 /**
  * Live updates for one Household: a single Realtime subscription on chores,
- * swap requests, activity, Invites, votes, notifications, members and the
+ * Schedules, swap requests, activity, Invites, votes, notifications, members and the
  * Household's own row, filtered to the Household. Any change
  * re-fetches every screen that registered with `useLiveRefetch`. Also
  * re-fetches after subscribing, after reconnecting and when the window
@@ -117,6 +117,10 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
             scheduleRefetch();
           },
         )
+        // Weekly Schedules, their Rotations and unavailable dates (the Schedules screen).
+        .on("postgres_changes", { event: "*", schema: "public", table: "schedules", filter }, scheduleRefetch)
+        .on("postgres_changes", { event: "*", schema: "public", table: "schedule_rotations", filter }, scheduleRefetch)
+        .on("postgres_changes", { event: "*", schema: "public", table: "unavailability", filter }, scheduleRefetch)
         // Votes and their ballots (the Household screen).
         .on("postgres_changes", { event: "*", schema: "public", table: "proposals", filter }, scheduleRefetch)
         .on("postgres_changes", { event: "*", schema: "public", table: "proposal_votes", filter }, scheduleRefetch)
