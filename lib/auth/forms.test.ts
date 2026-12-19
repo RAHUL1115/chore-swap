@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authErrorFor, checkNewPassword, checkSignIn, checkSignUp } from "./forms";
+import { authErrorFor, checkNewPassword, checkRecoveryRequest, checkSignIn, checkSignUp } from "./forms";
 
 describe("checkSignUp", () => {
   it("accepts an email, a display name and a password, trimming the name and email", () => {
@@ -124,5 +124,39 @@ describe("authErrorFor", () => {
     const fallback = { form: "Something went wrong. Check your connection and try again." };
     expect(authErrorFor("sign-up", "unexpected_failure")).toEqual(fallback);
     expect(authErrorFor("sign-in", undefined)).toEqual(fallback);
+  });
+});
+
+describe("checkRecoveryRequest", () => {
+  it("accepts an email address, trimmed", () => {
+    expect(checkRecoveryRequest({ email: "  ana@example.com " })).toEqual({
+      ok: true,
+      values: { email: "ana@example.com" },
+    });
+  });
+
+  it("asks for a well-formed email address", () => {
+    expect(checkRecoveryRequest({ email: "" })).toEqual({ ok: false, errors: { email: "Enter your email address." } });
+    expect(checkRecoveryRequest({ email: "ana" })).toEqual({
+      ok: false,
+      errors: { email: "Enter an email address like name@example.com." },
+    });
+  });
+});
+
+describe("authErrorFor: reset-password", () => {
+  it("offers a fresh link when the recovery session is gone", () => {
+    for (const code of ["session_not_found", "session_expired", "reauthentication_needed"]) {
+      expect(authErrorFor("reset-password", code)).toEqual({
+        form: "This recovery link has expired. Request a fresh link to choose a new password.",
+      });
+    }
+  });
+
+  it("keeps the password rules of Change password", () => {
+    expect(authErrorFor("reset-password", "same_password")).toEqual({
+      password: "Choose a password different from your current one.",
+    });
+    expect(authErrorFor("reset-password", "weak_password")).toEqual({ password: "Choose a stronger password." });
   });
 });

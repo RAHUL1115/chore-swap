@@ -48,3 +48,16 @@ describe("redirectFor: entry pages", () => {
     expect(redirectFor("/h", false)).toBe("/sign-in");
   });
 });
+
+describe("redirectFor: password recovery", () => {
+  it("lets a signed-out visitor request a link, open it and choose a new password", () => {
+    expect(redirectFor("/forgot-password", false)).toBeNull();
+    expect(redirectFor("/auth/recovery", false)).toBeNull();
+    expect(redirectFor("/reset-password", false)).toBeNull();
+  });
+
+  it("does not bounce a recovery session away from choosing a new password", () => {
+    expect(redirectFor("/auth/recovery", true)).toBeNull();
+    expect(redirectFor("/reset-password", true)).toBeNull();
+  });
+});
