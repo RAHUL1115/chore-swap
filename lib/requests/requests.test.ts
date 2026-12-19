@@ -172,6 +172,13 @@ describe("why a request was cancelled", () => {
     expect(cancelReasonText(withdrawn, "dev", names)).toBe("Maya cancelled this request.");
   });
 
+  it("says when a Member's departure or the Household's archiving closed it", () => {
+    const left = request({ id: "r", status: "cancelled", cancelReason: "member_left", resolvedBy: "dev" });
+    expect(cancelReasonText(left, "maya", names)).toBe("Cancelled automatically: Dev is no longer a Member.");
+    const archived = request({ id: "r", status: "cancelled", cancelReason: "household_archived", resolvedBy: null });
+    expect(cancelReasonText(archived, "maya", names)).toBe("Cancelled automatically: the Household was archived.");
+  });
+
   it("has nothing to say about requests that weren't cancelled", () => {
     expect(cancelReasonText(request({ id: "r", status: "declined" }), "maya", names)).toBeNull();
   });

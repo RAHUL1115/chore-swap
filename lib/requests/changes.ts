@@ -8,7 +8,10 @@ export interface ChangedRow {
 }
 
 /** Automatic cancellations: what happened to the Chore, and which recorded changes show it. */
-const CANCEL_REASONS: Record<Exclude<CancelReason, "sender_cancelled">, { verb: string; keys: string[] }> = {
+const CANCEL_REASONS: Record<
+  Exclude<CancelReason, "sender_cancelled" | "member_left" | "household_archived">,
+  { verb: string; keys: string[] }
+> = {
   chore_completed: { verb: "completed", keys: ["done"] },
   chore_deleted: { verb: "deleted", keys: ["deleted"] },
   chore_edited: { verb: "changed", keys: ["name", "due_date", "effort"] },
@@ -34,6 +37,12 @@ export function cancelReasonText(r: SwapRequestView, me: string | null, names: M
   if (r.cancelReason === "sender_cancelled") {
     return `${by === "you" ? "You" : by} cancelled this request.`;
   }
+  if (r.cancelReason === "member_left") {
+    return by === "you"
+      ? "Cancelled automatically: you left the Household."
+      : `Cancelled automatically: ${by === "someone" ? "a Member" : by} is no longer a Member.`;
+  }
+  if (r.cancelReason === "household_archived") return "Cancelled automatically: the Household was archived.";
   const { verb } = automaticReason(r);
   const chore = culprit(r) ?? "One of its chores";
   return `Cancelled automatically: ${chore} was ${verb} by ${by}.`;

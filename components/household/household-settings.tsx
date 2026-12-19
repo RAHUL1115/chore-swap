@@ -16,6 +16,8 @@ import {
   type ProposalVoteRow,
   type VoteView,
 } from "@/lib/household/votes";
+import { HOUSEHOLDS_PATH } from "@/lib/auth/routes";
+import { AlertDialog } from "@/components/ui/alert-dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { Field, FormAlert } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icons";
@@ -33,6 +35,8 @@ interface ActiveMember {
 interface SettingsData {
   name: string;
   timeZone: string | null;
+  /** When it was archived; null while active. */
+  archivedAt: string | null;
   members: ActiveMember[];
   proposals: ProposalRow[];
   ballots: ProposalVoteRow[];
@@ -58,7 +62,7 @@ export function HouseholdSettings() {
   const load = useCallback(async (): Promise<SettingsData> => {
     const supabase = createClient();
     const [householdRow, memberRows, proposalRows] = await Promise.all([
-      supabase.from("households").select("name, time_zone").eq("id", household.id).single(),
+      supabase.from("households").select("name, time_zone, archived_at").eq("id", household.id).single(),
       supabase
         .from("members")
         .select("id, display_name, colour")
@@ -84,6 +88,7 @@ export function HouseholdSettings() {
     return {
       name: householdRow.data.name,
       timeZone: householdRow.data.time_zone,
+      archivedAt: householdRow.data.archived_at,
       members: memberRows.data.map((m) => ({ id: m.id, displayName: m.display_name, colour: m.colour })),
       proposals: proposalRows.data,
       ballots: ballots.data ?? [],
@@ -126,15 +131,27 @@ export function HouseholdSettings() {
         </div>
       ) : (
         <div className="mt-6 flex flex-col gap-8">
+          {data.archivedAt && (
+            <p role="status" className="rounded-lg bg-subtle p-4 font-semibold">
+              This Household is archived. Its history stays; new work, Invites, expenses and other votes are paused
+              until everyone agrees to restore it.
+            </p>
+          )}
           <VotesSection votes={votes} data={data} actorId={actorId} onChanged={refetch} />
-          <RenameSection key={data.name} name={data.name} actorId={actorId} onChanged={refetch} />
-          <TimeZoneSection
-            timeZone={data.timeZone}
-            actorId={actorId}
-            hasOpenVote={votes.some((v) => v.kind === "time_zone" && v.status === "open")}
-            onChanged={refetch}
-          />
+          {!data.archivedAt && (
+            <>
+              <RenameSection key={data.name} name={data.name} actorId={actorId} onChanged={refetch} />
+              <TimeZoneSection
+                timeZone={data.timeZone}
+                actorId={actorId}
+                hasOpenVote={votes.some((v) => v.kind === "time_zone" && v.status === "open")}
+                onChanged={refetch}
+              />
+            </>
+          )}
           <MembersSection data={data} votes={votes} actorId={actorId} onChanged={refetch} />
+          <ArchiveSection data={data} votes={votes} actorId={actorId} onChanged={refetch} />
+          <LeaveSection householdName={data.name} memberCount={data.members.length} actorId={actorId} />
         </div>
       )}
     </main>
@@ -291,7 +308,7 @@ function MembersSection({
   onChanged: () => void;
 }) {
   const { show } = useToast();
-  const candidates = removalCandidates(data.members, actorId);
+  const candidates = data.archivedAt ? [] : removalCandidates(data.members, actorId);
   const [proposing, setProposing] = useState<string | null>(null);
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -324,7 +341,9 @@ function MembersSection({
   return (
     <Section title="Members">
       <p className="text-muted">
-        {candidates.length
+        {data.archivedAt
+          ? "Removal votes are paused while the Household is archived."
+          : candidates.length
           ? "Removing a Member needs a reason and a yes from more than half of the other Members. The Member concerned can't vote and is told."
           : "In a Household of two, neither Member can remove the other."}
       </p>
@@ -493,6 +512,137 @@ function VotesSection({
           </ul>
         </details>
       )}
+    </Section>
+  );
+}
+
+function ArchiveSection({
+  data,
+  votes,
+  actorId,
+  onChanged,
+}: {
+  data: SettingsData;
+  votes: VoteView[];
+  actorId: string;
+  onChanged: () => void;
+}) {
+  const router = useRouter();
+  const { show } = useToast();
+  const [error, setError] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  const kind = data.archivedAt ? "restore" : "archive";
+  const open = votes.some((v) => v.kind === kind && v.status === "open");
+  const sole = data.members.length === 1;
+
+  async function propose() {
+    setError(undefined);
+    setSaving(true);
+    const { data: result, error: failed } = await createClient().rpc(
+      kind === "archive" ? "propose_archive" : "propose_restore",
+      { p_actor: actorId },
+    );
+    setSaving(false);
+    if (failed) {
+      setError(voteActionError(failed));
+      return;
+    }
+    const passed = (result as { status: string }).status === "passed";
+    show({
+      text: passed
+        ? `${data.name} is ${kind === "archive" ? "archived" : "restored"}.`
+        : `Vote started on ${kind === "archive" ? "archiving" : "restoring"} ${data.name}.`,
+    });
+    onChanged();
+    if (passed) router.refresh();
+  }
+
+  return (
+    <Section title={data.archivedAt ? "Restore" : "Archive"}>
+      <p className="text-muted">
+        {data.archivedAt
+          ? "Restoring brings back new work, Invites and expenses, starting from the current week."
+          : "Archiving pauses the Household: its history stays, pending requests and Invites close, and nothing new can be added. Repayments and Disputes carry on."}{" "}
+        {sole ? "As the only Member, you decide alone." : "Every current Member has to vote yes."}
+      </p>
+      {error && <FormAlert>{error}</FormAlert>}
+      {open ? (
+        <p className="text-sm text-muted">A vote on this is open above.</p>
+      ) : (
+        <div>
+          <button type="button" className={button.secondary} disabled={saving} onClick={() => void propose()}>
+            <Icon name={data.archivedAt ? "undo" : "household"} />
+            {saving
+              ? "Starting…"
+              : data.archivedAt
+                ? sole
+                  ? "Restore the Household"
+                  : "Propose restoring"
+                : sole
+                  ? "Archive the Household"
+                  : "Propose archiving"}
+          </button>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function LeaveSection({ householdName, memberCount, actorId }: { householdName: string; memberCount: number; actorId: string }) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const last = memberCount === 1;
+
+  async function leave() {
+    setBusy(true);
+    setError(undefined);
+    const { error: failed } = await createClient().rpc("leave_household", { p_actor: actorId });
+    if (failed) {
+      setBusy(false);
+      setConfirming(false);
+      setError(voteActionError(failed));
+      return;
+    }
+    // This Account can no longer read the Household: leave its screens behind.
+    router.replace(HOUSEHOLDS_PATH);
+    router.refresh();
+  }
+
+  return (
+    <Section title="Leave">
+      <p className="text-muted">
+        You can leave at any time, even with money still owed either way. Your unfinished Chores go back to Unassigned,
+        your pending requests and Invites are cancelled, and your history stays.{" "}
+        {last
+          ? "You're the last Member, so the Household will be archived. Only you can restore it, from your Households."
+          : "A Member can invite you back later."}
+      </p>
+      {error && <FormAlert>{error}</FormAlert>}
+      <div>
+        <button
+          type="button"
+          className={`${button.ghost} text-danger hover:bg-danger-tint`}
+          onClick={() => setConfirming(true)}
+          disabled={busy}
+        >
+          Leave {householdName}
+        </button>
+      </div>
+      <AlertDialog
+        open={confirming}
+        title={`Leave ${householdName}?`}
+        cancelLabel="Stay"
+        confirmLabel={busy ? "Leaving…" : "Leave"}
+        busy={busy}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => void leave()}
+      >
+        {last
+          ? "You're the last Member: the Household will be archived, and only you can restore it."
+          : "You'll lose access right away. Unfinished Chores go back to Unassigned."}
+      </AlertDialog>
     </Section>
   );
 }

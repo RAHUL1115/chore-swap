@@ -12,6 +12,8 @@ export interface HouseholdSummary {
   isDemo: boolean;
   /** The shared IANA time zone of a real Household's calendar; null until chosen (UTC meanwhile). */
   timeZone: string | null;
+  /** When the Household was archived (paused); null while active. */
+  archivedAt?: string | null;
 }
 
 export interface ActingMemberValue {

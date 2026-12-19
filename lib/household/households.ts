@@ -10,6 +10,8 @@ export interface HouseholdListing {
   memberCount: number;
   /** The signed-in person's own Invites not yet used, cancelled or expired (nobody sees anyone else's). */
   pendingInviteCount: number;
+  /** Archived (paused) by vote or by its last departure. */
+  archived?: boolean;
 }
 
 /** One card on the Households page. */
@@ -19,6 +21,8 @@ export interface HouseholdCard {
   name: string;
   membersLabel: string;
   isDemo: boolean;
+  /** Archived: shown with an Archived badge. */
+  archived: boolean;
   /** "2 pending Invites": the person's own, in a real Household; null when there are none. */
   pendingInvitesLabel: string | null;
 }
@@ -31,10 +35,14 @@ export interface HouseholdsView {
 
 /**
  * Whether the person can create Invites: any Member of a real Household, equally
- * (a Demo household has none). `member` is the signed-in person's Member, or null.
+ * (a Demo household has none), while it isn't archived. `member` is the
+ * signed-in person's Member, or null.
  */
-export function canInvite(household: { isDemo: boolean }, member: { id: string } | null): boolean {
-  return !household.isDemo && member !== null;
+export function canInvite(
+  household: { isDemo: boolean; archivedAt?: string | null },
+  member: { id: string } | null,
+): boolean {
+  return !household.isDemo && !household.archivedAt && member !== null;
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -48,6 +56,7 @@ export function householdsView(households: HouseholdListing[]): HouseholdsView {
       name: h.name,
       membersLabel: count(h.memberCount, "Member", "Members"),
       isDemo: h.isDemo,
+      archived: h.archived ?? false,
       pendingInvitesLabel:
         !h.isDemo && h.pendingInviteCount > 0
           ? count(h.pendingInviteCount, "pending Invite", "pending Invites")
