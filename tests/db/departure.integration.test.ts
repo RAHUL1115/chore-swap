@@ -190,6 +190,13 @@ describe("leaving a Household", () => {
       .eq("household_id", flat.id)
       .eq("kind", "member_left");
     expect(notes).toHaveLength(1);
+    // Rahul keeps a notice of his own (it also closes the Household in his other tabs).
+    const { data: own } = await tab
+      .from("notifications")
+      .select("summary")
+      .eq("household_id", flat.id)
+      .eq("kind", "member_left");
+    expect(own).toEqual([{ summary: "You left Leaving flat" }]);
     const { data: rahulRow } = await maya.account.client.from("members").select("display_name").eq("id", rahul.member).single();
     expect(rahulRow!.display_name).toBe("Rahul");
   });

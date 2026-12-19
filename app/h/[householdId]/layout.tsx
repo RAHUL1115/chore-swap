@@ -43,10 +43,10 @@ async function HouseholdFrame({
   if (!accountId) redirect(SIGN_IN_PATH);
 
   const [{ data: household }, { data: memberRows }] = await Promise.all([
-    supabase.from("households").select("id, name, is_demo").eq("id", householdId).maybeSingle(),
+    supabase.from("households").select("id, name, is_demo, archived_at").eq("id", householdId).maybeSingle(),
     supabase
       .from("members")
-      .select("id, display_name, colour, account_id, demo_slot")
+      .select("id, display_name, colour, account_id, demo_slot, left_at")
       .eq("household_id", householdId)
       .order("created_at")
       .order("colour"),
@@ -59,11 +59,17 @@ async function HouseholdFrame({
     colour: m.colour,
     accountId: m.account_id,
     demoSlot: m.demo_slot as DemoSlot | null,
+    former: m.left_at !== null,
   }));
 
   return (
     <ActingMemberProvider
-      household={{ id: household.id, name: household.name, isDemo: household.is_demo }}
+      household={{
+        id: household.id,
+        name: household.name,
+        isDemo: household.is_demo,
+        archivedAt: household.archived_at,
+      }}
       members={members}
       accountId={accountId}
     >

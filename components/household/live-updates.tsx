@@ -27,6 +27,16 @@ interface LiveUpdates {
 
 const LiveUpdatesContext = createContext<LiveUpdates | null>(null);
 
+// Activity and notification kinds that change the server-rendered frame.
+const FRAME_KINDS = new Set([
+  "household_renamed",
+  "time_zone_changed",
+  "member_left",
+  "member_removed",
+  "household_archived",
+  "household_restored",
+]);
+
 // Coalesce the burst of events one save causes (e.g. chore + activity rows).
 const DEBOUNCE_MS = 150;
 // supabase.channel() reuses a channel with the same topic, so every
@@ -102,9 +112,14 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
         // Each Account reads only its own notifications, so it gets only those.
         .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter }, scheduleRefetch)
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "activity", filter }, (change) => {
-          // The Household's name and time zone come from the server-rendered frame.
-          const kind = (change.new as { kind?: string }).kind;
-          if (kind === "household_renamed" || kind === "time_zone_changed") router.refresh();
+          // The Household's name, time zone and archive state come from the server-rendered frame.
+          if (FRAME_KINDS.has((change.new as { kind?: string }).kind ?? "")) router.refresh();
+        })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter }, (change) => {
+          // Leaving (in another tab) or being removed: this Account can no longer
+          // read the Household, so no other change reaches it. Re-render the
+          // frame, which then shows the Household is gone instead of stale data.
+          if (FRAME_KINDS.has((change.new as { kind?: string }).kind ?? "")) router.refresh();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "members", filter }, () => {
           // The Member list comes from the server-rendered frame.

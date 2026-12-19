@@ -110,6 +110,9 @@ const BADGES: Record<string, { icon: IconName; className: string }> = {
   vote_withdrawn: { icon: "x", className: "bg-subtle text-muted" },
   time_zone_changed: { icon: "clock", className: "bg-subtle text-muted" },
   member_removed: { icon: "user", className: "bg-subtle text-muted" },
+  member_left: { icon: "user", className: "bg-subtle text-muted" },
+  household_archived: { icon: "household", className: "bg-subtle text-muted" },
+  household_restored: { icon: "household", className: "bg-primary-tint text-primary" },
 };
 
 /** The Activity log: every change in the Household, newest first, grouped by day. */

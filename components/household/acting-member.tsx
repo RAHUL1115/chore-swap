@@ -10,6 +10,8 @@ export interface HouseholdSummary {
   id: string;
   name: string;
   isDemo: boolean;
+  /** When the Household was archived (paused); null while active. */
+  archivedAt?: string | null;
 }
 
 export interface ActingMemberValue {

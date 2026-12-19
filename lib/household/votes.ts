@@ -1,4 +1,4 @@
-import { byErrorCode, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
+import { byErrorCode, HOUSEHOLD_ARCHIVED, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
 import { removalAllowed, type VoteKind } from "@/lib/rules";
 
 /** A proposal's state. `expired` also covers an open one past its seven days that the database hasn't recorded yet. */
@@ -123,7 +123,7 @@ export function removalCandidates<M extends Named>(activeMembers: readonly M[], 
   return activeMembers.filter((m) => m.id !== actorId);
 }
 
-/** The fixed codes rename_household, propose_time_zone, propose_removal, cast_vote and withdraw_proposal raise. */
+/** The fixed codes rename_household, the propose_* functions, cast_vote, withdraw_proposal and leave_household raise. */
 const VOTE_ERRORS: Record<string, string> = {
   invalid_name: "Give the Household a name of up to 60 characters.",
   invalid_time_zone: "Choose a time zone from the list.",
@@ -136,6 +136,9 @@ const VOTE_ERRORS: Record<string, string> = {
   not_eligible: "You can't vote on this one.",
   already_voted: "You've already voted on this.",
   not_proposer: "Only the Member who proposed it can withdraw it.",
+  already_archived: "The Household is already archived.",
+  not_archived: "The Household isn't archived.",
+  household_archived: HOUSEHOLD_ARCHIVED,
   not_allowed: NOT_ALLOWED,
 };
 

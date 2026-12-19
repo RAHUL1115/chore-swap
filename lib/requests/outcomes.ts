@@ -1,4 +1,4 @@
-import { byErrorCode, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
+import { byErrorCode, HOUSEHOLD_ARCHIVED, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
 import { INPUT_LIMITS } from "@/lib/rules";
 import { changedFieldRows, type ChangedRow } from "./changes";
 import type { ChangedFields, MemberNames, SwapRequestView, SwapTotals } from "./types";
@@ -52,6 +52,7 @@ const SWAP_ERRORS: Record<string, string> = {
   not_recipient: "Only the person asked can accept or decline this request.",
   not_sender: "Only the person who sent this request can cancel it.",
   request_not_found: "This request no longer exists.",
+  household_archived: HOUSEHOLD_ARCHIVED,
   not_allowed: NOT_ALLOWED,
 };
 

@@ -373,6 +373,10 @@ begin
   v_summary := v_actor.display_name || ' left ' || v_household.name;
   v_activity := private.write_activity(v_actor.household_id, v_actor.id, 'member_left', v_summary);
   perform private.notify_members(v_actor.household_id, 'member_left', v_summary, v_activity, v_actor.id);
+  -- The leaver too: their own record, and the signal that closes the
+  -- Household in their other open tabs (notifications reach them by Account).
+  perform private.notify(v_actor.household_id, v_actor.account_id, 'member_left',
+    'You left ' || v_household.name, v_activity);
   v_result := private.end_membership(v_actor.id, 'left');
   return v_result;
 end;
