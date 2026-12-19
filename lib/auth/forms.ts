@@ -7,6 +7,7 @@ export const PASSWORD_MIN = 8;
 export type SignUpField = "email" | "displayName" | "password";
 export type SignInField = "email" | "password";
 export type NewPasswordField = "password" | "confirm";
+export type RecoveryRequestField = "email";
 
 export type FormCheck<F extends string, V> =
   | { ok: true; values: V }
@@ -37,6 +38,8 @@ const newPasswordSchema = z
     message: "The passwords don't match. Type the same password twice.",
   })
   .transform(({ password }) => ({ password }));
+
+const recoveryRequestSchema = z.object({ email: emailSchema });
 
 const signInSchema = z.object({
   email: z.string().trim().min(1, "Enter your email address."),
@@ -69,14 +72,21 @@ export function checkNewPassword(input: Record<NewPasswordField, string>) {
   return check<NewPasswordField, z.output<typeof newPasswordSchema>>(newPasswordSchema, input);
 }
 
+/** Checks the password recovery request: one well-formed email address. */
+export function checkRecoveryRequest(input: Record<RecoveryRequestField, string>) {
+  return check<RecoveryRequestField, z.output<typeof recoveryRequestSchema>>(recoveryRequestSchema, input);
+}
+
 /** An error to show: beside one field, or for the whole form. */
 export type AuthFormError = Partial<Record<SignUpField | NewPasswordField | "form", string>>;
 
+/** A recovery link or the session it opened is no longer usable. */
+export const RECOVERY_EXPIRED = "This recovery link has expired. Request a fresh link to choose a new password.";
 const ALREADY_REGISTERED = "There's already an Account with this email. Sign in instead.";
 
 /** Turns a Supabase Auth error code into a message the person can act on. */
 export function authErrorFor(
-  form: "sign-in" | "sign-up" | "change-password",
+  form: "sign-in" | "sign-up" | "change-password" | "reset-password",
   code: string | undefined,
 ): AuthFormError {
   switch (code) {
@@ -85,6 +95,7 @@ export function authErrorFor(
     case "session_not_found":
     case "session_expired":
     case "reauthentication_needed":
+      if (form === "reset-password") return { form: RECOVERY_EXPIRED };
       return { form: "You've been signed out. Sign in again, then change your password." };
     case "invalid_credentials":
       return { form: "Email or password is incorrect." };

@@ -6,6 +6,12 @@ export const START_PATH = "/start";
 export const HOUSEHOLDS_PATH = "/households";
 /** Where a signed-in person changes their own password. */
 export const CHANGE_PASSWORD_PATH = "/account/password";
+/** Where a signed-out person asks for a password recovery link. */
+export const FORGOT_PASSWORD_PATH = "/forgot-password";
+/** Where a recovery link lands; it validates the link and moves on. */
+export const RECOVERY_CALLBACK_PATH = "/auth/recovery";
+/** Where a validated recovery link lets the Account choose a new password. */
+export const RESET_PASSWORD_PATH = "/reset-password";
 
 /** Household pages live under /h/<householdId>. */
 export function householdPath(householdId: string): string {
