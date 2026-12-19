@@ -191,7 +191,7 @@ export function MoneyScreen() {
   );
 }
 
-function Section({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
+export function Section({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline gap-3">
@@ -265,7 +265,7 @@ function Proposals({
   );
 }
 
-function Balances({
+export function Balances({
   data,
   me,
   name,
@@ -401,7 +401,7 @@ function BalanceRow({
   );
 }
 
-function Expenses({
+export function Expenses({
   data,
   me,
   name,
@@ -409,6 +409,9 @@ function Expenses({
   onEdit,
   onReverse,
   onChanged,
+  title = "Expenses",
+  editLabel = "Correct",
+  canOpenDispute = true,
 }: {
   data: MoneyData;
   me: string | null;
@@ -417,9 +420,14 @@ function Expenses({
   onEdit: (e: ExpenseView) => void;
   onReverse: (e: ExpenseView) => void;
   onChanged: () => void;
+  title?: string;
+  /** "Correct" for a current Payer; a departed Payer can only lower Shares. */
+  editLabel?: string;
+  /** Former Members can't open new Disputes. */
+  canOpenDispute?: boolean;
 }) {
   return (
-    <Section title="Expenses">
+    <Section title={title}>
       {data.expenses.length === 0 ? (
         <p className="text-muted">No expenses yet. Add one when you pay for something the Household shares.</p>
       ) : (
@@ -466,13 +474,14 @@ function Expenses({
                   disputes={data.disputes.filter((d) => d.expenseId === e.id)}
                   me={me}
                   name={name}
+                  canOpen={canOpenDispute}
                   onChanged={onChanged}
                 />
                 {e.payerId === me && !reversed && (
                   <div className="flex gap-2">
                     <button type="button" className={button.ghost} onClick={() => onEdit(e)}>
                       <Icon name="pen" />
-                      Correct
+                      {editLabel}
                     </button>
                     <button type="button" className={`${button.ghost} text-danger hover:bg-danger-tint`} onClick={() => onReverse(e)}>
                       <Icon name="undo" />
@@ -535,7 +544,7 @@ function Currency({ data, actorId, onChanged }: { data: MoneyData; actorId: stri
   );
 }
 
-function ReversePanel({
+export function ReversePanel({
   expense,
   actorId,
   onClose,

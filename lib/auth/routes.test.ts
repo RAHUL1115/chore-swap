@@ -28,6 +28,11 @@ describe("redirectFor: entry pages", () => {
     expect(redirectFor("/account/password", true)).toBeNull();
   });
 
+  it("sends a signed-out visitor who opens a Former Member's settle-up page to sign-in", () => {
+    expect(redirectFor("/settle/3f1c0000-0000-0000-0000-000000000000", false)).toBe("/sign-in");
+    expect(redirectFor("/settle/3f1c0000-0000-0000-0000-000000000000", true)).toBeNull();
+  });
+
   it("lets anyone open an Invite page, signed in or not", () => {
     const invite = `/invite/${"a".repeat(64)}`;
     expect(redirectFor(invite, false)).toBeNull();
