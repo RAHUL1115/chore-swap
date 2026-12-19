@@ -35,7 +35,15 @@ export type ActivityKind =
   | "member_removed"
   | "member_left"
   | "household_archived"
-  | "household_restored";
+  | "household_restored"
+  | "currency_set"
+  | "expense_added"
+  | "expense_edited"
+  | "expense_reversed"
+  | "expense_proposed"
+  | "expense_consent_given"
+  | "expense_consent_declined"
+  | "expense_proposal_withdrawn";
 
 /** One Activity log row as read from the database. */
 export interface ActivityRow {

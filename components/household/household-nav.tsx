@@ -28,6 +28,7 @@ function useNavItems(): { items: NavItem[]; current: string; boardHref: string }
     items: [
       { tour: TOUR_HOOK.boardLink, href: base, label: "Board", icon: "board" },
       { tour: TOUR_HOOK.requestsLink, href: `${base}/requests`, label: "Requests", icon: "inbox", count: needsReply },
+      { href: `${base}/money`, label: "Money", icon: "wallet" },
       { tour: TOUR_HOOK.activityLink, href: `${base}/activity`, label: "Activity", icon: "hist" },
       // Rename and votes: real Households only.
       ...(household.isDemo
@@ -49,7 +50,7 @@ function CountBadge({ count, className = "" }: { count: number; className?: stri
   );
 }
 
-/** Desktop: Board / Requests / Activity / Household in the header. */
+/** Desktop: Board / Requests / Money / Activity / Household in the header. */
 export function HeaderNav() {
   const { items, current } = useNavItems();
   return (
