@@ -6,10 +6,9 @@ export interface HouseholdListing {
   id: string;
   name: string;
   isDemo: boolean;
+  /** Current Members: Former Members aren't counted. */
   memberCount: number;
-  /** The signed-in person is this Household's Admin. */
-  isAdmin: boolean;
-  /** Invites not yet used, cancelled or expired. Only the Admin can see any. */
+  /** The signed-in person's own Invites not yet used, cancelled or expired (nobody sees anyone else's). */
   pendingInviteCount: number;
 }
 
@@ -20,9 +19,7 @@ export interface HouseholdCard {
   name: string;
   membersLabel: string;
   isDemo: boolean;
-  /** Shows the Admin mark: only ever on a real Household. */
-  isAdmin: boolean;
-  /** "2 pending Invites", for the Admin only; null when there are none. */
+  /** "2 pending Invites": the person's own, in a real Household; null when there are none. */
   pendingInvitesLabel: string | null;
 }
 
@@ -33,11 +30,11 @@ export interface HouseholdsView {
 }
 
 /**
- * The Admin of a real Household: the only person who sees any Invites (a Demo
- * household has none). `member` is the signed-in person's Member, or null.
+ * Whether the person can create Invites: any Member of a real Household, equally
+ * (a Demo household has none). `member` is the signed-in person's Member, or null.
  */
-export function adminsRealHousehold(household: { isDemo: boolean }, member: { isAdmin: boolean } | null): boolean {
-  return !household.isDemo && Boolean(member?.isAdmin);
+export function canInvite(household: { isDemo: boolean }, member: { id: string } | null): boolean {
+  return !household.isDemo && member !== null;
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -45,21 +42,17 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 /** What the Households page shows for the Households the person can see: the Demo household first, then by name. */
 export function householdsView(households: HouseholdListing[]): HouseholdsView {
   return {
-    cards: [...households].sort(byDemoThenName).map((h) => {
-      const isAdmin = adminsRealHousehold(h, h);
-      return {
-        id: h.id,
-        href: householdPath(h.id),
-        name: h.name,
-        membersLabel: count(h.memberCount, "Member", "Members"),
-        isDemo: h.isDemo,
-        isAdmin,
-        pendingInvitesLabel:
-          isAdmin && h.pendingInviteCount > 0
-            ? count(h.pendingInviteCount, "pending Invite", "pending Invites")
-            : null,
-      };
-    }),
+    cards: [...households].sort(byDemoThenName).map((h) => ({
+      id: h.id,
+      href: householdPath(h.id),
+      name: h.name,
+      membersLabel: count(h.memberCount, "Member", "Members"),
+      isDemo: h.isDemo,
+      pendingInvitesLabel:
+        !h.isDemo && h.pendingInviteCount > 0
+          ? count(h.pendingInviteCount, "pending Invite", "pending Invites")
+          : null,
+    })),
     offerDemo: !households.some((h) => h.isDemo),
   };
 }

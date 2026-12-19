@@ -48,7 +48,7 @@ async function HouseholdList() {
   const accountId = auth?.claims?.sub;
   if (!accountId) redirect(SIGN_IN_PATH);
 
-  const households = await loadHouseholds(supabase, accountId, new Date());
+  const households = await loadHouseholds(supabase, new Date());
   if (!households) {
     return <FormAlert>We couldn&apos;t load your Households. Check your connection and reload the page.</FormAlert>;
   }

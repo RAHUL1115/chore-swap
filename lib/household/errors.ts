@@ -5,7 +5,6 @@ const HOUSEHOLD_ERRORS: Record<string, string> = {
   invalid_name: "Give the Household a name of up to 60 characters.",
   invalid_email: "Enter a valid email address.",
   already_member: "This email already belongs to a Member of this Household.",
-  not_admin: "Only the Household's Admin can create or cancel Invites.",
   invite_not_found: "This Invite no longer exists.",
   name_required: "Your Account needs a display name first.",
   not_allowed: NOT_ALLOWED,
@@ -15,7 +14,7 @@ const HOUSEHOLD_ERRORS: Record<string, string> = {
 export const householdActionError = byErrorCode(HOUSEHOLD_ERRORS, SAVE_FAILED);
 
 /** What to do about an Invite that can't be used. */
-export const ASK_FOR_NEW_INVITE = "Ask the Household's Admin for a new Invite.";
+export const ASK_FOR_NEW_INVITE = "Ask a Member of the Household for a new Invite.";
 
 /** The fixed codes accept_invite raises. */
 const ACCEPT_ERRORS: Record<string, string> = {

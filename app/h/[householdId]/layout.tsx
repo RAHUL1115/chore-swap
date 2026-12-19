@@ -46,7 +46,7 @@ async function HouseholdFrame({
     supabase.from("households").select("id, name, is_demo").eq("id", householdId).maybeSingle(),
     supabase
       .from("members")
-      .select("id, display_name, colour, account_id, demo_slot, is_admin")
+      .select("id, display_name, colour, account_id, demo_slot")
       .eq("household_id", householdId)
       .order("created_at")
       .order("colour"),
@@ -59,7 +59,6 @@ async function HouseholdFrame({
     colour: m.colour,
     accountId: m.account_id,
     demoSlot: m.demo_slot as DemoSlot | null,
-    isAdmin: m.is_admin,
   }));
 
   return (
