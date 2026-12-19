@@ -23,7 +23,16 @@ export type ActivityKind =
   | "invite_created"
   | "invite_cancelled"
   | "member_joined"
-  | "member_rejoined";
+  | "member_rejoined"
+  | "household_renamed"
+  | "vote_proposed"
+  | "vote_passed"
+  | "vote_rejected"
+  | "vote_expired"
+  | "vote_invalidated"
+  | "vote_withdrawn"
+  | "time_zone_changed"
+  | "member_removed";
 
 /** One Activity log row as read from the database. */
 export interface ActivityRow {

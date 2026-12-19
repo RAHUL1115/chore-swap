@@ -91,14 +91,14 @@ isOneToOne: false
                   ]
                 },"households": {
                   Row: {
-                    "created_at": string,"id": string,"is_demo": boolean,"name": string,"owner": string | null
+                    "created_at": string,"id": string,"is_demo": boolean,"name": string,"owner": string | null,"time_zone": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"is_demo"?: boolean,"name": string,"owner"?: string | null
+                    "created_at"?: string,"id"?: string,"is_demo"?: boolean,"name": string,"owner"?: string | null,"time_zone"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"is_demo"?: boolean,"name"?: string,"owner"?: string | null
+                    "created_at"?: string,"id"?: string,"is_demo"?: boolean,"name"?: string,"owner"?: string | null,"time_zone"?: string | null
                   }
                   Relationships: [
                     
@@ -179,6 +179,70 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "activity_kinds"
       referencedColumns: ["kind"]
+    }
+                  ]
+                },"proposal_votes": {
+                  Row: {
+                    "household_id": string,"member_id": string,"proposal_id": string,"vote": boolean | null,"voted_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "household_id": string,"member_id": string,"proposal_id": string,"vote"?: boolean | null,"voted_at"?: string | null
+                  }
+                  Update: {
+                    "household_id"?: string,"member_id"?: string,"proposal_id"?: string,"vote"?: boolean | null,"voted_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "proposal_votes_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "proposal_votes_member"
+      columns: ["household_id","member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "proposal_votes_proposal"
+      columns: ["household_id","proposal_id"]
+isOneToOne: false
+      referencedRelation: "proposals"
+      referencedColumns: ["household_id","id"]
+    }
+                  ]
+                },"proposals": {
+                  Row: {
+                    "created_at": string,"expires_at": string,"household_id": string,"id": string,"kind": string,"needed": number,"proposed_by": string,"reason": string | null,"resolved_at": string | null,"status": string,"subject_id": string | null,"time_zone": string | null,"voters": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"expires_at"?: string,"household_id": string,"id"?: string,"kind": string,"needed": number,"proposed_by": string,"reason"?: string | null,"resolved_at"?: string | null,"status"?: string,"subject_id"?: string | null,"time_zone"?: string | null,"voters": number
+                  }
+                  Update: {
+                    "created_at"?: string,"expires_at"?: string,"household_id"?: string,"id"?: string,"kind"?: string,"needed"?: number,"proposed_by"?: string,"reason"?: string | null,"resolved_at"?: string | null,"status"?: string,"subject_id"?: string | null,"time_zone"?: string | null,"voters"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "proposals_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "proposals_proposer_in_household"
+      columns: ["household_id","proposed_by"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "proposals_subject_in_household"
+      columns: ["household_id","subject_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
     }
                   ]
                 },"swap_requests": {
@@ -267,6 +331,12 @@ isOneToOne: false
 "cancel_swap":
 { Args: { "p_actor": string,"p_request": string }; Returns: undefined
                            },
+"cast_vote":
+{ Args: { "p_actor": string,"p_proposal": string,"p_yes": boolean }; Returns: Json
+                           },
+"close_expired_votes":
+{ Args: { "p_actor": string }; Returns: undefined
+                           },
 "create_household":
 { Args: { "p_name": string }; Returns: string
                            },
@@ -294,6 +364,15 @@ isOneToOne: false
 "mark_notifications_read":
 { Args: { "p_ids"?: (number)[] }; Returns: undefined
                            },
+"propose_removal":
+{ Args: { "p_actor": string,"p_reason": string,"p_subject": string }; Returns: Json
+                           },
+"propose_time_zone":
+{ Args: { "p_actor": string,"p_time_zone": string }; Returns: Json
+                           },
+"rename_household":
+{ Args: { "p_actor": string,"p_name": string }; Returns: undefined
+                           },
 "request_cover":
 { Args: { "p_actor": string,"p_chore": string,"p_note"?: string,"p_recipient": string }; Returns: string
                            },
@@ -308,6 +387,9 @@ isOneToOne: false
                            },
 "set_done":
 { Args: { "p_actor": string,"p_chore": string,"p_done": boolean }; Returns: undefined
+                           },
+"withdraw_proposal":
+{ Args: { "p_actor": string,"p_proposal": string }; Returns: undefined
                            }
           }
           Enums: {
