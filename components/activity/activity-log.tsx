@@ -97,6 +97,14 @@ const BADGES: Record<string, { icon: IconName; className: string }> = {
   invite_cancelled: { icon: "x", className: "bg-subtle text-muted" },
   member_joined: { icon: "user", className: "bg-subtle text-muted" },
   member_rejoined: { icon: "user", className: "bg-subtle text-muted" },
+  currency_set: { icon: "wallet", className: "bg-subtle text-muted" },
+  expense_added: { icon: "wallet", className: "bg-subtle text-muted" },
+  expense_edited: { icon: "pen", className: "bg-subtle text-muted" },
+  expense_reversed: { icon: "undo", className: "bg-subtle text-muted" },
+  expense_proposed: { icon: "wallet", className: "bg-subtle text-muted" },
+  expense_consent_given: { icon: "check", className: "bg-primary-tint text-primary" },
+  expense_consent_declined: { icon: "x", className: "bg-subtle text-muted" },
+  expense_proposal_withdrawn: { icon: "x", className: "bg-subtle text-muted" },
 };
 
 /** The Activity log: every change in the Household, newest first, grouped by day. */

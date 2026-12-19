@@ -19,7 +19,15 @@ export type ActivityKind =
   | "invite_created"
   | "invite_cancelled"
   | "member_joined"
-  | "member_rejoined";
+  | "member_rejoined"
+  | "currency_set"
+  | "expense_added"
+  | "expense_edited"
+  | "expense_reversed"
+  | "expense_proposed"
+  | "expense_consent_given"
+  | "expense_consent_declined"
+  | "expense_proposal_withdrawn";
 
 /** One Activity log row as read from the database. */
 export interface ActivityRow {
