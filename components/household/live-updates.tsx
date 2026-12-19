@@ -94,7 +94,7 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
         .on("postgres_changes", { event: "*", schema: "public", table: "chores", filter }, scheduleRefetch)
         .on("postgres_changes", { event: "*", schema: "public", table: "swap_requests", filter }, scheduleRefetch)
         .on("postgres_changes", { event: "*", schema: "public", table: "activity", filter }, scheduleRefetch)
-        // Only the Admin can read Invites, so only the Admin gets these.
+        // Each Member reads only the Invites they created, so they get only those.
         .on("postgres_changes", { event: "*", schema: "public", table: "invites", filter }, scheduleRefetch)
         .on("postgres_changes", { event: "*", schema: "public", table: "members", filter }, () => {
           // The Member list comes from the server-rendered frame.

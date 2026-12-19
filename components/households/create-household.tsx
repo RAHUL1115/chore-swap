@@ -11,7 +11,7 @@ import { Field, FormAlert } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icons";
 import { button } from "@/components/ui/styles";
 
-/** "Create a Household": the person becomes its Admin and lands on its empty board. */
+/** "Create a Household": the person becomes its first Member and lands on its empty board. */
 export function CreateHousehold() {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -50,7 +50,7 @@ export function CreateHousehold() {
           Create a Household
         </h2>
         <p className="text-muted">
-          For the Household you share. You&apos;ll be its Admin and can invite the people you live with.
+          For the Household you share. Invite the people you live with: everyone in it can invite others too.
         </p>
       </div>
       <form noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">

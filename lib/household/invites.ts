@@ -1,4 +1,4 @@
-/** The link the Admin copies and sends: the Invite page for this token, on this site. */
+/** The link the Invite's creator copies and sends: the Invite page for this token, on this site. */
 export function inviteLink(origin: string, token: string): string {
   return `${origin}/invite/${token}`;
 }
@@ -15,7 +15,7 @@ export interface InviteRow {
   cancelled_at: string | null;
 }
 
-/** One pending Invite in the Admin's list. */
+/** One pending Invite in its creator's list. */
 export interface PendingInvite {
   id: string;
   email: string;

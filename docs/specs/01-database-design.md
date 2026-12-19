@@ -111,3 +111,15 @@ Plain SQL in `supabase/migrations/` (`<timestamp>_name.sql`), applied with `npm 
   - Error codes: `not_admin` (not the Admin, or a Demo household), `invalid_email`, `invalid_name`, plus `not_allowed` for signed-out callers.
   - Summaries: "Rahul created Flat 5", "Rahul invited x@y", "Rahul cancelled the Invite for x@y", "Sam joined Flat 5".
   - `invite_preview` also returns `household_id`, but only when the signed-in Account is the Invite's `used_by` and is still a Member of that Household. Nobody else, and no signed-out visitor, gets it. The Invite page uses it to offer "Open <Household>" without calling `accept_invite` while it renders.
+
+## Spec 4 decisions: equal membership (S4-T2, 19 Dec 2026)
+
+Supersedes the Admin rules in "Spec 2 decisions" (ADR 0001). Migration `20261219171646_equal_membership.sql`.
+
+- **No Admin.** `members.is_admin` stays on record for history but grants nothing and is no longer set; nothing reads it. `is_household_admin` and `private.act_as_admin` are dropped, and `not_admin` is no longer raised.
+- **Active and former memberships**: `members.left_at` (null = active) and `members.left_reason` (`left` or `removed`), set together. Partial indexes cover active memberships by Account and by Household.
+  - `can_see_household` and `can_act_as` count only active memberships, so a Former Member reads nothing of the Household (tables and Realtime) and can't act in it. Current Members still read Former Members' rows, so names stay in the Activity log.
+  - Rejoining: `accept_invite` for an Account with a former membership reactivates that same Member (same id, colour, name and history), writes `member_rejoined` ("Priya rejoined Flat 5") and never creates a second Member.
+- **Invites**: any active Member of a real Household creates them (`private.act_as_real_member`; a Demo household raises `not_allowed`). Row-level security shows an Invite only to its creator while they are an active Member; `cancel_invite` on anyone else's Invite raises `invite_not_found`. A new Invite replaces only the creator's own pending Invite for that email; other Members' Invites are untouched. When someone joins, other pending Invites for their email in that Household are cancelled (no log entry). The Households page counts the person's own pending Invites and active Members only.
+- **Activity kinds** live in `public.activity_kinds` (foreign key from `activity.kind` and `notifications.kind`) instead of a check constraint. Add a kind with `insert into public.activity_kinds (kind) values ('…') on conflict do nothing;`.
+- **Notifications**: `public.notifications` (`household_id`, recipient `account_id`, `kind`, `summary`, optional `activity_id` and `data`, `created_at`, `read_at`). Each Account reads only its own, whatever its membership; nobody writes directly. Written by `private.notify(household, account, kind, summary, activity, data)` and `private.notify_members(household, kind, summary, activity, except_member, data)` (every active Member with an Account). `mark_notifications_read(p_ids bigint[] default null)` marks the caller's (all when null). In Realtime. Joins and rejoins notify the other active Members.

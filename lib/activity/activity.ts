@@ -18,7 +18,8 @@ export type ActivityKind =
   | "household_created"
   | "invite_created"
   | "invite_cancelled"
-  | "member_joined";
+  | "member_joined"
+  | "member_rejoined";
 
 /** One Activity log row as read from the database. */
 export interface ActivityRow {

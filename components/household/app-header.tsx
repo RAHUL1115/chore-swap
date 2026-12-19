@@ -15,7 +15,7 @@ import { useDemoReset } from "./demo-reset";
 import { BottomNav, HeaderNav } from "./household-nav";
 import { InvitesButton } from "./invites";
 
-/** The app frame's header: a link back to the Households page, the Household name, the Demo label, "Viewing as", Invite (the Admin only) and the Account menu (Change password, Sign out). */
+/** The app frame's header: a link back to the Households page, the Household name, the Demo label, "Viewing as", Invite (any Member of a real Household) and the Account menu (Change password, Sign out). */
 export function AppHeader() {
   const { household } = useActingMember();
 

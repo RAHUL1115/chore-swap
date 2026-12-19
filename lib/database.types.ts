@@ -36,12 +36,32 @@ isOneToOne: false
       referencedRelation: "households"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "activity_kind_fk"
+      columns: ["kind"]
+isOneToOne: false
+      referencedRelation: "activity_kinds"
+      referencedColumns: ["kind"]
+    },{
       foreignKeyName: "activity_request_in_household"
       columns: ["household_id","request_id"]
 isOneToOne: false
       referencedRelation: "swap_requests"
       referencedColumns: ["household_id","id"]
     }
+                  ]
+                },"activity_kinds": {
+                  Row: {
+                    "kind": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "kind": string
+                  }
+                  Update: {
+                    "kind"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"chores": {
                   Row: {
@@ -111,14 +131,14 @@ isOneToOne: false
                   ]
                 },"members": {
                   Row: {
-                    "account_id": string | null,"colour": string,"created_at": string,"demo_slot": string | null,"display_name": string,"household_id": string,"id": string,"is_admin": boolean
+                    "account_id": string | null,"colour": string,"created_at": string,"demo_slot": string | null,"display_name": string,"household_id": string,"id": string,"is_admin": boolean,"left_at": string | null,"left_reason": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id"?: string | null,"colour": string,"created_at"?: string,"demo_slot"?: string | null,"display_name": string,"household_id": string,"id"?: string,"is_admin"?: boolean
+                    "account_id"?: string | null,"colour": string,"created_at"?: string,"demo_slot"?: string | null,"display_name": string,"household_id": string,"id"?: string,"is_admin"?: boolean,"left_at"?: string | null,"left_reason"?: string | null
                   }
                   Update: {
-                    "account_id"?: string | null,"colour"?: string,"created_at"?: string,"demo_slot"?: string | null,"display_name"?: string,"household_id"?: string,"id"?: string,"is_admin"?: boolean
+                    "account_id"?: string | null,"colour"?: string,"created_at"?: string,"demo_slot"?: string | null,"display_name"?: string,"household_id"?: string,"id"?: string,"is_admin"?: boolean,"left_at"?: string | null,"left_reason"?: string | null
                   }
                   Relationships: [
                     {
@@ -127,6 +147,38 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "households"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"notifications": {
+                  Row: {
+                    "account_id": string,"activity_id": number | null,"created_at": string,"data": Json | null,"household_id": string,"id": number,"kind": string,"read_at": string | null,"summary": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"activity_id"?: number | null,"created_at"?: string,"data"?: Json | null,"household_id": string,"id"?: never,"kind": string,"read_at"?: string | null,"summary": string
+                  }
+                  Update: {
+                    "account_id"?: string,"activity_id"?: number | null,"created_at"?: string,"data"?: Json | null,"household_id"?: string,"id"?: never,"kind"?: string,"read_at"?: string | null,"summary"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notifications_activity_id_fkey"
+      columns: ["activity_id"]
+isOneToOne: false
+      referencedRelation: "activity"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_kind_fkey"
+      columns: ["kind"]
+isOneToOne: false
+      referencedRelation: "activity_kinds"
+      referencedColumns: ["kind"]
     }
                   ]
                 },"swap_requests": {
@@ -230,8 +282,8 @@ isOneToOne: false
 "invite_preview":
 { Args: { "p_token": string }; Returns: Json
                            },
-"is_household_admin":
-{ Args: { "p_household": string }; Returns: boolean
+"mark_notifications_read":
+{ Args: { "p_ids"?: (number)[] }; Returns: undefined
                            },
 "request_swap":
 { Args: { "p_actor": string,"p_note"?: string,"p_offered_chore": string,"p_requested_chore": string }; Returns: string

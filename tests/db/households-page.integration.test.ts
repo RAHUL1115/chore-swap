@@ -1,7 +1,7 @@
 /**
  * Seam 2: what the Households page reads (spec 2, S2-T2) — every Household the
- * signed-in person can see, its Member count, whether they are its Admin and,
- * for the Admin, its pending Invites — through supabase-js as signed-in test Accounts.
+ * signed-in person can see, its Member count and the person's own pending
+ * Invites — through supabase-js as signed-in test Accounts.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -11,7 +11,7 @@ import { adminClient, createTestAccount, deleteTestAccounts, type TestAccount } 
 
 /** The Households page's query (app/households/page.tsx). */
 async function households(account: TestAccount) {
-  const listing = await loadHouseholds(account.client as SupabaseClient<Database>, account.id, new Date());
+  const listing = await loadHouseholds(account.client as SupabaseClient<Database>, new Date());
   expect(listing).not.toBeNull();
   return listing!;
 }
@@ -39,13 +39,12 @@ describe("the Households page", () => {
     await deleteTestAccounts();
   });
 
-  it("lists a new Household for its creator with one Member and the Admin mark", async () => {
+  it("lists a new Household for its creator with one Member", async () => {
     expect((await households(admin)).find((h) => h.id === flat)).toEqual({
       id: flat,
       name: "Flat 7",
       isDemo: false,
       memberCount: 1,
-      isAdmin: true,
       pendingInviteCount: 0,
     });
   });
@@ -54,7 +53,7 @@ describe("the Households page", () => {
     expect((await households(joiner)).map((h) => h.id)).not.toContain(flat);
   });
 
-  it("counts every Member but marks only the Admin, once someone joins", async () => {
+  it("counts every Member, once someone joins", async () => {
     const { data: me } = await admin.client
       .from("members")
       .select("id")
@@ -66,11 +65,11 @@ describe("the Households page", () => {
     const accepted = await joiner.client.rpc("accept_invite", { p_token: (invite.data as { token: string }).token });
     expect(accepted.error).toBeNull();
 
-    expect((await households(admin)).find((h) => h.id === flat)).toMatchObject({ memberCount: 2, isAdmin: true });
-    expect((await households(joiner)).find((h) => h.id === flat)).toMatchObject({ memberCount: 2, isAdmin: false });
+    expect((await households(admin)).find((h) => h.id === flat)).toMatchObject({ memberCount: 2 });
+    expect((await households(joiner)).find((h) => h.id === flat)).toMatchObject({ memberCount: 2 });
   });
 
-  it("counts the Admin's pending Invites: not used, cancelled or expired; nobody else sees any", async () => {
+  it("counts the creator's pending Invites: not used, cancelled or expired; other Members don't see them", async () => {
     const { data: me } = await admin.client
       .from("members")
       .select("id")
