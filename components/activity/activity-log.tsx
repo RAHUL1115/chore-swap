@@ -131,6 +131,11 @@ const BADGES: Record<string, { icon: IconName; className: string }> = {
   dispute_responded: { icon: "inbox", className: "bg-subtle text-muted" },
   dispute_resolved: { icon: "check", className: "bg-primary-tint text-primary" },
   dispute_withdrawn: { icon: "x", className: "bg-subtle text-muted" },
+  schedule_created: { icon: "repeat", className: "bg-subtle text-muted" },
+  schedule_stopped: { icon: "x", className: "bg-subtle text-muted" },
+  chore_scheduled: { icon: "repeat", className: "bg-subtle text-muted" },
+  unavailability_added: { icon: "clock", className: "bg-subtle text-muted" },
+  unavailability_removed: { icon: "clock", className: "bg-subtle text-muted" },
 };
 
 /** The Activity log: every change in the Household, newest first, grouped by day. */

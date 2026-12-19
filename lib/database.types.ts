@@ -65,14 +65,14 @@ isOneToOne: false
                   ]
                 },"chores": {
                   Row: {
-                    "assignee_id": string | null,"created_at": string,"deleted_at": string | null,"done": boolean,"due_date": string,"effort": number,"household_id": string,"id": string,"name": string,"notes": string | null,"room": string | null,"updated_at": string
+                    "assignee_id": string | null,"created_at": string,"deleted_at": string | null,"done": boolean,"due_date": string,"effort": number,"household_id": string,"id": string,"name": string,"notes": string | null,"occurrence_on": string | null,"room": string | null,"schedule_id": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "assignee_id"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"done"?: boolean,"due_date": string,"effort": number,"household_id": string,"id"?: string,"name": string,"notes"?: string | null,"room"?: string | null,"updated_at"?: string
+                    "assignee_id"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"done"?: boolean,"due_date": string,"effort": number,"household_id": string,"id"?: string,"name": string,"notes"?: string | null,"occurrence_on"?: string | null,"room"?: string | null,"schedule_id"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "assignee_id"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"done"?: boolean,"due_date"?: string,"effort"?: number,"household_id"?: string,"id"?: string,"name"?: string,"notes"?: string | null,"room"?: string | null,"updated_at"?: string
+                    "assignee_id"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"done"?: boolean,"due_date"?: string,"effort"?: number,"household_id"?: string,"id"?: string,"name"?: string,"notes"?: string | null,"occurrence_on"?: string | null,"room"?: string | null,"schedule_id"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -451,6 +451,34 @@ isOneToOne: false
       referencedColumns: ["household_id","id"]
     }
                   ]
+                },"schedule_rotations": {
+                  Row: {
+                    "household_id": string,"member_id": string,"position": number,"schedule_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "household_id": string,"member_id": string,"position": number,"schedule_id": string
+                  }
+                  Update: {
+                    "household_id"?: string,"member_id"?: string,"position"?: number,"schedule_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"schedules": {
+                  Row: {
+                    "created_at": string,"created_by": string,"effort": number,"generate_from": string,"household_id": string,"id": string,"is_general": boolean,"name": string,"next_position": number,"notes": string | null,"room": string | null,"starts_on": string,"stopped_at": string | null,"stopped_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by": string,"effort": number,"generate_from": string,"household_id": string,"id"?: string,"is_general": boolean,"name": string,"next_position"?: number,"notes"?: string | null,"room"?: string | null,"starts_on": string,"stopped_at"?: string | null,"stopped_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"effort"?: number,"generate_from"?: string,"household_id"?: string,"id"?: string,"is_general"?: boolean,"name"?: string,"next_position"?: number,"notes"?: string | null,"room"?: string | null,"starts_on"?: string,"stopped_at"?: string | null,"stopped_by"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"settlements": {
                   Row: {
                     "amount_minor": number,"created_at": string,"currency": string,"household_id": string,"id": string,"last_reminded_at": string | null,"note": string | null,"payer_id": string,"recipient_id": string,"reject_reason": string | null,"resolved_at": string | null,"status": string
@@ -488,6 +516,20 @@ isOneToOne: false
       referencedRelation: "members"
       referencedColumns: ["household_id","id"]
     }
+                  ]
+                },"unavailability": {
+                  Row: {
+                    "created_at": string,"ends_on": string,"household_id": string,"id": string,"member_id": string,"starts_on": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"ends_on": string,"household_id": string,"id"?: string,"member_id": string,"starts_on": string
+                  }
+                  Update: {
+                    "created_at"?: string,"ends_on"?: string,"household_id"?: string,"id"?: string,"member_id"?: string,"starts_on"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"swap_requests": {
                   Row: {
@@ -624,6 +666,21 @@ isOneToOne: false
                            },
 "accept_swap":
 { Args: { "p_actor": string,"p_request": string }; Returns: Json
+                           },
+"create_schedule":
+{ Args: { "p_actor": string,"p_effort": number,"p_members"?: string[] | null,"p_name": string,"p_notes"?: string | null,"p_room"?: string | null,"p_starts_on": string,"p_today": string }; Returns: string
+                           },
+"stop_schedule":
+{ Args: { "p_actor": string,"p_schedule": string }; Returns: undefined
+                           },
+"generate_schedule_chores":
+{ Args: { "p_household": string,"p_today": string }; Returns: Json
+                           },
+"add_unavailability":
+{ Args: { "p_actor": string,"p_ends_on": string,"p_starts_on": string,"p_today": string }; Returns: string
+                           },
+"remove_unavailability":
+{ Args: { "p_actor": string,"p_unavailability": string }; Returns: undefined
                            },
 "add_chore":
 { Args: { "p_actor": string,"p_assignee"?: string,"p_due_date": string,"p_effort": number,"p_name": string,"p_notes"?: string,"p_room"?: string,"p_today": string }; Returns: string

@@ -53,7 +53,12 @@ export type ActivityKind =
   | "dispute_opened"
   | "dispute_responded"
   | "dispute_resolved"
-  | "dispute_withdrawn";
+  | "dispute_withdrawn"
+  | "schedule_created"
+  | "schedule_stopped"
+  | "chore_scheduled"
+  | "unavailability_added"
+  | "unavailability_removed";
 
 /** One Activity log row as read from the database. */
 export interface ActivityRow {
