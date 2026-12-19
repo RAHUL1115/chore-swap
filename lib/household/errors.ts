@@ -1,12 +1,14 @@
 import { byErrorCode, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
 
-/** The fixed codes create_household, create_invite and cancel_invite raise (docs/specs/01-database-design.md, "Spec 2 decisions"). */
+/** The fixed codes create_household, create_invite, cancel_invite and set_household_time_zone raise (docs/specs/01-database-design.md, "Spec 2 decisions"). */
 const HOUSEHOLD_ERRORS: Record<string, string> = {
   invalid_name: "Give the Household a name of up to 60 characters.",
   invalid_email: "Enter a valid email address.",
   already_member: "This email already belongs to a Member of this Household.",
   invite_not_found: "This Invite no longer exists.",
   name_required: "Your Account needs a display name first.",
+  invalid_time_zone: "Choose a time zone from the list.",
+  time_zone_already_set: "Someone has already chosen this Household's time zone.",
   not_allowed: NOT_ALLOWED,
 };
 

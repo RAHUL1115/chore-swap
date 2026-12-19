@@ -196,3 +196,14 @@ Migration `20261219182125_repayments_and_disputes.sql`. Decided with Codex (gpt-
 - **Activity kinds**: `repayment_recorded`, `repayment_confirmed`, `repayment_rejected`, `repayment_cancelled`, `repayment_reminded`, `dispute_opened`, `dispute_responded`, `dispute_resolved`, `dispute_withdrawn` (snapshot carries `repayment_id` / `dispute_id`). Notifications (`private.notify_money`, any Member with an Account, Former Members included): recorded and reminded → recipient; confirmed and rejected → payer; opened, resolved and withdrawn → the expense's Payer; responded → the disputer.
 - **Realtime**: `settlements` and `disputes` are in the publication; the Money screen's own channel listens to them.
 - Not here: archive checks (S4-T4), Former Members' limited access (S4-T10), Demo reset clearing settlements and disputes (S4-T11; the household cascade already deletes them).
+
+## Spec 4 decisions: Household time zone (S4-T5, 19 Dec 2026)
+
+Refines decision 2 ("Today" from the browser) for real Households. Migration `20261219181805_household_time_zone.sql`.
+
+- **`households.time_zone`** (text, IANA name; null = not chosen yet). While null, a real Household's calendar follows UTC and the app says so ("UTC time" beside the week, plus a prompt to choose one). Weeks are still Monday to Sunday on plain dates. Due dates are plain dates and never move when the zone is set or changed.
+- **"Today" in a real Household** comes from the server: `private.household_today(h, at default now())` is the date at that instant in the Household's zone (UTC fallback). `add_chore` and `edit_chore` use it for the This week / Next week due-date range (`private.chore_today`); the browser's `p_today` is still required and must be within one day of it (`invalid_today`). `public.household_today(p_household, p_at default now())` exposes the same date to anyone who can see the Household (`not_allowed` otherwise); the app computes the same date in the browser (`lib/household/today.ts#householdToday`).
+- **Demo households** are unchanged: `p_today` is the browser's date, checked against the server's `current_date` (`check_today`), so the sample week stays deterministic. Demo households never get a zone or the prompt.
+- **New Households** start with the creator's browser zone: `create_household(p_name, p_time_zone)`. A zone Postgres doesn't know is dropped (the Household then prompts) rather than failing the creation. `create_household(p_name)` still exists and creates a Household without a zone.
+- **First selection**: `set_household_time_zone(p_actor, p_time_zone)`: any active Member of a real Household, only while the zone is null. Codes `invalid_time_zone`, `time_zone_already_set` (later changes go through the time-zone vote, S4-T3), `not_allowed`. Logs `time_zone_set` ("Ada set the Household's time zone to Europe/Paris", `changes.time_zone` old → new).
+- **Realtime**: `households` is in the publication; the frame re-renders when its row changes.

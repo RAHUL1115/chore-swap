@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useActingMember } from "@/components/household/acting-member";
 import { useInvites } from "@/components/household/invites";
+import { TimeZonePrompt } from "@/components/household/time-zone-prompt";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import { FormAlert } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icons";
@@ -24,6 +25,7 @@ import {
   type Whose,
 } from "@/lib/board";
 import { weekStart, type IsoDate } from "@/lib/rules";
+import { calendarZoneLabel } from "@/lib/household/today";
 import { choreHooks } from "@/lib/tour";
 import { AssignForm } from "./assign-form";
 import { ChoreForm, type SavedChore } from "./chore-form";
@@ -58,7 +60,7 @@ export interface BoardProps {
 /** The board: the week's Chores by day, the Unassigned group and everyone's Weekly totals. */
 export function Board({ onRequestSwap, onRequestCover, requestHref, renderSwapEntry }: BoardProps) {
   const { household, members: householdMembers, member, dataVersion } = useActingMember();
-  const { status, data, refetch } = useBoardData(household.id, dataVersion);
+  const { status, data, refetch } = useBoardData(household, dataVersion);
   const invites = useInvites();
 
   const [whose, setWhose] = useState<Whose>("everyone");
@@ -102,6 +104,7 @@ export function Board({ onRequestSwap, onRequestCover, requestHref, renderSwapEn
       ? chosenWeek
       : initialWeek({ isDemo: household.isDemo, today, choreDates: data.chores.map((c) => c.dueDate) });
   const weekLabel = week === thisWeek ? "This week" : "Next week";
+  const zoneLabel = calendarZoneLabel(household);
   const board = buildBoard({
     chores: data.chores,
     members,
@@ -234,6 +237,7 @@ export function Board({ onRequestSwap, onRequestCover, requestHref, renderSwapEn
   return (
     <BoardMain>
       <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,1fr)_320px] md:gap-x-8 md:gap-y-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <TimeZonePrompt />
         {/* Week header */}
         <section className="flex flex-col gap-4 md:col-start-1">
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -241,7 +245,10 @@ export function Board({ onRequestSwap, onRequestCover, requestHref, renderSwapEn
               <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold md:text-3xl">
                 {weekLabel}
               </h1>
-              <p className="text-muted">{weekRange(week)}</p>
+              <p className="text-muted">
+                {weekRange(week)}
+                {zoneLabel && <span className="whitespace-nowrap"> · {zoneLabel}</span>}
+              </p>
             </div>
             <div className="flex items-center gap-3">
               <div role="group" aria-label="Week" className="flex rounded-sm bg-subtle p-1">

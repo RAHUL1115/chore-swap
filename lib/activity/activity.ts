@@ -24,6 +24,7 @@ export type ActivityKind =
   | "invite_cancelled"
   | "member_joined"
   | "member_rejoined"
+  | "time_zone_set"
   | "household_renamed"
   | "vote_proposed"
   | "vote_passed"

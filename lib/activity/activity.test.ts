@@ -153,6 +153,15 @@ describe("activityEntry", () => {
     expect(entry.lead).toBe("Sam");
     expect(entry.text).toBe("rejoined Flat 4B");
   });
+
+  it("shows the first choice of the Household's time zone", () => {
+    const entry = activityEntry(
+      row({ kind: "time_zone_set", summary: "Sam set the Household's time zone to Europe/Paris", actorMemberId: SAM.id }),
+      members,
+    );
+    expect(entry.lead).toBe("Sam");
+    expect(entry.text).toBe("set the Household's time zone to Europe/Paris");
+  });
 });
 
 describe("activityEntries", () => {

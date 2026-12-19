@@ -101,6 +101,7 @@ const BADGES: Record<string, { icon: IconName; className: string }> = {
   invite_cancelled: { icon: "x", className: "bg-subtle text-muted" },
   member_joined: { icon: "user", className: "bg-subtle text-muted" },
   member_rejoined: { icon: "user", className: "bg-subtle text-muted" },
+  time_zone_set: { icon: "household", className: "bg-subtle text-muted" },
   household_renamed: { icon: "pen", className: "bg-subtle text-muted" },
   vote_proposed: { icon: "inbox", className: "bg-subtle text-muted" },
   vote_passed: { icon: "check", className: "bg-primary-tint text-primary" },
