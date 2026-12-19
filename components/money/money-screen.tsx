@@ -7,11 +7,12 @@ import { Avatar } from "@/components/ui/avatar";
 import { Field, FormAlert } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icons";
 import { Panel } from "@/components/ui/panel";
+import { Section } from "@/components/ui/section";
 import { button } from "@/components/ui/styles";
 import { useToast } from "@/components/ui/toast";
 import { shortDate } from "@/lib/board/weeks";
 import { categoryLabel, CURRENCIES, expenseActionError, formatMoney, isCurrency } from "@/lib/money";
-import type { ExpenseView, MoneyData, ProposalView } from "@/lib/money/load";
+import { EXPENSE_PAGE, type ExpenseView, type MoneyData, type ProposalView } from "@/lib/money/load";
 import { memberNets, pairBalances, repayable, type PairBalance } from "@/lib/rules";
 import { ExpenseForm, type SaveOutcome } from "./expense-form";
 import { ExpenseDisputes, RepaymentPanel, Repayments } from "./settle-up";
@@ -28,7 +29,10 @@ import { useMoneyData } from "./use-money-data";
  */
 export function MoneyScreen() {
   const { household, members, member, dataVersion } = useActingMember();
-  const { status, data, refetch } = useMoneyData(household.id, dataVersion);
+  const [expenseLimit, setExpenseLimit] = useState(EXPENSE_PAGE);
+  const { status, data, refetch } = useMoneyData(household.id, dataVersion, expenseLimit);
+  // Archived: no new expenses, corrections or currency changes; reversals, repayments and Disputes carry on.
+  const archived = Boolean(household.archivedAt);
   const { show: showToast } = useToast();
   const [form, setForm] = useState<{ editing: ExpenseView | null } | null>(null);
   const [reversing, setReversing] = useState<ExpenseView | null>(null);
@@ -103,7 +107,7 @@ export function MoneyScreen() {
     <main id="main" className="mx-auto flex w-full max-w-[864px] flex-1 flex-col gap-8 px-4 pt-[18px] pb-28 md:px-8 md:pt-8 md:pb-12">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="flex-1 text-2xl font-bold">Money</h1>
-        {me && data && (
+        {me && data && !archived && (
           <button ref={addButton} type="button" className={button.primary} onClick={() => setForm({ editing: null })}>
             <Icon name="plus" />
             Add expense
@@ -129,6 +133,12 @@ export function MoneyScreen() {
               Couldn&apos;t refresh. What you see may be out of date.
             </p>
           )}
+          {archived && (
+            <p role="status" className="rounded-lg bg-subtle p-4 text-sm">
+              This Household is archived: new expenses, corrections and currency changes are paused. Reversals,
+              repayments and Disputes carry on.
+            </p>
+          )}
           <Proposals data={data} me={me} name={name} busy={busyProposal} onAnswer={answer} onWithdraw={withdraw} />
           <Balances
             data={data}
@@ -142,11 +152,12 @@ export function MoneyScreen() {
             me={me}
             name={name}
             colourOf={(id) => names.get(id)?.colour ?? "m0"}
-            onEdit={(expense) => setForm({ editing: expense })}
+            onEdit={archived ? undefined : (expense) => setForm({ editing: expense })}
             onReverse={setReversing}
             onChanged={() => void refetch()}
+            onShowMore={data.moreExpenses ? () => setExpenseLimit((n) => n + EXPENSE_PAGE) : undefined}
           />
-          {me && <Currency data={data} actorId={me} onChanged={() => void refetch()} />}
+          {me && <Currency data={data} actorId={me} archived={archived} onChanged={() => void refetch()} />}
         </>
       )}
 
@@ -191,17 +202,6 @@ export function MoneyScreen() {
   );
 }
 
-export function Section({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-baseline gap-3">
-        <h2 className="flex-1 text-lg font-bold">{title}</h2>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
 
 function Proposals({
   data,
@@ -343,27 +343,25 @@ function BalanceRow({
     .reduce((sum, p) => sum + p.amount, 0);
   return (
     <li className="rounded-lg bg-surface inset-shadow-ring">
-      {(pendingHere > 0 || repayableNow > 0) && (
-        <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2 text-sm">
-          <span className="flex-1 text-muted">
-            {pendingHere > 0 && `${money(pendingHere)} repaid, waiting for ${balance.creditorId === me ? "you" : name(balance.creditorId)} to confirm.`}
-          </span>
-          {repayableNow > 0 && (
-            <button type="button" className={button.primary} onClick={onRepay}>
-              <Icon name="wallet" />
-              Record repayment
-            </button>
-          )}
-        </div>
+      <div className="flex min-h-13 flex-wrap items-center gap-3 px-4 py-2">
+        <span className="flex-1 font-semibold">{headline}</span>
+        {balance.disputedAmount > 0 && <span className="text-sm text-muted">+ {money(balance.disputedAmount)} disputed</span>}
+        {repayableNow > 0 && (
+          <button type="button" className={button.primary} onClick={onRepay}>
+            <Icon name="wallet" />
+            Record repayment
+          </button>
+        )}
+      </div>
+      {pendingHere > 0 && (
+        <p className="px-4 pb-2 text-sm text-muted">
+          {money(pendingHere)} repaid, waiting for {balance.creditorId === me ? "you" : name(balance.creditorId)} to confirm.
+        </p>
       )}
-      <details className="group">
-        <summary className="flex min-h-13 cursor-pointer list-none items-center gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden">
-          <span className="flex-1 font-semibold">{headline}</span>
-          {balance.disputedAmount > 0 && (
-            <span className="text-sm text-muted">+ {money(balance.disputedAmount)} disputed</span>
-          )}
-          <Icon name="down" className="text-muted transition-transform group-open:rotate-180" />
-          <span className="sr-only">Show what it&apos;s made of</span>
+      <details className="group border-t border-line">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold text-primary [&::-webkit-details-marker]:hidden">
+          What it&apos;s made of
+          <Icon name="down" className="transition-transform group-open:rotate-180" />
         </summary>
         <ul className="border-t border-line px-4 py-2 text-sm">
           {balance.items.map((item, i) => {
@@ -409,6 +407,7 @@ export function Expenses({
   onEdit,
   onReverse,
   onChanged,
+  onShowMore,
   title = "Expenses",
   editLabel = "Correct",
   canOpenDispute = true,
@@ -417,9 +416,12 @@ export function Expenses({
   me: string | null;
   name: (id: string) => string;
   colourOf: (id: string) => string;
-  onEdit: (e: ExpenseView) => void;
+  /** Omitted while corrections are paused (archived). */
+  onEdit?: (e: ExpenseView) => void;
   onReverse: (e: ExpenseView) => void;
   onChanged: () => void;
+  /** Lists older expenses too, when there are more. */
+  onShowMore?: () => void;
   title?: string;
   /** "Correct" for a current Payer; a departed Payer can only lower Shares. */
   editLabel?: string;
@@ -479,10 +481,12 @@ export function Expenses({
                 />
                 {e.payerId === me && !reversed && (
                   <div className="flex gap-2">
-                    <button type="button" className={button.ghost} onClick={() => onEdit(e)}>
-                      <Icon name="pen" />
-                      {editLabel}
-                    </button>
+                    {onEdit && (
+                      <button type="button" className={button.ghost} onClick={() => onEdit(e)}>
+                        <Icon name="pen" />
+                        {editLabel}
+                      </button>
+                    )}
                     <button type="button" className={`${button.ghost} text-danger hover:bg-danger-tint`} onClick={() => onReverse(e)}>
                       <Icon name="undo" />
                       Reverse
@@ -494,11 +498,28 @@ export function Expenses({
           })}
         </ul>
       )}
+      {onShowMore && (
+        <div>
+          <button type="button" className={button.ghost} onClick={onShowMore}>
+            Show older expenses
+          </button>
+        </div>
+      )}
     </Section>
   );
 }
 
-function Currency({ data, actorId, onChanged }: { data: MoneyData; actorId: string; onChanged: () => void }) {
+function Currency({
+  data,
+  actorId,
+  archived,
+  onChanged,
+}: {
+  data: MoneyData;
+  actorId: string;
+  archived: boolean;
+  onChanged: () => void;
+}) {
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const current = isCurrency(data.currency) ? CURRENCIES[data.currency] : null;
@@ -514,9 +535,10 @@ function Currency({ data, actorId, onChanged }: { data: MoneyData; actorId: stri
 
   return (
     <Section title="Currency">
-      {data.currencyLocked ? (
+      {data.currencyLocked || archived ? (
         <p className="text-muted">
-          {current ? `${current.name} (${data.currency})` : data.currency}. It&apos;s fixed now that expenses are recorded.
+          {current ? `${current.name} (${data.currency})` : data.currency}.{" "}
+          {data.currencyLocked ? "It's fixed now that expenses are recorded." : "It can't change while the Household is archived."}
         </p>
       ) : (
         <div className="flex flex-col gap-2">

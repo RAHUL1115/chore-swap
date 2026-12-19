@@ -92,6 +92,7 @@ describe("vote errors", () => {
   it("explains the database's codes", () => {
     expect(voteActionError({ message: "removal_needs_three" })).toMatch(/two Members/);
     expect(voteActionError({ message: "vote_already_open" })).toMatch(/already/);
+    expect(voteActionError({ message: "time_zone_not_set" })).toMatch(/choose the first/i);
     expect(voteActionError({ message: "already_voted" })).toMatch(/already voted/);
     expect(voteActionError(null)).toMatch(/connection/);
   });

@@ -1,4 +1,4 @@
-import { byErrorCode, HOUSEHOLD_ARCHIVED, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
+import { byErrorCode, HOUSEHOLD_ARCHIVED, INVALID_TODAY, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
 import { equalSplit } from "@/lib/rules";
 
 /**
@@ -126,7 +126,7 @@ const EXPENSE_ERRORS: Record<string, string> = {
   invalid_category: "Pick a category.",
   invalid_description: "Describe the expense in up to 80 characters.",
   invalid_date: "Pick the date you paid, today or earlier.",
-  invalid_today: "Your device's date looks wrong. Check it and try again.",
+  invalid_today: INVALID_TODAY,
   invalid_split: "Choose how to split it.",
   invalid_participant: "Pick current Members only, each once. Someone may have left: reload and try again.",
   invalid_share: "Each Share must be zero or more.",
@@ -135,6 +135,8 @@ const EXPENSE_ERRORS: Record<string, string> = {
     "After leaving, you can only lower Shares of people you still have open items with: never raise one, add anyone or change your own.",
   invalid_currency: "Pick a currency from the list.",
   currency_locked: "The currency can't change once the first expense is recorded.",
+  currency_changed: "The Household's currency changed while you were entering this. Check the amount and save again.",
+  former_share_raised: "Someone who has left can keep their Share or have it lowered, never raised.",
   not_payer: "Only the Payer can change this expense.",
   expense_not_found: "This expense no longer exists.",
   expense_reversed: "This expense has been reversed, so it can't change.",
