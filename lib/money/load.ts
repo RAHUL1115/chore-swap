@@ -98,14 +98,21 @@ interface StateJson {
   shares: { member_id: string; amount: number }[];
 }
 
-/** Everything the money screen shows for one Household, read under the caller's row-level security. */
-export async function loadMoney(client: Client, householdId: string): Promise<MoneyData> {
+/**
+ * Everything the money screen shows for one Household, read under the
+ * caller's row-level security. A Former Member's limited view passes the
+ * Household's currency (`known`): they can't read the Household or its
+ * Members, only their own open items.
+ */
+export async function loadMoney(client: Client, householdId: string, known?: { currency: string }): Promise<MoneyData> {
   const settlementColumns =
     "id, payer_id, recipient_id, currency, amount_minor, note, status, reject_reason, created_at, resolved_at, last_reminded_at";
   const disputeColumns = "id, expense_id, member_id, reason, response, status, expense_version, created_at";
   const [household, members, expenses, proposals, ledger, anyExpense, pendingRows, settledRows, openDisputes, closedDisputes] =
     await Promise.all([
-    client.from("households").select("currency").eq("id", householdId).single(),
+    known
+      ? Promise.resolve({ data: { currency: known.currency }, error: null })
+      : client.from("households").select("currency").eq("id", householdId).single(),
     client.from("members").select("id, left_at").eq("household_id", householdId),
     client
       .from("expenses")

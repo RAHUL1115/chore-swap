@@ -61,6 +61,7 @@ describe("expense errors", () => {
   it("explains the database's codes and falls back for anything else", () => {
     expect(expenseActionError({ message: "stale_expense" })).toMatch(/changed/i);
     expect(expenseActionError({ message: "currency_locked" })).toMatch(/currency/i);
+    expect(expenseActionError({ message: "not_a_reduction" })).toMatch(/only lower/i);
     expect(expenseActionError({ message: "something new" })).toMatch(/couldn't save/i);
   });
 });

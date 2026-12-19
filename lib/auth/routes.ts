@@ -13,6 +13,11 @@ export const RECOVERY_CALLBACK_PATH = "/auth/recovery";
 /** Where a validated recovery link lets the Account choose a new password. */
 export const RESET_PASSWORD_PATH = "/reset-password";
 
+/** A Former Member's limited view of what's still open in a Household they left (ADR 0002). */
+export function settlePath(householdId: string): string {
+  return `/settle/${householdId}`;
+}
+
 /** Household pages live under /h/<householdId>. */
 export function householdPath(householdId: string): string {
   return `/h/${householdId}`;
@@ -22,12 +27,12 @@ const AUTH_PATHS = new Set([SIGN_IN_PATH, "/sign-up"]);
 const SIGNED_IN_ONLY = new Set([START_PATH, HOUSEHOLDS_PATH, CHANGE_PASSWORD_PATH]);
 
 function isHouseholdPage(pathname: string): boolean {
-  return pathname === "/h" || pathname.startsWith("/h/");
+  return pathname === "/h" || pathname.startsWith("/h/") || pathname.startsWith("/settle/");
 }
 
 /**
  * Where a request should be redirected before it renders, or null to let it
- * through. Household pages, /start, the Households page and Change password
+ * through. Household pages (and settle-up pages), /start, the Households page and Change password
  * need an Account.
  * Signed-in people skip the landing page (to the Households page) and the
  * sign-in and sign-up pages (to /start, where sign-in lands).

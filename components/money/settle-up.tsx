@@ -385,12 +385,15 @@ export function ExpenseDisputes({
   disputes,
   me,
   name,
+  canOpen = true,
   onChanged,
 }: {
   expense: ExpenseView;
   disputes: DisputeView[];
   me: string | null;
   name: (id: string) => string;
+  /** False for a Former Member: they settle existing Disputes but open none. */
+  canOpen?: boolean;
   onChanged: () => void;
 }) {
   const { busy, run } = useMoneyAction(onChanged);
@@ -398,6 +401,7 @@ export function ExpenseDisputes({
   const reversed = expense.reversedAt !== null;
   const open = disputes.filter((d) => d.status === "open");
   const canDispute =
+    canOpen &&
     me !== null &&
     !reversed &&
     expense.payerId !== me &&

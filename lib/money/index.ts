@@ -131,6 +131,8 @@ const EXPENSE_ERRORS: Record<string, string> = {
   invalid_participant: "Pick current Members only, each once. Someone may have left: reload and try again.",
   invalid_share: "Each Share must be zero or more.",
   shares_mismatch: "The Shares must add up to the total.",
+  not_a_reduction:
+    "After leaving, you can only lower Shares of people you still have open items with: never raise one, add anyone or change your own.",
   invalid_currency: "Pick a currency from the list.",
   currency_locked: "The currency can't change once the first expense is recorded.",
   not_payer: "Only the Payer can change this expense.",

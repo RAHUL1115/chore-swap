@@ -616,6 +616,18 @@ isOneToOne: false
 "withdraw_dispute":
 { Args: { "p_actor": string,"p_dispute": string }; Returns: Json
                            },
+"reduce_expense":
+{ Args: { "p_actor": string,"p_amounts": (number)[],"p_expense": string,"p_participants": (string)[],"p_reason": string,"p_version": number }; Returns: Json
+                           },
+"former_households":
+{ Args: never; Returns: { id: string; name: string; currency: string; member_id: string; archived: boolean }[]
+                           },
+"former_household":
+{ Args: { "p_household": string }; Returns: Json
+                           },
+"expense_disputed":
+{ Args: { "p_expense": string }; Returns: boolean
+                           },
             "accept_cover":
 { Args: { "p_actor": string,"p_request": string }; Returns: Json
                            },

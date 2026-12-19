@@ -14,7 +14,7 @@ export default function HouseholdNotFound() {
       <div className="flex max-w-[440px] flex-col gap-2">
         <h1 className="text-2xl font-bold">This Household isn&apos;t available</h1>
         <p className="text-muted">
-          It doesn&apos;t exist, or you&apos;re not a Member of it any more. A Member can invite you back.
+          It doesn&apos;t exist, or you&apos;re not a Member of it any more. A Member can invite you back. Anything you still need to settle there is on your Households page.
         </p>
       </div>
       <Link href={HOUSEHOLDS_PATH} className={button.primary}>
