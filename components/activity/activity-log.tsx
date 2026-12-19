@@ -11,6 +11,7 @@ import { Icon, type IconName } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { button } from "@/components/ui/styles";
 import { choreSaveError } from "@/lib/board/errors";
+import { hasErrorCode } from "@/lib/errors/codes";
 import { activityEntries, groupByDay, type ActivityEntry, type ActivityRow } from "@/lib/activity/activity";
 
 // Entries per "Load older".
@@ -176,7 +177,7 @@ export function ActivityLog() {
     setRestoring(null);
     if (error) {
       const text =
-        error.message === "not_allowed" || error.message === "invalid_today"
+        hasErrorCode(error, "not_allowed", "invalid_today")
           ? choreSaveError(error).message
           : `We couldn't restore ${choreName}. Check your connection and try again.`;
       showToast({ tone: "error", text, action: { label: "Try again", onClick: () => void restore(choreId, choreName) } });

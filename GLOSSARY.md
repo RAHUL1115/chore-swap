@@ -14,13 +14,13 @@ _Avoid_: User, login, profile
 
 **Member**:
 A person's place in one Household. Each Account has one Member identity per Household, with equal standing regardless of who created it.
+_Avoid_: User, roommate, housemate, person
 
 **Former Member**:
 Someone who left or was removed from a Household. They can still resolve their own outstanding financial obligations without access to the Household.
 
 **Archived Household**:
 A Household whose daily work has stopped while its history, Household Pro and outstanding financial obligations are preserved.
-_Avoid_: User, roommate, housemate, person
 
 **Adminless Household**:
 A real Household in which any Member can invite others and purchase Household Pro. Creating the Household gives no special authority.
@@ -92,11 +92,15 @@ The Member who paid for a Shared expense.
 **Share**:
 The portion of a Shared expense allocated to one participating Member.
 
+**Repayment**:
+A record that one Member paid another back. It is pending until the recipient confirms it (it becomes a Settlement) or rejects it, and the payer can cancel it while pending. All repayments, whatever their status, live in the `settlements` table.
+
 **Settlement**:
-A repayment between Members that the recipient has confirmed.
+A repayment between Members that the recipient has confirmed. Only Settlements count in balances.
+_Avoid_: Calling a pending or rejected repayment a Settlement
 
 **Dispute**:
-A participant's objection to a Shared expense that keeps it out of suggested Settlements until resolved.
+A participant's objection to a Shared expense that keeps the whole expense out of actionable balances and suggested repayments until resolved, withdrawn or voided by a reversal.
 
 ## Household upgrade
 

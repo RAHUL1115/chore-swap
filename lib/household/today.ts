@@ -46,6 +46,20 @@ export function isTimeZone(name: string): boolean {
 }
 
 /** The browser's own time zone: a new Household starts with its creator's. */
+let zoneList: readonly string[] | undefined;
+
+/** Every zone the browser knows, for pickers (the same list on every call; just UTC if it can't list them). */
+export function timeZoneList(): readonly string[] {
+  if (!zoneList) {
+    try {
+      zoneList = Intl.supportedValuesOf("timeZone");
+    } catch {
+      zoneList = [FALLBACK_TIME_ZONE];
+    }
+  }
+  return zoneList;
+}
+
 export function browserTimeZone(): string | null {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return zone && isTimeZone(zone) ? zone : null;

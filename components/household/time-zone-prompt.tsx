@@ -6,19 +6,14 @@ import { createClient } from "@/lib/supabase/client";
 import { useActingMember } from "@/components/household/acting-member";
 import { hasErrorCode } from "@/lib/errors/codes";
 import { householdActionError } from "@/lib/household/errors";
-import { browserTimeZone, FALLBACK_TIME_ZONE } from "@/lib/household/today";
+import { browserTimeZone, FALLBACK_TIME_ZONE, timeZoneList } from "@/lib/household/today";
 import { FormAlert } from "@/components/ui/field";
 import { button } from "@/components/ui/styles";
 
 // The browser's zone list and own zone are known only after hydration; the
 // server renders the prompt without them.
 const noSubscribe = () => () => {};
-let zoneList: readonly string[] | undefined;
 const NO_ZONES: readonly string[] = [];
-function allZones(): readonly string[] {
-  zoneList ??= Intl.supportedValuesOf("timeZone");
-  return zoneList;
-}
 
 /**
  * The prompt a real Household shows until its Members choose a shared time
@@ -29,7 +24,7 @@ export function TimeZonePrompt() {
   const { household, member } = useActingMember();
   const router = useRouter();
   const ownZone = useSyncExternalStore(noSubscribe, browserTimeZone, () => null);
-  const zones = useSyncExternalStore(noSubscribe, allZones, () => NO_ZONES);
+  const zones = useSyncExternalStore(noSubscribe, timeZoneList, () => NO_ZONES);
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
