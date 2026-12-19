@@ -222,7 +222,10 @@ describe("generation", () => {
       p_actor: ada.member, p_today: today, p_chore: first.id, p_name: "Bins (moved)",
       p_due_date: addDays(today, 1), p_effort: 1, p_room: null, p_notes: null,
     })).error).toBeNull();
-    expect((await ada.account.client.rpc("assign_chore", { p_actor: ada.member, p_chore: first.id, p_assignee: ben.member })).error).toBeNull();
+    // An assigned Chore changes hands only through a request: Ben covers it.
+    const cover = await ada.account.client.rpc("request_cover", { p_actor: ada.member, p_chore: first.id, p_recipient: ben.member, p_note: null });
+    expect(cover.error).toBeNull();
+    expect((await ben.account.client.rpc("accept_cover", { p_actor: ben.member, p_request: cover.data as string })).error).toBeNull();
     expect((await ben.account.client.rpc("delete_chore", { p_actor: ben.member, p_chore: second.id })).error).toBeNull();
 
     expect((await generate(ada, f.id)).data).toEqual({ created: 0, more: false });

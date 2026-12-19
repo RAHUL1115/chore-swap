@@ -380,11 +380,20 @@ describe("shared expenses", () => {
     });
   });
 
-  it("hides every expense from a Former Member", async () => {
+  it("shows a Former Member only the expenses behind their open balances", async () => {
     const { error } = await adminClient().from("members").update({ left_at: new Date().toISOString(), left_reason: "left" }).eq("id", p);
     expect(error).toBeNull();
+    // S4-T10: only expenses Priya paid or has a Share in stay visible while something is open.
     const { data } = await priya.client.from("expenses").select("id").eq("household_id", flat);
-    expect(data).toEqual([]);
+    const { data: hers } = await adminClient()
+      .from("expense_shares")
+      .select("expense_id")
+      .eq("household_id", flat)
+      .eq("member_id", p)
+      .gt("amount_minor", 0);
+    const { data: paid } = await adminClient().from("expenses").select("id").eq("household_id", flat).eq("payer_id", p);
+    const allowed = new Set([...(hers ?? []).map((s) => s.expense_id), ...(paid ?? []).map((e) => e.id)]);
+    for (const e of data ?? []) expect(allowed.has(e.id)).toBe(true);
     expectRpcError(await priya.client.rpc("record_expense", recordArgs(p, { total: 100, participants: [p] })), "not_allowed");
     expectRpcError(await rahul.client.rpc("record_expense", recordArgs(r, { total: 100, participants: [r, p] })), "invalid_participant");
   });

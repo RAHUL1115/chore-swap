@@ -237,8 +237,9 @@ describe("leaving a Household", () => {
       await sam.account.client.rpc("request_cover", { p_actor: sam.member, p_chore: mop, p_recipient: rahul.member, p_note: null }),
       "invalid_recipient",
     );
+    const dust = await addChore(sam, "Dust", null);
     expectRpcError(
-      await sam.account.client.rpc("assign_chore", { p_actor: sam.member, p_chore: mop, p_assignee: rahul.member }),
+      await sam.account.client.rpc("assign_chore", { p_actor: sam.member, p_chore: dust, p_assignee: rahul.member }),
       "invalid_assignee",
     );
   });

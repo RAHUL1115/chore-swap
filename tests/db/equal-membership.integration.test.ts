@@ -178,6 +178,7 @@ describe("equal membership", () => {
         id: house,
         name: "Count flat",
         isDemo: false,
+        archived: false,
         memberCount: 2,
         pendingInviteCount: 1,
       });

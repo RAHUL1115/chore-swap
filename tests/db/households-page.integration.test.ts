@@ -44,6 +44,7 @@ describe("the Households page", () => {
       id: flat,
       name: "Flat 7",
       isDemo: false,
+      archived: false,
       memberCount: 1,
       pendingInviteCount: 0,
     });

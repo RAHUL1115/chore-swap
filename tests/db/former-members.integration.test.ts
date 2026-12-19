@@ -268,9 +268,10 @@ describe("Former Members settling open items", () => {
     const changes: Change[] = [];
     await subscribe(mayaClient, h, changes);
     await expense(priya, 4000, [priya.member], "Priya's own lunch");
-    const unrelated = await priya.account.client.rpc("record_repayment", {
-      p_actor: priya.member,
-      p_recipient: rahul.member,
+    // Rahul owes Priya ₹45 for the Pizza (her Share of the Weekly shop is disputed).
+    const unrelated = await rahulClient.rpc("record_repayment", {
+      p_actor: rahul.member,
+      p_recipient: priya.member,
       p_amount: 1000,
       p_note: null,
     });
