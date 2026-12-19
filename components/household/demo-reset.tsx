@@ -68,8 +68,8 @@ export function DemoResetProvider({ children }: { children: ReactNode }) {
           onConfirm={reset}
         >
           <p>
-            This will restore the original chores, requests and activity. Your changes to the demo, and its activity
-            log, will be removed.
+            This will restore the original chores, requests, weekly schedule, expenses and activity. Your changes to
+            the demo, and its activity log, will be removed.
           </p>
         </AlertDialog>
       )}
