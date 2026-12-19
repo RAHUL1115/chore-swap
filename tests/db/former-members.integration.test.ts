@@ -74,6 +74,7 @@ async function expense(who: Housemate, total: number, participants: string[], de
     p_split: amounts ? "exact" : "equal",
     p_participants: participants,
     p_amounts: amounts,
+    p_currency: "INR",
   });
   expect(error).toBeNull();
   return (data as { expense_id: string }).expense_id;
@@ -216,6 +217,7 @@ describe("Former Members settling open items", () => {
         p_split: "equal",
         p_participants: [rahul.member, maya.member],
         p_amounts: null,
+        p_currency: "INR",
       }),
       "not_allowed",
     );
@@ -259,6 +261,7 @@ describe("Former Members settling open items", () => {
         p_split: "equal",
         p_participants: [priya.member, maya.member],
         p_amounts: null,
+        p_currency: "INR",
       }),
       "invalid_participant",
     );

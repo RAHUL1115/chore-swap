@@ -78,6 +78,7 @@ function recordArgs(actor: string, input: ExpenseInput) {
     p_split: input.split ?? (input.amounts ? "exact" : "equal"),
     p_participants: input.participants,
     p_amounts: input.amounts ?? null,
+    p_currency: "INR",
   };
 }
 

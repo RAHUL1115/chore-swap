@@ -617,7 +617,7 @@ isOneToOne: false
 { Args: { "p_actor": string,"p_currency": string }; Returns: undefined
                            },
 "record_expense":
-{ Args: { "p_actor": string,"p_amounts"?: (number)[],"p_category": string,"p_description": string,"p_participants": (string)[],"p_spent_on": string,"p_split": string,"p_today": string,"p_total": number }; Returns: Json
+{ Args: { "p_actor": string,"p_amounts"?: (number)[],"p_category": string,"p_currency": string,"p_description": string,"p_participants": (string)[],"p_spent_on": string,"p_split": string,"p_today": string,"p_total": number }; Returns: Json
                            },
 "edit_expense":
 { Args: { "p_actor": string,"p_amounts": (number)[],"p_category": string,"p_description": string,"p_expense": string,"p_participants": (string)[],"p_reason": string,"p_spent_on": string,"p_split": string,"p_today": string,"p_total": number,"p_version": number }; Returns: Json
