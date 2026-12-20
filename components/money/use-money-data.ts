@@ -13,13 +13,16 @@ export type MoneyState =
 
 /**
  * The money screen's data, kept live on its own Realtime channel (expenses,
- * proposals, consents, repayments and Disputes, filtered to the Household) so financial changes
+ * proposals, consents, repayments, simplified repayments and Disputes, filtered to the Household) so financial changes
  * never re-fetch the board, and board changes never re-fetch this. Also
  * re-fetches when the window regains focus. Older responses never overwrite
  * newer ones; a failed re-fetch keeps the last good data.
  */
-export function useMoneyData(householdId: string, dataVersion: number, expenseLimit?: number) {
-  const load = useCallback(() => loadMoney(createClient(), householdId, { expenseLimit }), [householdId, expenseLimit]);
+export function useMoneyData(householdId: string, dataVersion: number, expenseLimit?: number, pro = false) {
+  const load = useCallback(
+    () => loadMoney(createClient(), householdId, { expenseLimit, pro }),
+    [householdId, expenseLimit, pro],
+  );
   const listen = useCallback(
     (channel: RealtimeChannel, refresh: () => void) => {
       const filter = `household_id=eq.${householdId}`;
@@ -28,6 +31,7 @@ export function useMoneyData(householdId: string, dataVersion: number, expenseLi
         .on("postgres_changes", { event: "*", schema: "public", table: "expense_proposals", filter }, refresh)
         .on("postgres_changes", { event: "*", schema: "public", table: "expense_consents", filter }, refresh)
         .on("postgres_changes", { event: "*", schema: "public", table: "settlements", filter }, refresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "simplified_repayments", filter }, refresh)
         .on("postgres_changes", { event: "*", schema: "public", table: "disputes", filter }, refresh);
     },
     [householdId],

@@ -1,4 +1,4 @@
-import { byErrorCode, HOUSEHOLD_ARCHIVED, INVALID_TODAY, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
+import { byErrorCode, HOUSEHOLD_ARCHIVED, INVALID_TODAY, NOT_ALLOWED, PRO_REQUIRED, SAVE_FAILED } from "@/lib/errors/codes";
 import { equalSplit } from "@/lib/rules";
 
 /**
@@ -171,6 +171,12 @@ const SETTLEMENT_ERRORS: Record<string, string> = {
   dispute_not_found: "This Dispute no longer exists.",
   dispute_closed: "This Dispute is already closed.",
   not_disputer: "Only the Member who opened the Dispute can close it.",
+  suggestion_changed: "Balances changed since this suggestion was worked out. Check the new suggestion and try again.",
+  invalid_legs: "This suggestion doesn't add up any more. Check the new suggestion and try again.",
+  part_of_simplified_repayment:
+    "This is part of a simplified repayment. It is confirmed, rejected or withdrawn as a whole, from Simplified repayments.",
+  pro_required: PRO_REQUIRED,
+  household_archived: HOUSEHOLD_ARCHIVED,
   not_allowed: NOT_ALLOWED,
 };
 
