@@ -7,7 +7,7 @@ import type { KeyValueStore } from "@/lib/household/last-used";
  * each decide for themselves.
  */
 
-export type UpgradePromptId = "schedules" | "money" | "household" | "goal";
+export type UpgradePromptId = "schedules" | "money" | "household" | "goal" | "badges";
 
 /** Only a free, active, real Household can upgrade, so only it is shown a prompt. */
 export function showsUpgradePrompt(household: { pro?: boolean; isDemo: boolean; archivedAt?: string | null }): boolean {

@@ -93,6 +93,10 @@ _Avoid_: Score, streak, challenge
 **Celebration**:
 The one-time moment each Member sees when the Household reaches this week's Weekly goal. The Household's goal is recorded as reached at most once per week; a Member can turn celebrations off or ask for reduced motion.
 
+**Badge**:
+A private thank-you a Member of a Household with Household Pro earns for taking a Chore someone asked them to cover, or for completing a recurring Chore. One per action and Member; it disappears while the action is undone or deleted and comes back, never twice, when it stands again. Only its Member sees it: never a ranking or streak.
+_Avoid_: Achievement, trophy, points
+
 **Reward**:
 A non-monetary treat a Household with Household Pro agrees on for reaching a Weekly goal, such as choosing movie night. Never money or redeemable points.
 

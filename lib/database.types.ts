@@ -337,6 +337,26 @@ isOneToOne: false
                     "household_id"?: string,"member_id"?: string,"reduce_motion"?: boolean,"show_celebrations"?: boolean,"updated_at"?: string
                   }
                   Relationships: []
+                },"badges": {
+                  Row: {
+                    "awarded_at": string,"chore_id": string,"household_id": string,"id": string,"kind": string,"member_id": string,"request_id": string | null,"revoked_at": string | null,"seen_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "awarded_at"?: string,"chore_id": string,"household_id": string,"id"?: string,"kind": string,"member_id": string,"request_id"?: string | null,"revoked_at"?: string | null,"seen_at"?: string | null
+                  }
+                  Update: {
+                    "awarded_at"?: string,"chore_id"?: string,"household_id"?: string,"id"?: string,"kind"?: string,"member_id"?: string,"request_id"?: string | null,"revoked_at"?: string | null,"seen_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+                      foreignKeyName: "badges_chore_fk"
+                      columns: ["household_id", "chore_id"]
+                      isOneToOne: false
+                      referencedRelation: "chores"
+                      referencedColumns: ["household_id", "id"]
+                    },
+                  ]
                 },"household_entitlements": {
                   Row: {
                     "granted_at": string,"household_id": string,"product": string,"purchase_id": string | null,"source": string
@@ -1009,6 +1029,9 @@ isOneToOne: false
                            },
 "record_goal_reached":
 { Args: { "p_actor": string,"p_today": string }; Returns: Json
+                           },
+"claim_badge_moments":
+{ Args: { "p_actor": string }; Returns: Json
                            },
 "mark_celebration_seen":
 { Args: { "p_actor": string,"p_week_start": string }; Returns: undefined
