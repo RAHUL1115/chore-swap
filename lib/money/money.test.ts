@@ -62,6 +62,8 @@ describe("expense errors", () => {
     expect(expenseActionError({ message: "stale_expense" })).toMatch(/changed/i);
     expect(expenseActionError({ message: "currency_locked" })).toMatch(/currency/i);
     expect(expenseActionError({ message: "not_a_reduction" })).toMatch(/only lower/i);
+    expect(expenseActionError({ message: "currency_changed" })).toMatch(/currency changed/i);
+    expect(expenseActionError({ message: "former_share_raised" })).toMatch(/left.*lower/i);
     expect(expenseActionError({ message: "something new" })).toMatch(/couldn't save/i);
   });
 });

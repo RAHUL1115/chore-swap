@@ -17,10 +17,14 @@ import {
   type VoteView,
 } from "@/lib/household/votes";
 import { HOUSEHOLDS_PATH } from "@/lib/auth/routes";
+import { hasErrorCode } from "@/lib/errors/codes";
+import { householdActionError } from "@/lib/household/errors";
+import { timeZoneList } from "@/lib/household/today";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { Field, FormAlert } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icons";
+import { Section } from "@/components/ui/section";
 import { button } from "@/components/ui/styles";
 import { useToast } from "@/components/ui/toast";
 import { useActingMember } from "./acting-member";
@@ -44,7 +48,7 @@ interface SettingsData {
   loadedAt: Date;
 }
 
-// Past votes shown below the open ones.
+// Past votes shown below the open ones (open ones are always all shown).
 const HISTORY = 20;
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -61,7 +65,7 @@ export function HouseholdSettings() {
 
   const load = useCallback(async (): Promise<SettingsData> => {
     const supabase = createClient();
-    const [householdRow, memberRows, proposalRows] = await Promise.all([
+    const [householdRow, memberRows, openRows, pastRows] = await Promise.all([
       supabase.from("households").select("name, time_zone, archived_at").eq("id", household.id).single(),
       supabase
         .from("members")
@@ -70,17 +74,27 @@ export function HouseholdSettings() {
         .is("left_at", null)
         .order("created_at")
         .order("colour"),
+      // Every open vote, however many closed ones came after it.
       supabase
         .from("proposals")
         .select(PROPOSAL_COLUMNS)
         .eq("household_id", household.id)
+        .eq("status", "open")
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("proposals")
+        .select(PROPOSAL_COLUMNS)
+        .eq("household_id", household.id)
+        .neq("status", "open")
         .order("created_at", { ascending: false })
         .limit(HISTORY),
     ]);
     if (householdRow.error) throw householdRow.error;
     if (memberRows.error) throw memberRows.error;
-    if (proposalRows.error) throw proposalRows.error;
-    const ids = proposalRows.data.map((p) => p.id);
+    if (openRows.error) throw openRows.error;
+    if (pastRows.error) throw pastRows.error;
+    const proposals = [...openRows.data, ...pastRows.data];
+    const ids = proposals.map((p) => p.id);
     const ballots = ids.length
       ? await supabase.from("proposal_votes").select(PROPOSAL_VOTE_COLUMNS).in("proposal_id", ids)
       : { data: [], error: null };
@@ -90,7 +104,7 @@ export function HouseholdSettings() {
       timeZone: householdRow.data.time_zone,
       archivedAt: householdRow.data.archived_at,
       members: memberRows.data.map((m) => ({ id: m.id, displayName: m.display_name, colour: m.colour })),
-      proposals: proposalRows.data,
+      proposals,
       ballots: ballots.data ?? [],
       loadedAt: new Date(),
     };
@@ -158,18 +172,6 @@ export function HouseholdSettings() {
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-lg font-bold">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
 function RenameSection({ name, actorId, onChanged }: { name: string; actorId: string; onChanged: () => void }) {
   const router = useRouter();
   const { show } = useToast();
@@ -211,14 +213,6 @@ function RenameSection({ name, actorId, onChanged }: { name: string; actorId: st
   );
 }
 
-function timeZones(): string[] {
-  try {
-    return Intl.supportedValuesOf("timeZone");
-  } catch {
-    return ["UTC"];
-  }
-}
-
 function TimeZoneSection({
   timeZone,
   actorId,
@@ -230,8 +224,9 @@ function TimeZoneSection({
   hasOpenVote: boolean;
   onChanged: () => void;
 }) {
+  const router = useRouter();
   const { show } = useToast();
-  const zones = useMemo(() => timeZones(), []);
+  const zones = useMemo(() => timeZoneList(), []);
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const selectId = useId();
@@ -241,6 +236,19 @@ function TimeZoneSection({
     const zone = String(new FormData(e.currentTarget).get("zone") ?? "");
     setError(undefined);
     setSaving(true);
+    if (!timeZone) {
+      // The first zone is chosen directly; only later changes are voted on.
+      const { error: failed } = await createClient().rpc("set_household_time_zone", { p_actor: actorId, p_time_zone: zone });
+      setSaving(false);
+      if (failed && !hasErrorCode(failed, "time_zone_already_set")) {
+        setError(householdActionError(failed));
+        return;
+      }
+      show({ text: failed ? "Another Member chose the time zone just now." : `Time zone set to ${zone}.` });
+      onChanged();
+      router.refresh();
+      return;
+    }
     const { data, error: failed } = await createClient().rpc("propose_time_zone", { p_actor: actorId, p_time_zone: zone });
     setSaving(false);
     if (failed) {
@@ -260,17 +268,17 @@ function TimeZoneSection({
             The Household uses <strong className="text-ink">{timeZone}</strong>.
           </>
         ) : (
-          <>Not chosen yet: weeks follow UTC until it is.</>
+          <>Not chosen yet: weeks follow UTC until it is. Any Member can choose the first one.</>
         )}{" "}
-        Changing it needs a yes from more than half of the Members.
+        {timeZone && "Changing it needs a yes from more than half of the Members."}
       </p>
-      {hasOpenVote ? (
+      {hasOpenVote && timeZone ? (
         <p className="text-sm text-muted">A time zone vote is open above.</p>
       ) : (
         <form noValidate onSubmit={propose} className="flex flex-col gap-3 md:flex-row md:items-end">
           <div className="flex-1">
             <label htmlFor={selectId} className="mb-2 block text-sm font-semibold">
-              New time zone
+              {timeZone ? "New time zone" : "Time zone"}
             </label>
             <select
               id={selectId}
@@ -288,7 +296,7 @@ function TimeZoneSection({
             {error && <p className="mt-2 text-sm font-semibold text-danger">{error}</p>}
           </div>
           <button type="submit" className={button.secondary} disabled={saving}>
-            {saving ? "Starting…" : "Propose change"}
+            {saving ? "Saving…" : timeZone ? "Propose change" : "Set time zone"}
           </button>
         </form>
       )}

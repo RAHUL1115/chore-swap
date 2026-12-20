@@ -128,6 +128,7 @@ const VOTE_ERRORS: Record<string, string> = {
   invalid_name: "Give the Household a name of up to 60 characters.",
   invalid_time_zone: "Choose a time zone from the list.",
   same_time_zone: "That's already the Household's time zone.",
+  time_zone_not_set: "No time zone is chosen yet: choose the first one directly, no vote needed.",
   invalid_reason: "Give a reason of up to 200 characters.",
   invalid_subject: "Choose another current Member.",
   removal_needs_three: "In a Household of two Members, neither can remove the other.",

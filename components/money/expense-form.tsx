@@ -189,7 +189,8 @@ function ExpenseFields({
           p_version: editing.version,
           p_reason: reason,
         })
-      : await supabase.rpc("record_expense", args);
+      : // The currency the form showed: the database refuses it if the Household's changed since.
+        await supabase.rpc("record_expense", { ...args, p_currency: code });
     onBusy(false);
     if (error || !data) {
       const message = expenseActionError(error);
@@ -301,6 +302,7 @@ function ExpenseFields({
                     onChange={(e) => toggle(m.id, e.target.checked)}
                   />
                   <span className="font-semibold">{m.displayName}</span>
+                  {former && <span className="text-sm text-muted">Left: their Share can stay or go down</span>}
                 </label>
                 {on && split === "exact" ? (
                   <div className="w-32">

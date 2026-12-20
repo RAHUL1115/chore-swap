@@ -195,8 +195,9 @@ function ReducePanel({
       p_actor: actorId,
       p_expense: expense.id,
       p_version: expense.version,
-      p_participants: preview.shares.map((s) => s.memberId),
-      p_amounts: preview.shares.map((s) => s.amount),
+      // Only the lowered Shares: everyone else keeps theirs, including Shares this view can't read.
+      p_participants: preview.lowered,
+      p_amounts: preview.lowered.map((id) => changes[id]),
       p_reason: reason,
     });
     setBusy(false);

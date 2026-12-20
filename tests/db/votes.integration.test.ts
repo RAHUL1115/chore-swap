@@ -50,7 +50,8 @@ async function person(name: string): Promise<TestAccount> {
 async function household(name: string, names: string[]): Promise<{ id: string; people: Housemate[] }> {
   const accounts: TestAccount[] = [];
   for (const n of names) accounts.push(await person(n));
-  const { data: id, error } = await accounts[0].client.rpc("create_household", { p_name: name });
+  // A vote changes a zone already chosen (the first one is set directly).
+  const { data: id, error } = await accounts[0].client.rpc("create_household", { p_name: name, p_time_zone: "UTC" });
   expect(error).toBeNull();
   createdHouseholds.push(id as string);
   const people: Housemate[] = [{ account: accounts[0], member: await memberId(accounts[0], id as string) }];
@@ -203,7 +204,7 @@ describe("time zone vote", () => {
       summary: "Rahul proposed changing the time zone to Europe/London",
       data: { proposal_id: id },
     });
-    expect(await timeZone(flat.id)).toBeNull();
+    expect(await timeZone(flat.id)).toBe("UTC");
 
     const yes = await vote(maya, id, true);
     expect(yes.error).toBeNull();
@@ -219,6 +220,7 @@ describe("time zone vote", () => {
     const flat = await household("TZ refusals", ["Rahul", "Maya"]);
     const [rahul, maya] = flat.people;
     expectRpcError(await proposeTimeZone(rahul, "Mars/Olympus"), "invalid_time_zone");
+    expectRpcError(await proposeTimeZone(rahul, "UTC"), "same_time_zone");
     expect((await proposeTimeZone(rahul, "Asia/Tokyo")).error).toBeNull();
     expectRpcError(await proposeTimeZone(maya, "Asia/Kolkata"), "vote_already_open");
 
@@ -237,7 +239,7 @@ describe("time zone vote", () => {
 
     const no = await vote(maya, id, false);
     expect(no.data).toMatchObject({ status: "rejected" });
-    expect(await timeZone(flat.id)).toBeNull();
+    expect(await timeZone(flat.id)).toBe("UTC");
     expect((await latestActivity(rahul.account.client, flat.id))[0]).toMatchObject({
       kind: "vote_rejected",
       actor_member_id: maya.member,
@@ -332,7 +334,7 @@ describe("the approval process", () => {
       .eq("id", id);
     expect((await vote(maya, id, true)).data).toEqual({ status: "expired", closed: true });
     expect((await proposal(rahul.account.client, id)).status).toBe("expired");
-    expect(await timeZone(flat.id)).toBeNull();
+    expect(await timeZone(flat.id)).toBe("UTC");
     expect((await latestActivity(rahul.account.client, flat.id))[0].kind).toBe("vote_expired");
     // An expired vote no longer blocks a new one.
     expect((await proposeTimeZone(maya, "Asia/Tokyo")).error).toBeNull();
@@ -349,7 +351,7 @@ describe("the approval process", () => {
     expect((await latestActivity(rahul.account.client, flat.id, 3)).map((a) => a.kind)).toContain("vote_invalidated");
     expect((await vote(maya, id, true)).data).toEqual({ status: "invalidated", closed: true });
     expect((await vote(newcomer, id, true)).data).toEqual({ status: "invalidated", closed: true });
-    expect(await timeZone(flat.id)).toBeNull();
+    expect(await timeZone(flat.id)).toBe("UTC");
   });
 
   it("is closed when a Member leaves", async () => {

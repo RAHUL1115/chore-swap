@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { hasErrorCode } from "@/lib/errors/codes";
 import { householdPath } from "@/lib/auth/routes";
 import { FormAlert } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icons";
@@ -31,7 +32,7 @@ export function RestorableHouseholds({ households }: { households: RestorableHou
     if (error) {
       setBusy(null);
       setFailed(
-        error.message === "not_allowed"
+        hasErrorCode(error, "not_allowed")
           ? `${h.name} can no longer be restored by you.`
           : "We couldn't restore it. Check your connection and try again.",
       );

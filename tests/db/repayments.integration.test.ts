@@ -93,6 +93,7 @@ describe("repayments and Disputes", () => {
       p_split: "equal",
       p_participants: participants,
       p_amounts: null,
+        p_currency: "INR",
     });
     expect(error).toBeNull();
     return (data as { expense_id: string }).expense_id;

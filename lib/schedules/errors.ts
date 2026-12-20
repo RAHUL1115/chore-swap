@@ -1,4 +1,4 @@
-import { byErrorCode, HOUSEHOLD_ARCHIVED, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
+import { byErrorCode, HOUSEHOLD_ARCHIVED, INVALID_TODAY, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
 import { INPUT_LIMITS } from "@/lib/rules";
 
 export type ScheduleField = "name" | "startsOn" | "effort" | "room" | "notes" | "rotation" | "dates";
@@ -26,7 +26,7 @@ const BY_CODE: Record<string, ScheduleError> = {
   unavailability_not_found: { message: "These dates were already removed." },
   not_allowed: { message: NOT_ALLOWED },
   household_archived: { message: HOUSEHOLD_ARCHIVED },
-  invalid_today: { message: "Your device's date looks wrong. Check its date and time, then try again." },
+  invalid_today: { message: INVALID_TODAY },
 };
 
 /** A readable reason for a failed Schedule or unavailable-dates action. */

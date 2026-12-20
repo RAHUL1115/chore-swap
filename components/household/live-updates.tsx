@@ -47,11 +47,12 @@ let subscriptionCount = 0;
 
 /**
  * Live updates for one Household: a single Realtime subscription on chores,
- * Schedules, swap requests, activity, Invites, votes, notifications, members and the
+ * Schedules, unavailable dates, swap requests, activity, Invites, votes, notifications, members and the
  * Household's own row, filtered to the Household. Any change
  * re-fetches every screen that registered with `useLiveRefetch`. Also
  * re-fetches after subscribing, after reconnecting and when the window
- * regains focus, and shows a connection-lost message with Retry. If the
+ * regains focus (then also checks the Household is still readable, in case
+ * a removal was missed), and shows a connection-lost message with Retry. If the
  * channel can't be signed in, it says the connection is lost and tries again
  * with backoff.
  */
@@ -68,6 +69,15 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
     const results = await Promise.all([...refetchers.current].map((refetch) => refetch().catch(() => false)));
     dispatch({ type: "refetched", ok: results.every(Boolean) });
   }, []);
+
+  // After a gap (reconnecting, focus, back online) the removal notification
+  // may have been missed: if the Household is no longer readable, re-render
+  // the frame, which then shows it's gone instead of the cached screens.
+  const revalidateAccess = useCallback(async () => {
+    const { data, error } = await createClient().from("households").select("id").eq("id", householdId).maybeSingle();
+    if (!error && !data) router.refresh();
+  }, [householdId, router]);
+  const wasDisconnected = useRef(false);
 
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const scheduleRefetch = useCallback(() => {
@@ -117,9 +127,10 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
             scheduleRefetch();
           },
         )
-        // Weekly Schedules, their Rotations and unavailable dates (the Schedules screen).
+        // Weekly Schedules and unavailable dates (the Schedules screen). Rotations
+        // aren't published (Realtime would send their DELETEs to everyone): they
+        // change only with a Schedule or a membership change, both listened to here.
         .on("postgres_changes", { event: "*", schema: "public", table: "schedules", filter }, scheduleRefetch)
-        .on("postgres_changes", { event: "*", schema: "public", table: "schedule_rotations", filter }, scheduleRefetch)
         .on("postgres_changes", { event: "*", schema: "public", table: "unavailability", filter }, scheduleRefetch)
         // Votes and their ballots (the Household screen).
         .on("postgres_changes", { event: "*", schema: "public", table: "proposals", filter }, scheduleRefetch)
@@ -147,9 +158,12 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
             failures.current = 0;
             dispatch({ type: "subscribed" });
             void refetchAll();
+            if (wasDisconnected.current) void revalidateAccess();
+            wasDisconnected.current = false;
           } else {
             // CHANNEL_ERROR, TIMED_OUT or CLOSED: Realtime retries by itself
             // and reports SUBSCRIBED again once it's back.
+            wasDisconnected.current = true;
             dispatch({ type: "disconnected" });
           }
         });
@@ -160,7 +174,7 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
       clearTimeout(again);
       if (channel) void supabase.removeChannel(channel);
     };
-  }, [householdId, attempt, router, scheduleRefetch, refetchAll]);
+  }, [householdId, attempt, router, scheduleRefetch, refetchAll, revalidateAccess]);
 
   const retry = useCallback(() => {
     dispatch({ type: "retry" });
@@ -169,9 +183,13 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
   }, [refetchAll]);
 
   useEffect(() => {
-    const onFocus = () => void refetchAll();
+    const onFocus = () => {
+      void refetchAll();
+      void revalidateAccess();
+    };
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
+      void revalidateAccess();
       // A background tab's socket can die quietly: subscribe again if it's gone.
       if (!createClient().realtime.isConnected()) {
         dispatch({ type: "disconnected" });
@@ -181,6 +199,7 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
     };
     const onOffline = () => dispatch({ type: "offline" });
     const onOnline = () => {
+      wasDisconnected.current = true;
       dispatch({ type: "online" });
       setAttempt((a) => a + 1);
       void refetchAll();
@@ -195,7 +214,7 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("online", onOnline);
     };
-  }, [refetchAll]);
+  }, [refetchAll, revalidateAccess]);
 
   const value = useMemo<LiveUpdates>(
     () => ({

@@ -530,7 +530,7 @@ describe("database base and Demo household", () => {
       const ok = (r: { error: unknown }) => expect(r.error).toBeNull();
       ok(await c.rpc("record_expense", {
         p_actor: you, p_total: 90000, p_category: "food", p_description: "Pizza night", p_spent_on: today,
-        p_today: today, p_split: "equal", p_participants: before.members.map((m) => m.id),
+        p_today: today, p_split: "equal", p_participants: before.members.map((m) => m.id), p_currency: "INR",
       }));
       const groceries = (await c.from("expenses").select("id").eq("household_id", ownerDemo).eq("description", "Groceries for the week").single()).data!;
       ok(await c.rpc("open_dispute", { p_actor: you, p_expense: groceries.id, p_reason: "I was away that week" }));
