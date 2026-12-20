@@ -47,7 +47,7 @@ let subscriptionCount = 0;
 
 /**
  * Live updates for one Household: a single Realtime subscription on chores,
- * Schedules, unavailable dates, swap requests, activity, Invites, votes, notifications, members and the
+ * Schedules, unavailable dates, swap requests, activity, Invites, votes, notifications, weekly goals, members and the
  * Household's own row, filtered to the Household. Any change
  * re-fetches every screen that registered with `useLiveRefetch`. Also
  * re-fetches after subscribing, after reconnecting and when the window
@@ -147,6 +147,8 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
           // frame, which then shows the Household is gone instead of stale data.
           if (FRAME_KINDS.has((change.new as { kind?: string }).kind ?? "")) router.refresh();
         })
+        // Weekly goals and their celebrations (the board).
+        .on("postgres_changes", { event: "*", schema: "public", table: "household_goals", filter }, scheduleRefetch)
         // Household Pro (from the frame): an upgrade shows for everyone at once.
         .on("postgres_changes", { event: "*", schema: "public", table: "household_entitlements", filter }, () => {
           router.refresh();

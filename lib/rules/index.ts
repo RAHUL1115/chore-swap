@@ -17,3 +17,4 @@ export * from "./money";
 export * from "./rotation";
 export * from "./former";
 export * from "./simplify";
+export * from "./goal";

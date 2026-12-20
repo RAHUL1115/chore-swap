@@ -62,7 +62,10 @@ export type ActivityKind =
   | "schedule_stopped"
   | "chore_scheduled"
   | "unavailability_added"
-  | "unavailability_removed";
+  | "unavailability_removed"
+  | "goal_set"
+  | "goal_stopped"
+  | "goal_reached";
 
 /** One Activity log row as read from the database. */
 export interface ActivityRow {
