@@ -36,6 +36,14 @@ export interface PurchaseOrder {
   createdAt: string;
   expiresAt: string;
   cancelReason: string | null;
+  /** Why a checkout failed (payment_failed, payment_cancelled, checkout_rejected, checkout_not_sent, refunded). */
+  failureReason: string | null;
+  /** Why the order is held for review (the first open issue). */
+  reviewReason: string | null;
+  /** The purchaser can finish it by confirming who shares the cost now. */
+  reviewResolvable: boolean;
+  /** The linked Shared expense, once finalized. */
+  expenseId: string | null;
   /** An unstarted order still matches the Household's current Members. */
   rosterCurrent: boolean;
   shares: ProShare[];
@@ -69,7 +77,7 @@ const ORDER_STATUSES: readonly OrderStatus[] = [
   "cancelled",
   "review_required",
 ];
-const CHECKOUTS: readonly CheckoutAvailability[] = ["available", "already_pro", "demo", "archived", "not_inr"];
+const CHECKOUTS: readonly CheckoutAvailability[] = ["available", "already_pro", "demo", "archived", "under_review", "not_inr"];
 
 export const NO_PURCHASE: PurchaseStatus = { pro: false, checkout: "unavailable", order: null, preview: null, history: [] };
 
@@ -101,6 +109,10 @@ function orderFrom(value: unknown): PurchaseOrder | null {
     createdAt: str(value.created_at) ?? "",
     expiresAt: str(value.expires_at) ?? "",
     cancelReason: str(value.cancel_reason),
+    failureReason: str(value.failure_reason),
+    reviewReason: str(value.review_reason),
+    reviewResolvable: value.review_resolvable === true,
+    expenseId: str(value.expense_id),
     rosterCurrent: value.roster_current !== false,
     shares: sharesFrom(value.shares),
     attempts: rows(value.attempts).map((a) => ({
@@ -153,6 +165,24 @@ export function splitDraft(
   };
 }
 
+const FAILURE_REASONS: Readonly<Record<string, string>> = {
+  payment_failed: "The payment failed. Nothing was charged and anyone can try again.",
+  payment_cancelled: "The payment was cancelled. Nothing was charged and anyone can try again.",
+  checkout_rejected: "The payment service couldn't start the checkout. Nothing was charged and anyone can try again.",
+  checkout_not_sent: "Checkout never opened. Nothing was charged and anyone can try again.",
+  refunded: "The payment was returned. Anyone can try again.",
+};
+
+const REVIEW_REASONS: Readonly<Record<string, string>> = {
+  household_archived: "The Household was archived before the payment was confirmed.",
+  purchaser_left: "The Member paying left before the payment was confirmed.",
+  member_left: "A Member in the split left before the payment was confirmed.",
+  late_success: "A payment went through after the checkout had failed.",
+  duplicate_payment: "A second payment was made for the same upgrade.",
+  unverifiable_attempt: "We couldn't confirm whether the checkout created a payment.",
+  verification_exhausted: "We couldn't confirm the payment's outcome in time.",
+};
+
 export type StatusTone = "pending" | "done" | "problem" | "neutral";
 
 const CANCEL_REASONS: Readonly<Record<string, string>> = {
@@ -183,22 +213,28 @@ export function orderStatusText(
           : "The split is agreed. Checkout hasn't started yet, so nobody has paid anything.",
       };
     case "pending":
-    case "verified":
       return {
         tone: "pending",
         title: "Upgrade pending",
-        detail: `${mine ? "Your" : `${purchaser}'s`} simulated checkout has started. Nobody else can start another purchase until it finishes.`,
+        detail: mine
+          ? "Your simulated checkout has started. Continue it, or refresh once you've finished. Nobody else can start another purchase meanwhile."
+          : `${purchaser}'s simulated checkout has started. Nobody else can start another purchase until it finishes.`,
       };
+    case "verified":
+      return { tone: "pending", title: "Payment confirmed", detail: "The payment is verified. Household Pro switches on in a moment." };
     case "finalized":
       return { tone: "done", title: "Upgrade complete", detail: `${purchaser} paid ${PRO_PRICE_LABEL}. Household Pro is on for everyone.` };
     case "failed":
-      return { tone: "problem", title: "Upgrade failed", detail: "The checkout didn't go through. Nothing was charged and anyone can try again." };
-    case "review_required":
-      return {
-        tone: "problem",
-        title: "Upgrade needs review",
-        detail: "Something about this payment didn't match. It's kept on hold so nobody pays twice.",
-      };
+      return { tone: "problem", title: "Upgrade failed", detail: FAILURE_REASONS[order.failureReason ?? ""] ?? FAILURE_REASONS.payment_failed };
+    case "review_required": {
+      const why = REVIEW_REASONS[order.reviewReason ?? ""] ?? "Something about this payment didn't match.";
+      const next = !order.reviewResolvable
+        ? " It's kept on hold so nobody pays twice, and we'll sort it out by hand."
+        : mine
+          ? " The payment went through: confirm who shares the cost now to finish the upgrade."
+          : ` It's kept on hold until ${purchaser} confirms who shares the cost now.`;
+      return { tone: "problem", title: "Upgrade needs review", detail: why + next };
+    }
     case "cancelled":
       return { tone: "neutral", title: "Cancelled", detail: CANCEL_REASONS[order.cancelReason ?? ""] ?? "Cancelled before checkout." };
   }
@@ -224,7 +260,6 @@ export function confirmOutcome(value: unknown): ConfirmOutcome {
 
 const PURCHASE_ERRORS: Readonly<Record<string, string>> = {
   agreement_required: "Confirm that everyone in the Household agreed to this split.",
-  invalid_split: "Choose how to split it.",
   invalid_participant: "Everyone who is a Member now must be in the split, once each. Someone may have joined or left: reload and try again.",
   invalid_share: "Each Share must be zero or more.",
   shares_mismatch: `The Shares must add up to ${PRO_PRICE_LABEL}.`,
@@ -232,9 +267,47 @@ const PURCHASE_ERRORS: Readonly<Record<string, string>> = {
   not_inr: "Checkout is only available for Households that keep their money in INR.",
   order_not_found: "This purchase no longer exists. Reload the page.",
   not_purchaser: "Only the Member who confirmed this purchase can do that.",
+  under_review: "A payment for this Household is being reviewed. Nobody can start another purchase until it is sorted out.",
+  needs_manual_review: "This payment needs a review by hand before the upgrade can finish.",
+  not_in_review: "This purchase isn't waiting for review any more. Reload the page.",
+  invalid_split: "Choose how to split it.",
   household_archived: HOUSEHOLD_ARCHIVED,
   not_allowed: NOT_ALLOWED,
 };
 
 /** A readable reason a purchase action failed. */
 export const purchaseActionError = byErrorCode(PURCHASE_ERRORS, SAVE_FAILED);
+
+/** The checkout step's outcome (lib/pro/checkout.ts#BeginOutcome) as the server action returns it. */
+export type CheckoutStep =
+  | { kind: "redirect"; url: string }
+  | { kind: "pending"; detail: "uncertain" | "processing" }
+  | { kind: "failed" }
+  | { kind: "roster_changed" }
+  | { kind: "unavailable"; reason: string }
+  | { kind: "status"; status: string }
+  | { kind: "error"; code: string };
+
+/** What starting checkout did, in words (nothing for a redirect). */
+export function beginOutcomeText(outcome: CheckoutStep): string {
+  switch (outcome.kind) {
+    case "redirect":
+      return "";
+    case "pending":
+      return outcome.detail === "uncertain"
+        ? "We couldn't tell whether the payment service opened your checkout. We'll keep checking and won't start another payment meanwhile."
+        : "Your checkout is being set up. Refresh in a moment.";
+    case "failed":
+      return "The payment service couldn't start the checkout. Nothing was charged; you can confirm the split again to retry.";
+    case "roster_changed":
+      return "The Household's Members changed since the split was agreed. Confirm a fresh split before checkout.";
+    case "unavailable":
+      return outcome.reason === "checkout_disabled"
+        ? "Simulated checkout isn't switched on yet, so nothing was sent. Your confirmed split is kept for a day."
+        : purchaseActionError({ message: outcome.reason });
+    case "status":
+      return "This purchase has moved on. Refresh to see where it is.";
+    case "error":
+      return purchaseActionError({ message: outcome.code });
+  }
+}

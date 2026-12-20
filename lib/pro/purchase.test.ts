@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  beginOutcomeText,
   confirmOutcome,
   orderStatusText,
   purchaseActionError,
@@ -25,6 +26,10 @@ const order: PurchaseOrder = {
   createdAt: "2026-12-20T10:00:00Z",
   expiresAt: "2026-12-21T10:00:00Z",
   cancelReason: null,
+  failureReason: null,
+  reviewReason: null,
+  reviewResolvable: false,
+  expenseId: null,
   rosterCurrent: true,
   shares: [
     { memberId: "a", amount: 10000 },
@@ -174,5 +179,56 @@ describe("confirming", () => {
     expect(purchaseActionError({ message: "already_pro" })).toMatch(/already/);
     expect(purchaseActionError({ message: "not_purchaser" })).toMatch(/Member who confirmed/);
     expect(purchaseActionError({ message: "something_else" })).toMatch(/couldn't save/);
+  });
+});
+
+describe("checkout outcomes (S5-T4)", () => {
+  it("reads the outcome fields of an order", () => {
+    const status = purchaseFromStatus({
+      pro: false,
+      checkout: "under_review",
+      order: {
+        id: "o1", reference: "PRO-1", status: "review_required", purchaser_id: "a", amount: 30000, currency: "INR",
+        split: "equal", created_at: "x", expires_at: "y", cancel_reason: null, failure_reason: null,
+        review_reason: "member_left", review_resolvable: true, expense_id: null, roster_current: false, shares: [], attempts: [],
+      },
+      preview: null,
+      history: [],
+    });
+    expect(status.checkout).toBe("under_review");
+    expect(status.order).toMatchObject({ status: "review_required", reviewReason: "member_left", reviewResolvable: true, failureReason: null });
+  });
+
+  it("says why a payment is held for review, and who can resolve it", () => {
+    const held = { ...order, status: "review_required" as const, reviewReason: "member_left", reviewResolvable: true };
+    expect(orderStatusText(held, members, "a").detail).toMatch(/left/);
+    expect(orderStatusText(held, members, "a").detail).toMatch(/confirm who shares/i);
+    expect(orderStatusText(held, members, "b").detail).toMatch(/Asha/);
+    expect(orderStatusText({ ...held, reviewReason: "amount_mismatch", reviewResolvable: false }, members, "a").detail).toMatch(/didn't match/);
+    expect(orderStatusText({ ...held, reviewReason: "household_archived" }, members, "a").detail).toMatch(/archived/);
+  });
+
+  it("says why a checkout failed, and that nothing was charged", () => {
+    expect(orderStatusText({ ...order, status: "failed", failureReason: "payment_cancelled" }, members, "b").detail).toMatch(/cancelled/);
+    expect(orderStatusText({ ...order, status: "failed", failureReason: "checkout_rejected" }, members, "b").detail).toMatch(/couldn't start/);
+  });
+
+  it("a pending checkout points the purchaser back to it", () => {
+    expect(orderStatusText({ ...order, status: "pending" }, members, "a").detail).toMatch(/Continue/);
+    expect(orderStatusText({ ...order, status: "verified" }, members, "b").title).toBe("Payment confirmed");
+  });
+
+  it("words what starting checkout did", () => {
+    expect(beginOutcomeText({ kind: "pending", detail: "uncertain" })).toMatch(/won't start another/);
+    expect(beginOutcomeText({ kind: "failed" })).toMatch(/Nothing was charged/);
+    expect(beginOutcomeText({ kind: "unavailable", reason: "checkout_disabled" })).toMatch(/isn't switched on/);
+    expect(beginOutcomeText({ kind: "roster_changed" })).toMatch(/Members changed/);
+    expect(beginOutcomeText({ kind: "error", code: "not_purchaser" })).toMatch(/Member who confirmed/);
+  });
+
+  it("explains review refusals", () => {
+    expect(purchaseActionError({ message: "needs_manual_review" })).toMatch(/review/);
+    expect(purchaseActionError({ message: "under_review" })).toMatch(/review/);
+    expect(purchaseActionError({ message: "invalid_participant" })).toMatch(/Member/);
   });
 });

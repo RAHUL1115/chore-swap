@@ -18,9 +18,9 @@ export const PRO_PRICE_LABEL = formatMoney(PRO_PRICE.amountMinor, PRO_PRICE.curr
  * Whether checkout may start, as `private.pro_checkout_status` decides it.
  * "unavailable" is the app's own: a status it couldn't read.
  */
-export type CheckoutAvailability = "available" | "already_pro" | "demo" | "archived" | "not_inr" | "unavailable";
+export type CheckoutAvailability = "available" | "already_pro" | "demo" | "archived" | "under_review" | "not_inr" | "unavailable";
 
-const CHECKOUT_STATUSES: readonly CheckoutAvailability[] = ["available", "already_pro", "demo", "archived", "not_inr"];
+const CHECKOUT_STATUSES: readonly CheckoutAvailability[] = ["available", "already_pro", "demo", "archived", "under_review", "not_inr"];
 
 export interface HouseholdPro {
   /** Pro features are open in this Household (always true in a Demo household). */
@@ -77,13 +77,23 @@ export interface CheckoutNotice {
   message: string;
 }
 
-/** Why checkout can or can't start for this Household, in words. */
+/**
+ * Why checkout can or can't start for this Household, in words. `newCheckout`
+ * is the server's "new checkout" switch (lib/pro/checkout-switch.ts); while it
+ * is off an otherwise eligible Household sees checkout as unavailable.
+ */
 export function checkoutNotice(
   checkout: CheckoutAvailability,
-  { householdName, currency }: { householdName: string; currency: string },
+  { householdName, currency, newCheckout = true }: { householdName: string; currency: string; newCheckout?: boolean },
 ): CheckoutNotice {
   switch (checkout) {
     case "available":
+      if (!newCheckout) {
+        return {
+          canCheckout: false,
+          message: `Simulated checkout isn't available yet. ${householdName} can upgrade for ${PRO_PRICE_LABEL}, once, as soon as it is switched on.`,
+        };
+      }
       return {
         canCheckout: true,
         message: `Upgrade ${householdName} for ${PRO_PRICE_LABEL}, once. Checkout is simulated, so no real money moves.`,
@@ -97,6 +107,11 @@ export function checkoutNotice(
       };
     case "archived":
       return { canCheckout: false, message: `${householdName} is archived. Restore it before upgrading.` };
+    case "under_review":
+      return {
+        canCheckout: false,
+        message: `A payment for ${householdName} is being reviewed, so nobody can start another purchase until it is sorted out.`,
+      };
     case "not_inr":
       return {
         canCheckout: false,
