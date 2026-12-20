@@ -118,8 +118,10 @@ async function confirmed(who: Housemate, preview: Preview, options?: Parameters<
   return data as { status: string; order?: Order; preview?: Preview };
 }
 
+// Checkout starts only through the server (S5-T4): begin_pro_checkout with the
+// signed-in Account's id, called with the trusted server client.
 function start(who: Housemate, order: string) {
-  return who.account.client.rpc("start_pro_checkout", { p_actor: who.member, p_order: order });
+  return adminClient().rpc("begin_pro_checkout", { p_account: who.account.id, p_actor: who.member, p_order: order });
 }
 
 afterAll(async () => {
