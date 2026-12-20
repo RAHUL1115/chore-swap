@@ -1,0 +1,7 @@
+{
+  "source": "recorded",
+  "recordedAt": "2026-12-20",
+  "note": "POST /api/pg/<a slug that does not exist>/init, unauthenticated. Shows the configured slug exists, because it answers 401 rather than this.",
+  "request": { "method": "POST", "path": "/api/pg/razorpay-zzzzzz/init", "authorization": null },
+  "response": { "status": 404, "contentType": "application/json", "body": { "error": "Gateway not found" } }
+}

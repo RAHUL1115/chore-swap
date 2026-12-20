@@ -1,0 +1,9 @@
+{
+  "source": "controlled",
+  "note": "MockGateway's publicly documented default 422 error. https://mockgateway.com/docs/gateways/init-and-verify-endpoints",
+  "response": {
+    "status": 422,
+    "contentType": "application/json",
+    "body": { "error": "Validation failed", "message": "Amount and currency are required." }
+  }
+}

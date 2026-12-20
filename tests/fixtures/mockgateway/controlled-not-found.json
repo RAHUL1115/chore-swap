@@ -1,0 +1,9 @@
+{
+  "source": "controlled",
+  "note": "MockGateway's publicly documented default verify 404. https://mockgateway.com/docs/gateways/init-and-verify-endpoints",
+  "response": {
+    "status": 404,
+    "contentType": "application/json",
+    "body": { "error": "Not found", "message": "No payment with that id." }
+  }
+}
