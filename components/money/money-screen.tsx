@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useActingMember } from "@/components/household/acting-member";
@@ -108,6 +109,11 @@ export function MoneyScreen() {
     <main id="main" className="mx-auto flex w-full max-w-[864px] flex-1 flex-col gap-8 px-4 pt-[18px] pb-28 md:px-8 md:pt-8 md:pb-12">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="flex-1 text-2xl font-bold">Money</h1>
+        {household.pro && (
+          <Link href={`/h/${household.id}/money/reports`} className={button.secondary}>
+            Spending reports
+          </Link>
+        )}
         {me && data && !archived && (
           <button ref={addButton} type="button" className={button.primary} onClick={() => setForm({ editing: null })}>
             <Icon name="plus" />
