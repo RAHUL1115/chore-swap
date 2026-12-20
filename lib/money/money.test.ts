@@ -61,6 +61,7 @@ describe("expense errors", () => {
   it("explains the database's codes and falls back for anything else", () => {
     expect(expenseActionError({ message: "stale_expense" })).toMatch(/changed/i);
     expect(expenseActionError({ message: "currency_locked" })).toMatch(/currency/i);
+    expect(expenseActionError({ message: "purchase_in_progress" })).toMatch(/Household Pro payment/);
     expect(expenseActionError({ message: "not_a_reduction" })).toMatch(/only lower/i);
     expect(expenseActionError({ message: "currency_changed" })).toMatch(/currency changed/i);
     expect(expenseActionError({ message: "former_share_raised" })).toMatch(/left.*lower/i);

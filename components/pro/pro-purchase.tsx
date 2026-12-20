@@ -10,6 +10,7 @@ import { amountInput, formatMoney, parseAmount } from "@/lib/money";
 import { PRO_PRICE, PRO_PRICE_LABEL } from "@/lib/pro/offer";
 import {
   beginOutcomeText,
+  canConfirmSplit,
   confirmOutcome,
   orderStatusText,
   purchaseActionError,
@@ -73,8 +74,6 @@ export function ProPurchase({
   }, [open, householdId, router]);
   const named = members.map((m) => ({ id: m.id, name: m.id === member?.id ? "You" : m.displayName }));
   const past = status.history.filter((o) => o.id !== status.order?.id);
-  const ownStale =
-    status.order?.status === "initiated" && status.order.purchaserId === member?.id && !status.order.rosterCurrent;
 
   return (
     <div className="flex flex-col gap-4">
@@ -82,10 +81,9 @@ export function ProPurchase({
         <OrderCard order={status.order} members={named} viewerId={member?.id ?? null} newCheckout={newCheckout} />
       )}
 
-      {newCheckout && (status.order === null || ownStale)
-        ? status.preview &&
-          member && <SplitForm key={status.preview.rosterVersion} initial={status.preview} householdName={householdName} />
-        : null}
+      {canConfirmSplit(status, newCheckout) && status.preview && member && (
+        <SplitForm key={status.preview.rosterVersion} initial={status.preview} householdName={householdName} />
+      )}
 
       <div>
         <button type="button" className={button.secondary} disabled={refreshing} onClick={refresh}>
@@ -137,7 +135,7 @@ function OrderCard({
   const text = orderStatusText(order, members, viewerId);
   const mine = order.purchaserId === viewerId;
   const canCancel = order.status === "initiated" && mine;
-  const canPay = mine && ((order.status === "initiated" && order.rosterCurrent) || order.status === "pending");
+  const canPay = mine && ((order.status === "initiated" && !order.replaceable) || order.status === "pending");
 
   async function cancel() {
     if (!viewerId) return;
@@ -214,19 +212,20 @@ function OrderCard({
 /**
  * The purchaser finishes a verified payment held after a departure, rejoin or
  * archive: keep the confirmed split if it still works, or confirm exact Shares
- * among the Members in it who are still here. Nobody who left or joined later
- * can be given a Share; the database checks it all again.
+ * among the Members the database says may share the cost now (in the split,
+ * still here, and Members since before it was agreed: not someone who left
+ * and rejoined). The database checks it all again.
  */
 function ReviewForm({ order }: { order: PurchaseOrder }) {
   const { members, member } = useActingMember();
   const router = useRouter();
-  const current = order.shares.filter((s) => members.some((m) => m.id === s.memberId && !m.former));
+  const current = order.shares.filter((s) => order.reviewParticipants.includes(s.memberId));
   const [texts, setTexts] = useState<Record<string, string>>(() =>
     Object.fromEntries(current.map((s) => [s.memberId, amountInput(s.amount, CODE)])),
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const keepable = current.length === order.shares.length;
+  const keepable = order.reviewKeepable;
   const amounts = current.map((s) => parseAmount(texts[s.memberId] ?? "", CODE, { allowZero: true }) ?? -1);
   const total = amounts.reduce((sum, a) => sum + Math.max(a, 0), 0);
   const nameOf = (id: string) => (id === member?.id ? "You" : (members.find((m) => m.id === id)?.displayName ?? "A Member"));
@@ -256,7 +255,10 @@ function ReviewForm({ order }: { order: PurchaseOrder }) {
           </button>
         </div>
       ) : (
-        <p className="text-sm">Someone in the confirmed split has left. Their Share needs a new home: agree it with everyone first.</p>
+        <p className="text-sm">
+          Someone with a Share in the confirmed split has left or rejoined since, so it can&apos;t be kept. Agree with everyone below
+          who covers their part, then confirm the new Shares.
+        </p>
       )}
       <ul aria-label="Revised Shares" className="divide-y divide-line rounded-lg inset-shadow-ring">
         {current.map((s) => (

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   beginOutcomeText,
+  canConfirmSplit,
   confirmOutcome,
   orderStatusText,
   purchaseActionError,
@@ -29,6 +30,9 @@ const order: PurchaseOrder = {
   failureReason: null,
   reviewReason: null,
   reviewResolvable: false,
+  reviewParticipants: [],
+  reviewKeepable: false,
+  replaceable: false,
   expenseId: null,
   rosterCurrent: true,
   shares: [
@@ -138,7 +142,10 @@ describe("what everyone sees about the purchase", () => {
   });
 
   it("a stale unstarted order asks for a fresh split", () => {
-    expect(orderStatusText({ ...order, rosterCurrent: false }, members, "a").detail).toMatch(/Members changed/);
+    const stale = { ...order, rosterCurrent: false, replaceable: true };
+    expect(orderStatusText(stale, members, "a").detail).toMatch(/Members changed/);
+    expect(orderStatusText(stale, members, "b").detail).toMatch(/Any Member can confirm a fresh split/);
+    expect(orderStatusText({ ...order, replaceable: true }, members, "b").detail).toMatch(/lapsed/);
   });
 
   it("pending, complete, failed and cancelled orders read plainly", () => {
@@ -230,5 +237,34 @@ describe("checkout outcomes (S5-T4)", () => {
     expect(purchaseActionError({ message: "needs_manual_review" })).toMatch(/review/);
     expect(purchaseActionError({ message: "under_review" })).toMatch(/review/);
     expect(purchaseActionError({ message: "invalid_participant" })).toMatch(/Member/);
+  });
+});
+
+describe("Spec 5 review fixes", () => {
+  const preview = { rosterVersion: "v1", amount: 30000, shares: [] };
+  const base = { pro: false, checkout: "available" as const, preview, history: [] };
+
+  it("any Member may replace a stale or expired unstarted order, not only its purchaser", () => {
+    expect(canConfirmSplit({ ...base, order: null }, true)).toBe(true);
+    expect(canConfirmSplit({ ...base, order }, true)).toBe(false);
+    expect(canConfirmSplit({ ...base, order: { ...order, replaceable: true } }, true)).toBe(true);
+    expect(canConfirmSplit({ ...base, order: { ...order, status: "pending", replaceable: true } }, true)).toBe(false);
+    expect(canConfirmSplit({ ...base, order: null }, false)).toBe(false);
+    expect(canConfirmSplit({ ...base, preview: null, order: null }, true)).toBe(false);
+  });
+
+  it("reads who may share the cost in a review, whether the split can be kept, and whether an order can be replaced", () => {
+    const status = purchaseFromStatus({
+      pro: false,
+      checkout: "under_review",
+      order: {
+        id: "o1", reference: "PRO-1", status: "review_required", purchaser_id: "a", amount: 30000, currency: "INR",
+        split: "equal", created_at: "x", expires_at: "y", review_reason: "member_left", review_resolvable: true,
+        review_participants: ["a", "b", 7], review_keepable: false, replaceable: false, shares: [], attempts: [],
+      },
+      preview: null,
+      history: [],
+    });
+    expect(status.order).toMatchObject({ reviewParticipants: ["a", "b"], reviewKeepable: false, replaceable: false });
   });
 });

@@ -1,12 +1,13 @@
 import { byErrorCode, HOUSEHOLD_ARCHIVED, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
+import { isRow, num, oneOf, rows, str, strings } from "@/lib/json";
 import { sharePreview } from "@/lib/money";
-import { PRO_PRICE, PRO_PRICE_LABEL, type CheckoutAvailability } from "./offer";
+import { ALREADY_PRO, CHECKOUT_STATUSES, CHECKOUT_UNAVAILABLE, NOT_INR, PRO_PRICE, UNDER_REVIEW, PRO_PRICE_LABEL, type CheckoutAvailability } from "./offer";
 
 /**
  * Household Pro purchase orders on screen (S5-T3): the split preview, the
  * Payer's edits, and the order status every Member sees. The database owns
  * the order (public.pro_purchase_status, confirm_pro_purchase,
- * cancel_pro_order, start_pro_checkout); this only reads and words it
+ * cancel_pro_order, begin_pro_checkout); this only reads and words it
  * (docs/specs/01-database-design.md, "Spec 5 decisions: purchase orders").
  */
 
@@ -42,6 +43,12 @@ export interface PurchaseOrder {
   reviewReason: string | null;
   /** The purchaser can finish it by confirming who shares the cost now. */
   reviewResolvable: boolean;
+  /** In review: the Members who may share the cost now (the database's rule), in snapshot order. */
+  reviewParticipants: string[];
+  /** In review: the confirmed split can be kept as it is (nobody with a Share has left or rejoined). */
+  reviewKeepable: boolean;
+  /** An unstarted order that is stale or expired: any Member may confirm a fresh split instead. */
+  replaceable: boolean;
   /** The linked Shared expense, once finalized. */
   expenseId: string | null;
   /** An unstarted order still matches the Household's current Members. */
@@ -77,15 +84,7 @@ const ORDER_STATUSES: readonly OrderStatus[] = [
   "cancelled",
   "review_required",
 ];
-const CHECKOUTS: readonly CheckoutAvailability[] = ["available", "already_pro", "demo", "archived", "under_review", "not_inr"];
-
 export const NO_PURCHASE: PurchaseStatus = { pro: false, checkout: "unavailable", order: null, preview: null, history: [] };
-
-type Row = Record<string, unknown>;
-const isRow = (v: unknown): v is Row => typeof v === "object" && v !== null && !Array.isArray(v);
-const str = (v: unknown) => (typeof v === "string" ? v : null);
-const num = (v: unknown) => (typeof v === "number" ? v : 0);
-const rows = (v: unknown): Row[] => (Array.isArray(v) ? v.filter(isRow) : []);
 
 export function sharesFrom(value: unknown): ProShare[] {
   return rows(value).map((s) => ({ memberId: str(s.member_id) ?? "", amount: num(s.amount) }));
@@ -97,11 +96,11 @@ export function previewFrom(value: unknown): PurchasePreview | null {
 }
 
 function orderFrom(value: unknown): PurchaseOrder | null {
-  if (!isRow(value) || typeof value.id !== "string" || !ORDER_STATUSES.includes(value.status as OrderStatus)) return null;
+  if (!isRow(value) || typeof value.id !== "string" || !oneOf(value.status, ORDER_STATUSES)) return null;
   return {
     id: value.id,
     reference: str(value.reference) ?? "",
-    status: value.status as OrderStatus,
+    status: value.status,
     purchaserId: str(value.purchaser_id) ?? "",
     amount: num(value.amount),
     currency: str(value.currency) ?? PRO_PRICE.currency,
@@ -112,6 +111,9 @@ function orderFrom(value: unknown): PurchaseOrder | null {
     failureReason: str(value.failure_reason),
     reviewReason: str(value.review_reason),
     reviewResolvable: value.review_resolvable === true,
+    reviewParticipants: strings(value.review_participants),
+    reviewKeepable: value.review_keepable === true,
+    replaceable: value.replaceable === true,
     expenseId: str(value.expense_id),
     rosterCurrent: value.roster_current !== false,
     shares: sharesFrom(value.shares),
@@ -129,13 +131,23 @@ export function purchaseFromStatus(value: unknown): PurchaseStatus {
   if (!isRow(value) || typeof value.pro !== "boolean") return NO_PURCHASE;
   return {
     pro: value.pro,
-    checkout: CHECKOUTS.includes(value.checkout as CheckoutAvailability) ? (value.checkout as CheckoutAvailability) : "unavailable",
+    checkout: oneOf(value.checkout, CHECKOUT_STATUSES) ? value.checkout : CHECKOUT_UNAVAILABLE,
     order: orderFrom(value.order),
     preview: previewFrom(value.preview),
     history: rows(value.history)
       .map(orderFrom)
       .filter((o): o is PurchaseOrder => o !== null),
   };
+}
+
+/**
+ * Whether this Member sees the split form: new checkout is on, the Household
+ * can check out, and there is no purchase under way, or the one there is
+ * can be replaced (stale or expired: anyone may confirm a fresh split).
+ */
+export function canConfirmSplit(status: PurchaseStatus, newCheckout: boolean): boolean {
+  if (!newCheckout || !status.preview) return false;
+  return status.order === null || (status.order.status === "initiated" && status.order.replaceable);
 }
 
 export type SplitDraft =
@@ -208,8 +220,10 @@ export function orderStatusText(
       return {
         tone: "pending",
         title: mine ? "You confirmed the split" : `${purchaser} is upgrading the Household`,
-        detail: !order.rosterCurrent
-          ? "The Household's Members changed since the split was agreed. Confirm a fresh split before checkout."
+        detail: order.replaceable
+          ? !order.rosterCurrent
+            ? "The Household's Members changed since the split was agreed, so it can't be used. Any Member can confirm a fresh split below."
+            : "Checkout didn't start within a day of confirming, so this split has lapsed. Any Member can confirm a fresh split below."
           : "The split is agreed. Checkout hasn't started yet, so nobody has paid anything.",
       };
     case "pending":
@@ -263,11 +277,11 @@ export const PURCHASE_ERRORS: Readonly<Record<string, string>> = {
   invalid_participant: "Everyone who is a Member now must be in the split, once each. Someone may have joined or left: reload and try again.",
   invalid_share: "Each Share must be zero or more.",
   shares_mismatch: `The Shares must add up to ${PRO_PRICE_LABEL}.`,
-  already_pro: "This Household already has Household Pro.",
-  not_inr: "Checkout is only available for Households that keep their money in INR.",
+  already_pro: ALREADY_PRO,
+  not_inr: NOT_INR,
   order_not_found: "This purchase no longer exists. Reload the page.",
   not_purchaser: "Only the Member who confirmed this purchase can do that.",
-  under_review: "A payment for this Household is being reviewed. Nobody can start another purchase until it is sorted out.",
+  under_review: UNDER_REVIEW,
   needs_manual_review: "This payment needs a review by hand before the upgrade can finish.",
   not_in_review: "This purchase isn't waiting for review any more. Reload the page.",
   invalid_split: "Choose how to split it.",

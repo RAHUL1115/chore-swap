@@ -31,6 +31,19 @@ export function hasErrorCode(error: { message: string } | null, ...codes: string
   return code !== undefined && codes.includes(code);
 }
 
+/**
+ * The database error's code when it is one of `allowed`, otherwise
+ * `fallback`: for callers that pass a few codes on and treat the rest alike.
+ */
+export function knownErrorCode<T extends string, F extends string>(
+  error: { message: string } | null,
+  allowed: readonly T[],
+  fallback: F,
+): T | F {
+  const code = errorCode(error);
+  return code !== undefined && (allowed as readonly string[]).includes(code) ? (code as T) : fallback;
+}
+
 /** The database function's error code: its message, without surrounding space. */
 export function errorCode(error: { message: string } | null): string | undefined {
   return error?.message.trim();
