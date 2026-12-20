@@ -501,14 +501,14 @@ isOneToOne: false
                   ]
                 },"settlements": {
                   Row: {
-                    "amount_minor": number,"created_at": string,"currency": string,"household_id": string,"id": string,"last_reminded_at": string | null,"note": string | null,"payer_id": string,"recipient_id": string,"reject_reason": string | null,"resolved_at": string | null,"status": string
+                    "amount_minor": number,"created_at": string,"currency": string,"household_id": string,"id": string,"last_reminded_at": string | null,"note": string | null,"payer_id": string,"recipient_id": string,"reject_reason": string | null,"resolved_at": string | null,"simplified_id": string | null,"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_minor": number,"created_at"?: string,"currency": string,"household_id": string,"id"?: string,"last_reminded_at"?: string | null,"note"?: string | null,"payer_id": string,"recipient_id": string,"reject_reason"?: string | null,"resolved_at"?: string | null,"status"?: string
+                    "amount_minor": number,"created_at"?: string,"currency": string,"household_id": string,"id"?: string,"last_reminded_at"?: string | null,"note"?: string | null,"payer_id": string,"recipient_id": string,"reject_reason"?: string | null,"resolved_at"?: string | null,"simplified_id"?: string | null,"status"?: string
                   }
                   Update: {
-                    "amount_minor"?: number,"created_at"?: string,"currency"?: string,"household_id"?: string,"id"?: string,"last_reminded_at"?: string | null,"note"?: string | null,"payer_id"?: string,"recipient_id"?: string,"reject_reason"?: string | null,"resolved_at"?: string | null,"status"?: string
+                    "amount_minor"?: number,"created_at"?: string,"currency"?: string,"household_id"?: string,"id"?: string,"last_reminded_at"?: string | null,"note"?: string | null,"payer_id"?: string,"recipient_id"?: string,"reject_reason"?: string | null,"resolved_at"?: string | null,"simplified_id"?: string | null,"status"?: string
                   }
                   Relationships: [
                     {
@@ -535,7 +535,27 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "members"
       referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "settlements_simplified_fk"
+      columns: ["household_id","simplified_id"]
+isOneToOne: false
+      referencedRelation: "simplified_repayments"
+      referencedColumns: ["household_id","id"]
     }
+                  ]
+                },"simplified_repayments": {
+                  Row: {
+                    "amount_minor": number,"created_at": string,"currency": string,"household_id": string,"id": string,"payer_id": string,"recipient_id": string,"reject_reason": string | null,"resolved_at": string | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_minor": number,"created_at"?: string,"currency": string,"household_id": string,"id"?: string,"payer_id": string,"recipient_id": string,"reject_reason"?: string | null,"resolved_at"?: string | null,"status"?: string
+                  }
+                  Update: {
+                    "amount_minor"?: number,"created_at"?: string,"currency"?: string,"household_id"?: string,"id"?: string,"payer_id"?: string,"recipient_id"?: string,"reject_reason"?: string | null,"resolved_at"?: string | null,"status"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"unavailability": {
                   Row: {
@@ -653,6 +673,21 @@ isOneToOne: false
                            },
 "record_repayment":
 { Args: { "p_actor": string,"p_amount": number,"p_note"?: string | null,"p_recipient": string }; Returns: string
+                           },
+"repayment_simplification":
+{ Args: { "p_household": string }; Returns: Json
+                           },
+"record_simplified_repayment":
+{ Args: { "p_actor": string,"p_amount": number,"p_legs": Json,"p_recipient": string }; Returns: string
+                           },
+"confirm_simplified_repayment":
+{ Args: { "p_actor": string,"p_repayment": string }; Returns: Json
+                           },
+"reject_simplified_repayment":
+{ Args: { "p_actor": string,"p_reason"?: string | null,"p_repayment": string }; Returns: Json
+                           },
+"cancel_simplified_repayment":
+{ Args: { "p_actor": string,"p_repayment": string }; Returns: Json
                            },
 "confirm_repayment":
 { Args: { "p_actor": string,"p_repayment": string }; Returns: Json
