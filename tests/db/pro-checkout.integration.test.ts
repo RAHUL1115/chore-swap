@@ -626,3 +626,123 @@ describe("Direct requests", () => {
     expect(gateway.initCalls).toBe(0);
   });
 });
+
+describe("Edge cases found in review", () => {
+  async function attemptOf(order: string) {
+    const { data } = await adminClient().from("pro_payment_attempts").select("*").eq("order_id", order).single();
+    return data as { id: string; check_count: number; checkout_url: string | null; provider_payment_id: string | null };
+  }
+
+  it("a refunded payment can never grant Pro, even when the last issue is closed differently", async () => {
+    const gateway = new FakeGateway();
+    const d = deps(gateway);
+    const h = await household("Refund flat", ["Asha", "Bo", "Cy"]);
+    const [payer, , leaves] = h.people;
+    const { order, payment } = await checkout(gateway, d, payer, h.id);
+    expect((await leaves.account.client.rpc("leave_household", { p_actor: leaves.member })).error).toBeNull();
+    gateway.set(payment.id, { status: "captured" });
+    await refresh(d, h.id);
+    expect(await openIssues(order.id)).toEqual(["member_left"]);
+    // An operator-level conflict on top (arranged directly), refunded out of band.
+    const db = adminClient();
+    const dup = await db
+      .from("pro_payment_issues")
+      .insert({ household_id: h.id, order_id: order.id, kind: "duplicate_payment", provider_payment_id: randomUUID() })
+      .select("id")
+      .single();
+    const refunded = await db.rpc("resolve_pro_issue", { p_issue: dup.data!.id, p_operator: "ops", p_resolution: "refunded", p_note: "returned the payment" });
+    expect(refunded.error).toBeNull();
+    // A replay with another disposition changes nothing.
+    const replay = await db.rpc("resolve_pro_issue", { p_issue: dup.data!.id, p_operator: "ops", p_resolution: "reconciled", p_note: "replayed" });
+    expect(replay.error).toBeNull();
+    expect((await db.from("pro_payment_issues").select("resolution").eq("id", dup.data!.id).single()).data!.resolution).toBe("refunded");
+    // The purchaser can't finalize a refunded payment.
+    expect((await payer.account.client.rpc("resolve_pro_review", { p_actor: payer.member, p_order: order.id })).error?.message).toBe(
+      "needs_manual_review",
+    );
+    const { data: left } = await db.from("pro_payment_issues").select("id").eq("order_id", order.id).is("resolved_at", null);
+    await db.rpc("resolve_pro_issue", { p_issue: left![0].id, p_operator: "ops", p_resolution: "dismissed", p_note: "refunded instead" });
+    const s = await status(payer, h.id);
+    expect(s.pro).toBe(false);
+    expect(s.history[0]).toMatchObject({ id: order.id, status: "failed", failure_reason: "refunded" });
+    // The pre-refund paid result, seen again, doesn't reopen it.
+    await webhook(d, payment.id);
+    expect((await status(payer, h.id)).history[0]).toMatchObject({ status: "failed" });
+  });
+
+  it("a second paid payment for the same order reference is flagged, not dropped", async () => {
+    const gateway = new FakeGateway();
+    const d = deps(gateway, CONTRACT_WITH_REFERENCE);
+    const h = await household("Second flat", ["Asha", "Bo"]);
+    const { order, payment } = await checkout(gateway, d, h.people[0], h.id);
+    gateway.set(payment.id, { status: "captured" });
+    await webhook(d, payment.id);
+    expect((await status(h.people[0], h.id)).pro).toBe(true);
+    const second = gateway.add({ reference: order.reference, status: "captured", amount: 30000, currency: "INR" });
+    await webhook(d, second.id);
+    expect(await openIssues(order.id)).toEqual(["payment_id_conflict"]);
+    expect((await status(h.people[0], h.id)).history[0].status).toBe("finalized");
+    expect((await linkedRecords(h.id)).expenses).toHaveLength(1);
+  });
+
+  it("a webhook that beats the init answer doesn't lose the checkout page", async () => {
+    const gateway = new FakeGateway();
+    const d = deps(gateway, CONTRACT_WITH_REFERENCE);
+    const h = await household("Early flat", ["Asha", "Bo"]);
+    const order = await confirmEqual(h.people[0], h.id);
+    const begun = await adminClient().rpc("begin_pro_checkout", { p_account: h.people[0].account.id, p_actor: h.people[0].member, p_order: order.id });
+    const attempt = (begun.data as { attempt: { id: string } }).attempt;
+    await adminClient().rpc("claim_pro_init", { p_attempt: attempt.id });
+    const payment = gateway.add({ reference: order.reference, status: "pending", amount: 30000, currency: "INR" });
+    await webhook(d, payment.id);
+    const recorded = await adminClient().rpc("record_pro_init", {
+      p_attempt: attempt.id, p_kind: "created", p_payment_id: payment.id, p_checkout_url: `https://mockgateway.com/pg/pay/${payment.id}`,
+    });
+    expect(recorded.data).toMatchObject({ status: "pending", checkout_url: `https://mockgateway.com/pg/pay/${payment.id}` });
+    expect(await begin(d, h.people[0], order.id)).toEqual({ kind: "redirect", url: `https://mockgateway.com/pg/pay/${payment.id}` });
+  });
+
+  it("Members refreshing don't use up the automatic verification budget", async () => {
+    const gateway = new FakeGateway();
+    const d = deps(gateway);
+    const h = await household("Busy flat", ["Asha", "Bo"]);
+    const { order } = await checkout(gateway, d, h.people[0], h.id);
+    for (let i = 0; i < 3; i++) await refresh(d, h.id);
+    expect((await attemptOf(order.id)).check_count).toBe(0);
+    expect((await status(h.people[0], h.id)).order).toMatchObject({ status: "pending" });
+  });
+
+  it("closing a review with no payment seen never strands the order", async () => {
+    const gateway = new FakeGateway();
+    gateway.init = "server_error";
+    const d = deps(gateway);
+    const h = await household("Strand flat", ["Asha", "Bo"]);
+    const order = await confirmEqual(h.people[0], h.id);
+    await begin(d, h.people[0], order.id);
+    await adminClient().from("pro_payment_attempts").update({ init_sent_at: new Date(Date.now() - 25 * 3600_000).toISOString() }).eq("order_id", order.id);
+    await refresh(d, h.id);
+    const { data: issues } = await adminClient().from("pro_payment_issues").select("id").eq("order_id", order.id).is("resolved_at", null);
+    expect(issues).toHaveLength(1);
+    // The operator confirmed with the provider that no payment exists.
+    await adminClient().rpc("resolve_pro_issue", { p_issue: issues![0].id, p_operator: "ops", p_resolution: "dismissed", p_note: "no payment at the provider" });
+    const s = await status(h.people[0], h.id);
+    expect(s.history[0]).toMatchObject({ id: order.id, status: "failed", failure_reason: "payment_failed" });
+    expect(s.checkout).toBe("available");
+
+    // Verification that ran out of time, dismissed: checking resumes.
+    const g2 = new FakeGateway();
+    const d2 = deps(g2);
+    const slow = await household("Slow flat", ["Asha", "Bo"]);
+    const second = await checkout(g2, d2, slow.people[0], slow.id);
+    const longAgo = new Date(Date.now() - 49 * 3600_000).toISOString();
+    await adminClient().from("pro_payment_attempts").update({ init_sent_at: longAgo, verify_window_from: longAgo }).eq("order_id", second.order.id);
+    await refresh(d2, slow.id);
+    expect(await openIssues(second.order.id)).toEqual(["verification_exhausted"]);
+    const { data: open } = await adminClient().from("pro_payment_issues").select("id").eq("order_id", second.order.id).is("resolved_at", null);
+    await adminClient().rpc("resolve_pro_issue", { p_issue: open![0].id, p_operator: "ops", p_resolution: "dismissed", p_note: "keep checking" });
+    expect((await status(slow.people[0], slow.id)).order).toMatchObject({ status: "pending", review_reason: null });
+    g2.set(second.payment.id, { status: "captured" });
+    await refresh(d2, slow.id);
+    expect((await status(slow.people[0], slow.id)).pro).toBe(true);
+  });
+});

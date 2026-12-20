@@ -131,9 +131,11 @@ async function observe(deps: CheckoutDeps, paymentId: string, attemptId: string 
     p_currency: result.currency,
     p_reference: result.reference,
   });
-  if (error) return { status: "failed", orderId: null };
+  // Not recorded: "error", never mistaken for a payment outcome, so a webhook stays queued.
+  if (error) return { status: "error", orderId: null };
   const recorded = data as { status: string; order_id: string | null };
   if (recorded.status === "verified" && recorded.order_id) {
+    // A failed finalization leaves the order verified for the next run.
     const finalized = await deps.db.rpc("finalize_pro_order", { p_order: recorded.order_id });
     if (!finalized.error) return { status: (finalized.data as { status: string }).status, orderId: recorded.order_id };
   }
@@ -216,8 +218,10 @@ async function processEvent(deps: CheckoutDeps, eventId: string, paymentIdHint: 
     return;
   }
   const outcome = await observe(deps, paymentIdHint, null);
-  // Unavailable: leave it unprocessed for the reconcile to retry.
-  if (outcome.status === "unavailable") return;
+  // The gateway or the database couldn't answer: leave it unprocessed for the
+  // reconcile to retry. Duplicate processing is harmless: every observation is
+  // applied idempotently under the Household lock.
+  if (outcome.status === "unavailable" || outcome.status === "error") return;
   await deps.db.rpc("finish_pro_webhook_event", { p_event: eventId, p_outcome: outcome.status });
 }
 

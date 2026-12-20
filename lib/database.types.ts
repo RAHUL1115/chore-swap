@@ -954,7 +954,7 @@ isOneToOne: false
 { Args: { "p_dedupe_key": string,"p_delivery_id": string,"p_event_id": string,"p_payment_id_hint": string }; Returns: Json
                            },
 "resolve_pro_issue":
-{ Args: { "p_finalize"?: boolean,"p_issue": string,"p_note": string,"p_operator": string,"p_resolution": string }; Returns: Json
+{ Args: { "p_issue": string,"p_note": string,"p_operator": string,"p_resolution": string }; Returns: Json
                            },
 "resolve_pro_review":
 { Args: { "p_actor": string,"p_amounts"?: (number)[],"p_order": string,"p_participants"?: (string)[],"p_split"?: string }; Returns: Json
