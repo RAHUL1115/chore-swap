@@ -353,6 +353,32 @@ describe("previews", () => {
     ]);
   });
 
+  it("count turns still to be generated in the window before previewing the ones after it", async () => {
+    const f = await flat("Pending flat", ["Ada", "Ben", "Cy"], { pro: true });
+    const [ada, ben, cy] = f.people;
+    // A Schedule whose next Monday hasn't been generated yet (as when a batch ran out).
+    const admin = adminClient();
+    const { data: s } = await admin
+      .from("schedules")
+      .insert({
+        household_id: f.id, name: "Mop", effort: 1, starts_on: monday, generate_from: monday,
+        weekdays: [1], is_general: false, created_by: ada.member,
+      })
+      .select("id")
+      .single();
+    await admin.from("schedule_rotations").insert([
+      { household_id: f.id, schedule_id: s!.id, member_id: ben.member, position: 1 },
+      { household_id: f.id, schedule_id: s!.id, member_id: cy.member, position: 2 },
+      { household_id: f.id, schedule_id: s!.id, member_id: ada.member, position: 3 },
+    ]);
+    const { data } = await ada.account.client.rpc("schedule_previews", { p_household: f.id, p_today: today, p_count: 2 });
+    // Ben takes next Monday when it's generated, so the turns after it are Cy's then Ada's.
+    expect((data as Record<string, unknown>)[s!.id]).toEqual([
+      { date: addDays(monday, 7), member_id: cy.member },
+      { date: addDays(monday, 14), member_id: ada.member },
+    ]);
+  });
+
   it("are refused to someone outside the Household", async () => {
     const f = await flat("Private preview flat", ["Ada"]);
     const stranger = await flat("Stranger preview flat", ["Zed"]);
