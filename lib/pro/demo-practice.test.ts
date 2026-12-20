@@ -7,6 +7,7 @@ const members = [
 ];
 
 const pending: DemoPractice = {
+  id: "p1",
   status: "pending",
   purchaserId: "a",
   amount: 30000,
@@ -25,6 +26,7 @@ describe("demoPracticeFromStatus", () => {
   it("reads the practice and the split preview", () => {
     const status = demoPracticeFromStatus({
       practice: {
+        id: "p1",
         status: "succeeded",
         purchaser_id: "a",
         amount: 30000,
@@ -37,7 +39,7 @@ describe("demoPracticeFromStatus", () => {
       },
       preview: { roster_version: "v1", amount: 30000, shares: [{ member_id: "a", amount: 30000 }] },
     });
-    expect(status.practice).toMatchObject({ status: "succeeded", purchaserId: "a", split: "exact", expenseId: "e1" });
+    expect(status.practice).toMatchObject({ id: "p1", status: "succeeded", purchaserId: "a", split: "exact", expenseId: "e1" });
     expect(status.preview).toEqual({ rosterVersion: "v1", amount: 30000, shares: [{ memberId: "a", amount: 30000 }] });
   });
 
@@ -85,6 +87,7 @@ describe("demoPracticeError", () => {
     expect(demoPracticeError({ message: "practice_complete" })).toBe(
       "You've already practised a successful upgrade. Reset the Demo to practise again.",
     );
+    expect(demoPracticeError({ message: "practice_changed" })).toMatch(/another tab/);
     expect(demoPracticeError({ message: "not_purchaser" })).toBe("Only the Member who started this practice can finish it.");
     expect(demoPracticeError({ message: "agreement_required" })).toBe("Confirm that everyone in the Household agreed to this split.");
   });

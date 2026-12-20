@@ -319,7 +319,10 @@ export function SplitForm({
   const [notice, setNotice] = useState<string | null>(null);
 
   const memberIds = preview.shares.map((s) => s.memberId);
-  const amounts = Object.fromEntries(memberIds.map((id) => [id, parseAmount(texts[id] ?? "", CODE, { allowZero: true }) ?? 0]));
+  const parsed = memberIds.map((id) => [id, parseAmount(texts[id] ?? "", CODE, { allowZero: true })] as const);
+  // An exact Share that isn't an amount never counts as zero.
+  const unreadable = split === "exact" && parsed.some(([, amount]) => amount === null);
+  const amounts = Object.fromEntries(parsed.map(([id, amount]) => [id, amount ?? 0]));
   const draft = splitDraft({ split, amounts }, memberIds);
   const nameOf = (id: string) =>
     id === member?.id ? "You" : (members.find((m) => m.id === id)?.displayName ?? "A Member who has since left");
@@ -332,7 +335,7 @@ export function SplitForm({
   }
 
   async function confirm() {
-    if (!member || !draft.ok) return;
+    if (!member || !draft.ok || unreadable) return;
     if (!agreed) {
       setError("Confirm that everyone in the Household agreed to this split.");
       return;
@@ -434,7 +437,9 @@ export function SplitForm({
         })}
       </ul>
       <p role="status" className="text-sm text-muted">
-        {draft.ok
+        {unreadable
+          ? "Each Share must be an amount of zero or more."
+          : draft.ok
           ? `Total ${PRO_PRICE_LABEL}. Every current Member is included, you too.`
           : draft.reason === "short"
             ? `${formatMoney(draft.difference ?? 0, CODE)} still to assign: the Shares must add up to ${PRO_PRICE_LABEL}.`
@@ -462,7 +467,7 @@ export function SplitForm({
 
       {error && <FormAlert>{error}</FormAlert>}
       <div>
-        <button type="submit" className={button.primary} disabled={busy || !draft.ok}>
+        <button type="submit" className={button.primary} disabled={busy || !draft.ok || unreadable}>
           {busy ? "Confirming…" : practice ? "Confirm and practise checkout" : "Confirm the split"}
         </button>
       </div>

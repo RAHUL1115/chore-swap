@@ -234,10 +234,16 @@ describe("Demo practice for Spec 5", () => {
         ...extra,
       });
     }
-    const finish = (actor: string, outcome: string) =>
-      owner.client.rpc("finish_demo_checkout", { p_actor: actor, p_outcome: outcome });
     const practice = async () =>
       ((await owner.client.rpc("demo_checkout_status", { p_household: demo })).data as { practice: Record<string, unknown> | null }).practice;
+    /** Finishes the practice the page shows now (or a given one, from a stale tab). */
+    const finish = async (actor: string, outcome: string, practiceId?: string) =>
+      owner.client.rpc("finish_demo_checkout", {
+        p_actor: actor,
+        p_practice: practiceId ?? ((await practice())?.id as string),
+        p_outcome: outcome,
+        p_today: today,
+      });
 
     it("previews ₹75 each for the four Demo members, You included", async () => {
       const m = await members(owner.client, demo);
@@ -256,6 +262,12 @@ describe("Demo practice for Spec 5", () => {
     it("needs the Household's agreement and a split of the whole ₹300 between everyone", async () => {
       const m = await members(owner.client, demo);
       expect((await start(m.idOf(YOU), { p_household_agreed: false })).error?.message).toBe("agreement_required");
+      const nested = await start(m.idOf(YOU), {
+        p_split: "exact",
+        p_participants: m.list.map((x) => x.id),
+        p_amounts: [[7500, 7500], [7500, 7500]],
+      });
+      expect(nested.error?.message).toBe("invalid_share");
       const short = await start(m.idOf(YOU), {
         p_split: "exact",
         p_participants: m.list.map((x) => x.id),
@@ -295,9 +307,13 @@ describe("Demo practice for Spec 5", () => {
       expect(await realPurchaseRows(demo)).toEqual({ orders: 0, attempts: 0, entitlements: 0 });
     });
 
-    it("practises a failed payment, which can be tried again", async () => {
+    it("practises a failed payment, which can be tried again; a stale tab can't finish the new practice", async () => {
       const m = await members(owner.client, demo);
+      const earlier = (await practice())!.id as string;
       expect((await start(m.idOf("Dev"))).data).toMatchObject({ status: "created" });
+      const stale = await finish(m.idOf("Dev"), "success", earlier);
+      expect(stale.error?.message).toBe("practice_changed");
+      expect((await finish(m.idOf("Dev"), "success", randomUUID())).error?.message).toBe("practice_changed");
       const failed = await finish(m.idOf("Dev"), "fail");
       expect(failed.data).toMatchObject({ status: "failed" });
       const { data: expenses } = await owner.client.from("expenses").select("id").eq("household_id", demo).like("description", "Household Pro%");
@@ -320,7 +336,7 @@ describe("Demo practice for Spec 5", () => {
 
       const { data: expenses } = await owner.client
         .from("expenses")
-        .select("id, description, payer_id, total_minor, currency, category, pro_order_id")
+        .select("id, description, payer_id, total_minor, currency, category, pro_order_id, spent_on")
         .eq("household_id", demo)
         .like("description", "Household Pro%");
       expect(expenses).toHaveLength(1);
@@ -331,6 +347,8 @@ describe("Demo practice for Spec 5", () => {
         currency: "INR",
         category: "household",
         pro_order_id: null,
+        // The Demo's own date (the browser's), as for its Chores.
+        spent_on: today,
       });
       const { data: shares } = await owner.client.from("expense_shares").select("member_id, amount_minor").eq("expense_id", expenses![0].id).order("position");
       expect(shares!.map((s) => [m.nameOf(s.member_id), s.amount_minor])).toEqual([
@@ -388,11 +406,15 @@ describe("Demo practice for Spec 5", () => {
         p_actor: realMember.id, p_roster_version: "x", p_split: "equal", p_participants: null, p_amounts: null, p_household_agreed: true,
       });
       expect(startReal.error?.message).toBe("not_allowed");
-      expect((await other.client.rpc("finish_demo_checkout", { p_actor: realMember.id, p_outcome: "success" })).error?.message).toBe("not_allowed");
+      expect((await other.client.rpc("finish_demo_checkout", {
+        p_actor: realMember.id, p_practice: randomUUID(), p_outcome: "success", p_today: today,
+      })).error?.message).toBe("not_allowed");
       expect((await other.client.rpc("demo_checkout_status", { p_household: demo })).error?.message).toBe("not_allowed");
 
       const m = await members(owner.client, demo);
-      expect((await other.client.rpc("finish_demo_checkout", { p_actor: m.idOf(YOU), p_outcome: "cancel" })).error).not.toBeNull();
+      expect((await other.client.rpc("finish_demo_checkout", {
+        p_actor: m.idOf(YOU), p_practice: randomUUID(), p_outcome: "cancel", p_today: today,
+      })).error).not.toBeNull();
       const forged = await owner.client.from("demo_checkout_practice").update({ status: "pending" }).eq("household_id", demo).select();
       expect(forged.data ?? []).toEqual([]);
       // A real Household gets no practice row, even from the secret key.

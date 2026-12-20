@@ -14,6 +14,8 @@ import { previewFrom, PURCHASE_ERRORS, sharesFrom, type ProShare, type PurchaseP
 export type DemoPracticeStatus = "pending" | "succeeded" | "cancelled" | "failed";
 
 export interface DemoPractice {
+  /** This practice's own id: finishing names it, so a stale tab can't end a newer one. */
+  id: string;
   status: DemoPracticeStatus;
   purchaserId: string;
   amount: number;
@@ -41,8 +43,9 @@ const isRow = (v: unknown): v is Row => typeof v === "object" && v !== null && !
 const str = (v: unknown) => (typeof v === "string" ? v : null);
 
 function practiceFrom(value: unknown): DemoPractice | null {
-  if (!isRow(value) || !STATUSES.includes(value.status as DemoPracticeStatus)) return null;
+  if (!isRow(value) || typeof value.id !== "string" || !STATUSES.includes(value.status as DemoPracticeStatus)) return null;
   return {
+    id: value.id,
     status: value.status as DemoPracticeStatus,
     purchaserId: str(value.purchaser_id) ?? "",
     amount: typeof value.amount === "number" ? value.amount : PRO_PRICE.amountMinor,
@@ -105,6 +108,8 @@ const PRACTICE_ERRORS: Readonly<Record<string, string>> = {
   practice_not_found: "There's no practice checkout to finish. Reload the page.",
   not_purchaser: "Only the Member who started this practice can finish it.",
   invalid_outcome: "Choose whether the payment succeeds, is cancelled or fails.",
+  practice_changed: "This practice checkout has changed in another tab or window. Here is the current one.",
+  invalid_today: "Your device's date looks wrong. Check it and try again.",
 };
 
 /** A readable reason a practice action failed. */

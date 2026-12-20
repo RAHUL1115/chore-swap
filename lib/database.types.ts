@@ -1013,7 +1013,7 @@ isOneToOne: false
 { Args: { "p_actor": string,"p_amounts": (number)[],"p_household_agreed": boolean,"p_participants": (string)[],"p_roster_version": string,"p_split": string }; Returns: Json
                            },
 "finish_demo_checkout":
-{ Args: { "p_actor": string,"p_outcome": string }; Returns: Json
+{ Args: { "p_actor": string,"p_outcome": string,"p_practice": string,"p_today": string }; Returns: Json
                            },
 "accept_invite":
 { Args: { "p_token": string }; Returns: string

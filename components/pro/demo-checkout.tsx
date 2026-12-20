@@ -7,6 +7,7 @@ import { useActingMember } from "@/components/household/acting-member";
 import { SplitForm } from "@/components/pro/pro-purchase";
 import { FormAlert } from "@/components/ui/field";
 import { button } from "@/components/ui/styles";
+import { householdToday } from "@/lib/household/today";
 import { formatMoney } from "@/lib/money";
 import { demoPracticeError, demoPracticeText, type DemoCheckoutStatus } from "@/lib/pro/demo-practice";
 import type { StatusTone } from "@/lib/pro/purchase";
@@ -35,7 +36,7 @@ const OUTCOMES: readonly { outcome: Outcome; label: string; primary: boolean }[]
  * payment service, and the Demo's Pro access never depends on it.
  */
 export function DemoCheckout({ status, householdId, householdName }: { status: DemoCheckoutStatus; householdId: string; householdName: string }) {
-  const { members, member } = useActingMember();
+  const { household, members, member } = useActingMember();
   const router = useRouter();
   const [busy, setBusy] = useState<Outcome | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,10 +49,17 @@ export function DemoCheckout({ status, householdId, householdName }: { status: D
     if (!member) return;
     setBusy(outcome);
     setError(null);
-    const { error: rpcError } = await createClient().rpc("finish_demo_checkout", { p_actor: member.id, p_outcome: outcome });
+    if (!practice) return;
+    const { error: rpcError } = await createClient().rpc("finish_demo_checkout", {
+      p_actor: member.id,
+      p_practice: practice.id,
+      p_outcome: outcome,
+      p_today: householdToday(household),
+    });
     setBusy(null);
     if (rpcError) setError(demoPracticeError(rpcError));
-    else router.refresh();
+    // practice_changed too: show the practice that is current now.
+    router.refresh();
   }
 
   return (

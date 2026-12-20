@@ -334,7 +334,7 @@ describe("celebrations", () => {
 });
 
 describe("Demo household", () => {
-  it("explores the Pro goal, and Reset demo clears goals", async () => {
+  it("explores the Pro goal, and Reset demo puts back only the sample goal", async () => {
     const owner = await createTestAccount("Demo owner");
     const { data: demoId, error } = await owner.client.rpc("create_my_demo", { p_today: today });
     expect(error).toBeNull();
@@ -347,7 +347,11 @@ describe("Demo household", () => {
     const demo: Housemate = { account: owner, member: you!.id };
     expect((await setGoal(demo, { target: 75, reward: "Takeaway night" })).error).toBeNull();
     expect((await owner.client.rpc("reset_demo", { p_household: demoId as string, p_today: today })).error).toBeNull();
-    const { data: goals } = await owner.client.from("household_goals").select("id").eq("household_id", demoId as string);
-    expect(goals).toEqual([]);
+    const { data: goals } = await owner.client
+      .from("household_goals")
+      .select("target_percent, reward")
+      .eq("household_id", demoId as string);
+    // The practised goal is gone; the Demo's sample goal (S5-T11) is back.
+    expect(goals).toEqual([{ target_percent: 80, reward: "Choose movie night" }]);
   });
 });
