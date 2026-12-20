@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
-import type { LedgerEntry, PendingRepayment } from "@/lib/rules";
+import type { Debt, LedgerEntry, PendingRepayment } from "@/lib/rules";
 import { readAllPages } from "./pages";
 
 /** How many recent expenses the screen lists at first (balances always use every item; open Disputes' expenses are always listed). */
@@ -53,6 +53,37 @@ export interface SettlementView {
   createdAt: string;
   resolvedAt: string | null;
   lastRemindedAt: string | null;
+  /** Set on a leg of a simplified repayment: it changes only with it. */
+  simplifiedId: string | null;
+}
+
+/**
+ * A simplified repayment (Household Pro): the payer paid someone other than
+ * whom they owed, settling its legs, the original debts, all at once when the
+ * recipient confirms.
+ */
+export interface SimplifiedView {
+  id: string;
+  payerId: string;
+  recipientId: string;
+  currency: string;
+  amount: number;
+  status: SettlementStatus;
+  rejectReason: string | null;
+  createdAt: string;
+  /** The debts it settles: each leg's payer owed its recipient. */
+  legs: Debt[];
+}
+
+/** Why a pair is left out of simplified repayment suggestions. */
+export type LeftOutReason = "former_member" | "pending" | "disputed";
+
+/** What the suggestions are worked out from (Household Pro only). */
+export interface SimplificationInput {
+  /** Each pair's actionable debt that can be netted. */
+  debts: Debt[];
+  /** Pairs (or disputed amounts) left out, and why. */
+  leftOut: { debtorId: string; creditorId: string; amount: number; disputed: number; reason: LeftOutReason }[];
 }
 
 export type DisputeStatus = "open" | "resolved" | "withdrawn" | "voided";
@@ -91,6 +122,10 @@ export interface MoneyData {
   pending: PendingRepayment[];
   /** Every open Dispute, then recent closed ones, newest first. */
   disputes: DisputeView[];
+  /** Every pending simplified repayment, then recent closed ones, newest first. */
+  simplified: SimplifiedView[];
+  /** The input for simplified repayment suggestions: only read in a Pro Household. */
+  simplification: SimplificationInput | null;
 }
 
 type Client = SupabaseClient<Database>;
@@ -107,6 +142,8 @@ export interface LoadMoneyOptions {
   currency?: string;
   /** How many recent expenses to list (default EXPENSE_PAGE). */
   expenseLimit?: number;
+  /** A Pro Household: also read what simplified repayment suggestions are worked out from. */
+  pro?: boolean;
 }
 
 const EXPENSE_COLUMNS =
@@ -122,10 +159,14 @@ export async function loadMoney(client: Client, householdId: string, options: Lo
   const known = options.currency === undefined ? undefined : { currency: options.currency };
   const expenseLimit = options.expenseLimit ?? EXPENSE_PAGE;
   const settlementColumns =
-    "id, payer_id, recipient_id, currency, amount_minor, note, status, reject_reason, created_at, resolved_at, last_reminded_at";
+    "id, payer_id, recipient_id, currency, amount_minor, note, status, reject_reason, created_at, resolved_at, last_reminded_at, simplified_id";
+  const simplifiedColumns =
+    "id, payer_id, recipient_id, currency, amount_minor, status, reject_reason, created_at, settlements(payer_id, recipient_id, amount_minor, created_at, id)";
   const disputeColumns = "id, expense_id, member_id, reason, response, status, expense_version, created_at";
-  const [household, members, expenses, proposals, ledger, anyExpense, pendingRows, settledRows, openDisputes, closedDisputes] =
-    await Promise.all([
+  const [
+    household, members, expenses, proposals, ledger, anyExpense, pendingRows, settledRows, openDisputes, closedDisputes,
+    pendingSimplified, closedSimplified, simplification,
+  ] = await Promise.all([
     known
       ? Promise.resolve({ data: { currency: known.currency }, error: null })
       : client.from("households").select("currency").eq("id", householdId).single(),
@@ -181,8 +222,27 @@ export async function loadMoney(client: Client, householdId: string, options: Lo
       .neq("status", "open")
       .order("created_at", { ascending: false })
       .limit(HISTORY_PAGE),
+    client
+      .from("simplified_repayments")
+      .select(simplifiedColumns)
+      .eq("household_id", householdId)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false }),
+    client
+      .from("simplified_repayments")
+      .select(simplifiedColumns)
+      .eq("household_id", householdId)
+      .neq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(HISTORY_PAGE),
+    options.pro
+      ? client.rpc("repayment_simplification", { p_household: householdId })
+      : Promise.resolve({ data: null, error: null }),
   ]);
-  for (const r of [household, members, expenses, proposals, ledger, anyExpense, pendingRows, settledRows, openDisputes, closedDisputes])
+  for (const r of [
+    household, members, expenses, proposals, ledger, anyExpense, pendingRows, settledRows, openDisputes, closedDisputes,
+    pendingSimplified, closedSimplified, simplification,
+  ])
     if (r.error) throw r.error;
 
   // Older expenses with an open Dispute are always listed: the Dispute still holds them out of balances.
@@ -228,9 +288,11 @@ export async function loadMoney(client: Client, householdId: string, options: Lo
     createdAt: st.created_at,
     resolvedAt: st.resolved_at,
     lastRemindedAt: st.last_reminded_at,
+    simplifiedId: st.simplified_id,
   }));
-  const settlementLabel = (note: string | null) => (note ? `Repayment (${note})` : "Repayment");
-  for (const st of settlements) sources.set(st.id, { description: settlementLabel(st.note), spentOn: st.createdAt.slice(0, 10) });
+  const settlementLabel = (st: SettlementView) =>
+    st.simplifiedId ? "Simplified repayment" : st.note ? `Repayment (${st.note})` : "Repayment";
+  for (const st of settlements) sources.set(st.id, { description: settlementLabel(st), spentOn: st.createdAt.slice(0, 10) });
   // Confirmed Settlements older than the listed ones still count: label them too.
   const olderSettlements = ledger.data!.filter((l) => l.source === "settlement" && !sources.has(l.source_id));
   for (const l of olderSettlements) sources.set(l.source_id, { description: "Repayment", spentOn: l.occurred_on });
@@ -277,6 +339,20 @@ export async function loadMoney(client: Client, householdId: string, options: Lo
       expenseVersion: d.expense_version,
       createdAt: d.created_at,
     })),
+    simplified: [...pendingSimplified.data!, ...closedSimplified.data!].map((sr) => ({
+      id: sr.id,
+      payerId: sr.payer_id,
+      recipientId: sr.recipient_id,
+      currency: sr.currency,
+      amount: sr.amount_minor,
+      status: sr.status as SettlementStatus,
+      rejectReason: sr.reject_reason,
+      createdAt: sr.created_at,
+      legs: [...sr.settlements]
+        .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+        .map((l) => ({ debtorId: l.payer_id, creditorId: l.recipient_id, amount: l.amount_minor })),
+    })),
+    simplification: simplification.data ? simplificationInput(simplification.data) : null,
     ledger: ledger.data!.map((l) => ({
       source: l.source ?? "expense",
       sourceId: l.source_id,
@@ -285,6 +361,25 @@ export async function loadMoney(client: Client, householdId: string, options: Lo
       amount: l.amount_minor,
       occurredOn: l.occurred_on,
       disputed: l.disputed ?? false,
+    })),
+  };
+}
+
+interface SimplificationJson {
+  debts: { debtor_id: string; creditor_id: string; amount: number }[];
+  left_out: { debtor_id: string; creditor_id: string; amount: number; disputed: number; reason: LeftOutReason }[];
+}
+
+function simplificationInput(json: unknown): SimplificationInput {
+  const { debts, left_out } = json as SimplificationJson;
+  return {
+    debts: debts.map((d) => ({ debtorId: d.debtor_id, creditorId: d.creditor_id, amount: d.amount })),
+    leftOut: left_out.map((l) => ({
+      debtorId: l.debtor_id,
+      creditorId: l.creditor_id,
+      amount: l.amount,
+      disputed: l.disputed,
+      reason: l.reason,
     })),
   };
 }
