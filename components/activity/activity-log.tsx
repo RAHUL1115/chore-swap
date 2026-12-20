@@ -144,6 +144,9 @@ const BADGES: Record<string, { icon: IconName; className: string }> = {
   chore_scheduled: { icon: "repeat", className: "bg-subtle text-muted" },
   unavailability_added: { icon: "clock", className: "bg-subtle text-muted" },
   unavailability_removed: { icon: "clock", className: "bg-subtle text-muted" },
+  pro_purchase_confirmed: { icon: "wallet", className: "bg-subtle text-muted" },
+  pro_purchase_cancelled: { icon: "x", className: "bg-subtle text-muted" },
+  pro_checkout_started: { icon: "wallet", className: "bg-subtle text-muted" },
 };
 
 /** The Activity log: every change in the Household, newest first, grouped by day. */

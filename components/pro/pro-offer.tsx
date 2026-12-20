@@ -1,4 +1,6 @@
 import { Icon } from "@/components/ui/icons";
+import { ProPurchase } from "@/components/pro/pro-purchase";
+import type { PurchaseStatus } from "@/lib/pro/purchase";
 import { checkoutNotice, PLAN_COMPARISON, PRO_PRICE_LABEL, PRO_TERMS, type HouseholdPro } from "@/lib/pro/offer";
 
 const grantedFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "long", year: "numeric" });
@@ -7,17 +9,20 @@ const grantedFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month
  * The Household Pro offer (stories 1, 2 and 4): Free beside Pro, the one-time
  * price and its terms, the eligible Household's name, the simulated payment,
  * and why checkout can or can't start. Everything comes from the server's
- * status; the checkout itself is a later ticket's (S5-T3/T4), so even an
- * eligible Household only sees that it can upgrade.
+ * status. Below it, the purchase itself (S5-T3): the split preview and
+ * confirmation, and the order status and history every Member sees; the
+ * payment step arrives with the checkout ticket (S5-T4).
  */
 export function ProOffer({
   householdName,
   currency,
   status,
+  purchase,
 }: {
   householdName: string;
   currency: string;
   status: HouseholdPro;
+  purchase: PurchaseStatus;
 }) {
   const notice = checkoutNotice(status.checkout, { householdName, currency });
   return (
@@ -82,6 +87,9 @@ export function ProOffer({
           <p role="status" className={`rounded-lg p-4 ${notice.canCheckout ? "bg-primary-tint" : "bg-subtle"}`}>
             {notice.message}
           </p>
+          {(notice.canCheckout || purchase.order || purchase.history.length > 0) && (
+            <ProPurchase status={purchase} householdName={householdName} />
+          )}
         </section>
       </div>
     </main>

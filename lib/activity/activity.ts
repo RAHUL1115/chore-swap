@@ -65,7 +65,10 @@ export type ActivityKind =
   | "unavailability_removed"
   | "goal_set"
   | "goal_stopped"
-  | "goal_reached";
+  | "goal_reached"
+  | "pro_purchase_confirmed"
+  | "pro_purchase_cancelled"
+  | "pro_checkout_started";
 
 /** One Activity log row as read from the database. */
 export interface ActivityRow {

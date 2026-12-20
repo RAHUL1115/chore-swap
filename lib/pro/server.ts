@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { errorCode } from "@/lib/errors/codes";
 import { householdProFromStatus, NO_PRO, type HouseholdPro } from "./offer";
+import { NO_PURCHASE, purchaseFromStatus, type PurchaseStatus } from "./purchase";
 
 /**
  * Household Pro checks for server code (Server Components, Server Actions,
@@ -38,4 +39,10 @@ export async function requireHouseholdPro(supabase: SupabaseClient, actorId: str
   }
   const householdId = (data as { household_id?: unknown } | null)?.household_id;
   return typeof householdId === "string" ? { ok: true, householdId } : { ok: false, code: "failed" };
+}
+
+/** The Household's purchase status (order, split preview, history) for the signed-in Account; nothing if they can't see it. */
+export async function getProPurchase(supabase: SupabaseClient, householdId: string): Promise<PurchaseStatus> {
+  const { data, error } = await supabase.rpc("pro_purchase_status", { p_household: householdId });
+  return error ? NO_PURCHASE : purchaseFromStatus(data);
 }
