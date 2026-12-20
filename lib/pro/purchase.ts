@@ -1,0 +1,240 @@
+import { byErrorCode, HOUSEHOLD_ARCHIVED, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
+import { sharePreview } from "@/lib/money";
+import { PRO_PRICE, PRO_PRICE_LABEL, type CheckoutAvailability } from "./offer";
+
+/**
+ * Household Pro purchase orders on screen (S5-T3): the split preview, the
+ * Payer's edits, and the order status every Member sees. The database owns
+ * the order (public.pro_purchase_status, confirm_pro_purchase,
+ * cancel_pro_order, start_pro_checkout); this only reads and words it
+ * (docs/specs/01-database-design.md, "Spec 5 decisions: purchase orders").
+ */
+
+export type OrderStatus = "initiated" | "pending" | "verified" | "finalized" | "failed" | "cancelled" | "review_required";
+
+export interface ProShare {
+  memberId: string;
+  /** INR paise. */
+  amount: number;
+}
+
+export interface PurchaseAttempt {
+  attemptNo: number;
+  status: string;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  reference: string;
+  status: OrderStatus;
+  purchaserId: string;
+  amount: number;
+  currency: string;
+  split: "equal" | "exact";
+  createdAt: string;
+  expiresAt: string;
+  cancelReason: string | null;
+  /** An unstarted order still matches the Household's current Members. */
+  rosterCurrent: boolean;
+  shares: ProShare[];
+  attempts: PurchaseAttempt[];
+}
+
+/** The default split for the current Members, against the roster it was computed for. */
+export interface PurchasePreview {
+  rosterVersion: string;
+  amount: number;
+  shares: ProShare[];
+}
+
+export interface PurchaseStatus {
+  pro: boolean;
+  checkout: CheckoutAvailability;
+  /** The Household's unresolved order, if any. */
+  order: PurchaseOrder | null;
+  /** While checkout is available. */
+  preview: PurchasePreview | null;
+  /** The most recent orders, newest first. */
+  history: PurchaseOrder[];
+}
+
+const ORDER_STATUSES: readonly OrderStatus[] = [
+  "initiated",
+  "pending",
+  "verified",
+  "finalized",
+  "failed",
+  "cancelled",
+  "review_required",
+];
+const CHECKOUTS: readonly CheckoutAvailability[] = ["available", "already_pro", "demo", "archived", "not_inr"];
+
+export const NO_PURCHASE: PurchaseStatus = { pro: false, checkout: "unavailable", order: null, preview: null, history: [] };
+
+type Row = Record<string, unknown>;
+const isRow = (v: unknown): v is Row => typeof v === "object" && v !== null && !Array.isArray(v);
+const str = (v: unknown) => (typeof v === "string" ? v : null);
+const num = (v: unknown) => (typeof v === "number" ? v : 0);
+const rows = (v: unknown): Row[] => (Array.isArray(v) ? v.filter(isRow) : []);
+
+function sharesFrom(value: unknown): ProShare[] {
+  return rows(value).map((s) => ({ memberId: str(s.member_id) ?? "", amount: num(s.amount) }));
+}
+
+function previewFrom(value: unknown): PurchasePreview | null {
+  if (!isRow(value) || typeof value.roster_version !== "string") return null;
+  return { rosterVersion: value.roster_version, amount: num(value.amount), shares: sharesFrom(value.shares) };
+}
+
+function orderFrom(value: unknown): PurchaseOrder | null {
+  if (!isRow(value) || typeof value.id !== "string" || !ORDER_STATUSES.includes(value.status as OrderStatus)) return null;
+  return {
+    id: value.id,
+    reference: str(value.reference) ?? "",
+    status: value.status as OrderStatus,
+    purchaserId: str(value.purchaser_id) ?? "",
+    amount: num(value.amount),
+    currency: str(value.currency) ?? PRO_PRICE.currency,
+    split: value.split === "exact" ? "exact" : "equal",
+    createdAt: str(value.created_at) ?? "",
+    expiresAt: str(value.expires_at) ?? "",
+    cancelReason: str(value.cancel_reason),
+    rosterCurrent: value.roster_current !== false,
+    shares: sharesFrom(value.shares),
+    attempts: rows(value.attempts).map((a) => ({
+      attemptNo: num(a.attempt_no),
+      status: str(a.status) ?? "",
+      createdAt: str(a.created_at) ?? "",
+      completedAt: str(a.completed_at),
+    })),
+  };
+}
+
+/** Reads `pro_purchase_status`'s result. Anything unexpected reads as nothing to show. */
+export function purchaseFromStatus(value: unknown): PurchaseStatus {
+  if (!isRow(value) || typeof value.pro !== "boolean") return NO_PURCHASE;
+  return {
+    pro: value.pro,
+    checkout: CHECKOUTS.includes(value.checkout as CheckoutAvailability) ? (value.checkout as CheckoutAvailability) : "unavailable",
+    order: orderFrom(value.order),
+    preview: previewFrom(value.preview),
+    history: rows(value.history)
+      .map(orderFrom)
+      .filter((o): o is PurchaseOrder => o !== null),
+  };
+}
+
+export type SplitDraft =
+  | { ok: true; split: "equal" | "exact"; participants: string[]; amounts: number[] | null; shares: ProShare[] }
+  | { ok: false; reason: "short" | "over" | "no_participants"; difference?: number };
+
+/**
+ * The Payer's split, ready for `confirm_pro_purchase`: every current Member
+ * (`memberIds`, in joining order), equal by default with #28's rounding, or
+ * exact paise that must add up to the price.
+ */
+export function splitDraft(
+  input: { split: "equal" | "exact"; amounts: Readonly<Record<string, number>> },
+  memberIds: readonly string[],
+): SplitDraft {
+  const preview = sharePreview(
+    { split: input.split, total: PRO_PRICE.amountMinor, participants: [...memberIds], amounts: { ...input.amounts } },
+    memberIds.map((id) => ({ id })),
+  );
+  if (!preview.ok) return preview.reason === "no_participants" ? { ok: false, reason: "no_participants" } : preview;
+  return {
+    ok: true,
+    split: input.split,
+    participants: preview.shares.map((s) => s.memberId),
+    amounts: input.split === "exact" ? preview.shares.map((s) => s.amount) : null,
+    shares: preview.shares,
+  };
+}
+
+export type StatusTone = "pending" | "done" | "problem" | "neutral";
+
+const CANCEL_REASONS: Readonly<Record<string, string>> = {
+  purchaser_cancelled: "The Member who confirmed it cancelled it before checkout.",
+  superseded: "Replaced by a new split before checkout.",
+  roster_changed: "The Household's Members changed before checkout, so the split needed agreeing again.",
+  expired: "Checkout didn't start within a day of confirming.",
+  household_archived: "The Household was archived before checkout.",
+  already_pro: "The Household already had Household Pro.",
+  not_inr: "The Household's currency isn't INR.",
+};
+
+/** One order's status in words, for every Member: pending, failed or complete. */
+export function orderStatusText(
+  order: PurchaseOrder,
+  members: readonly { id: string; name: string }[],
+  viewerId: string | null,
+): { tone: StatusTone; title: string; detail: string } {
+  const purchaser = members.find((m) => m.id === order.purchaserId)?.name ?? "A former Member";
+  const mine = viewerId !== null && order.purchaserId === viewerId;
+  switch (order.status) {
+    case "initiated":
+      return {
+        tone: "pending",
+        title: mine ? "You confirmed the split" : `${purchaser} is upgrading the Household`,
+        detail: !order.rosterCurrent
+          ? "The Household's Members changed since the split was agreed. Confirm a fresh split before checkout."
+          : "The split is agreed. Checkout hasn't started yet, so nobody has paid anything.",
+      };
+    case "pending":
+    case "verified":
+      return {
+        tone: "pending",
+        title: "Upgrade pending",
+        detail: `${mine ? "Your" : `${purchaser}'s`} simulated checkout has started. Nobody else can start another purchase until it finishes.`,
+      };
+    case "finalized":
+      return { tone: "done", title: "Upgrade complete", detail: `${purchaser} paid ${PRO_PRICE_LABEL}. Household Pro is on for everyone.` };
+    case "failed":
+      return { tone: "problem", title: "Upgrade failed", detail: "The checkout didn't go through. Nothing was charged and anyone can try again." };
+    case "review_required":
+      return {
+        tone: "problem",
+        title: "Upgrade needs review",
+        detail: "Something about this payment didn't match. It's kept on hold so nobody pays twice.",
+      };
+    case "cancelled":
+      return { tone: "neutral", title: "Cancelled", detail: CANCEL_REASONS[order.cancelReason ?? ""] ?? "Cancelled before checkout." };
+  }
+}
+
+export type ConfirmOutcome =
+  | { kind: "created" }
+  | { kind: "existing" }
+  | { kind: "roster_changed"; preview: PurchasePreview }
+  | { kind: "unknown" };
+
+/** Reads `confirm_pro_purchase`'s result. */
+export function confirmOutcome(value: unknown): ConfirmOutcome {
+  if (!isRow(value)) return { kind: "unknown" };
+  if (value.status === "created") return { kind: "created" };
+  if (value.status === "existing") return { kind: "existing" };
+  if (value.status === "roster_changed") {
+    const preview = previewFrom(value.preview);
+    if (preview) return { kind: "roster_changed", preview };
+  }
+  return { kind: "unknown" };
+}
+
+const PURCHASE_ERRORS: Readonly<Record<string, string>> = {
+  agreement_required: "Confirm that everyone in the Household agreed to this split.",
+  invalid_split: "Choose how to split it.",
+  invalid_participant: "Everyone who is a Member now must be in the split, once each. Someone may have joined or left: reload and try again.",
+  invalid_share: "Each Share must be zero or more.",
+  shares_mismatch: `The Shares must add up to ${PRO_PRICE_LABEL}.`,
+  already_pro: "This Household already has Household Pro.",
+  not_inr: "Checkout is only available for Households that keep their money in INR.",
+  order_not_found: "This purchase no longer exists. Reload the page.",
+  not_purchaser: "Only the Member who confirmed this purchase can do that.",
+  household_archived: HOUSEHOLD_ARCHIVED,
+  not_allowed: NOT_ALLOWED,
+};
+
+/** A readable reason a purchase action failed. */
+export const purchaseActionError = byErrorCode(PURCHASE_ERRORS, SAVE_FAILED);

@@ -152,6 +152,8 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
           router.refresh();
           scheduleRefetch();
         })
+        // Household Pro purchases: every Member sees one start, stall or finish.
+        .on("postgres_changes", { event: "*", schema: "public", table: "pro_orders", filter }, () => router.refresh())
         .on("postgres_changes", { event: "*", schema: "public", table: "members", filter }, () => {
           // The Member list comes from the server-rendered frame.
           router.refresh();

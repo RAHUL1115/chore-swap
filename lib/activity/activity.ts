@@ -58,7 +58,10 @@ export type ActivityKind =
   | "schedule_stopped"
   | "chore_scheduled"
   | "unavailability_added"
-  | "unavailability_removed";
+  | "unavailability_removed"
+  | "pro_purchase_confirmed"
+  | "pro_purchase_cancelled"
+  | "pro_checkout_started";
 
 /** One Activity log row as read from the database. */
 export interface ActivityRow {
