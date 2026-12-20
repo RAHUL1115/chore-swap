@@ -14,9 +14,10 @@ export interface Badge {
   kind: BadgeKind;
   choreName: string;
   awardedAt: string;
-  /** The qualifying action no longer stands (undone or deleted). Never shown. */
-  revoked: boolean;
 }
+
+/** A Member's standing badges per kind (revoked ones never count). */
+export type BadgeCounts = Record<BadgeKind, number>;
 
 export interface BadgeLine {
   kind: BadgeKind;
@@ -33,12 +34,9 @@ function lineText(kind: BadgeKind, n: number): string {
   return n === 1 ? "You completed 1 recurring chore." : `You completed ${n} recurring chores.`;
 }
 
-/** One line per kind with standing badges, counting only the Member's own. */
-export function badgeLines(badges: readonly Badge[]): BadgeLine[] {
-  return KINDS.flatMap((kind) => {
-    const count = badges.filter((b) => b.kind === kind && !b.revoked).length;
-    return count ? [{ kind, count, text: lineText(kind, count) }] : [];
-  });
+/** One line per kind the Member has standing badges of. */
+export function badgeLines(counts: BadgeCounts): BadgeLine[] {
+  return KINDS.flatMap((kind) => (counts[kind] ? [{ kind, count: counts[kind], text: lineText(kind, counts[kind]) }] : []));
 }
 
 /** How to show newly earned badges: like a goal celebration, honouring opt-out and reduced motion. */

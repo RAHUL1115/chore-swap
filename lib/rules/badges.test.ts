@@ -2,28 +2,23 @@ import { describe, expect, it } from "vitest";
 import { badgeLines, badgeMoment, badgeMomentText, type Badge } from "@/lib/rules";
 
 function badge(overrides: Partial<Badge> & Pick<Badge, "id" | "kind">): Badge {
-  return { choreName: "Bins", awardedAt: "2026-12-20T10:00:00Z", revoked: false, ...overrides };
+  return { choreName: "Bins", awardedAt: "2026-12-20T10:00:00Z", ...overrides };
 }
 
 describe("badgeLines", () => {
-  it("counts only standing badges, in the Member's own words, singular and plural", () => {
-    const lines = badgeLines([
-      badge({ id: "1", kind: "cover_taken" }),
-      badge({ id: "2", kind: "recurring_done" }),
-      badge({ id: "3", kind: "recurring_done" }),
-      badge({ id: "4", kind: "recurring_done", revoked: true }),
-    ]);
-    expect(lines).toEqual([
+  it("words the Member's own standing badges, singular and plural", () => {
+    expect(badgeLines({ cover_taken: 1, recurring_done: 2 })).toEqual([
       { kind: "cover_taken", count: 1, text: "You covered 1 chore for a housemate." },
       { kind: "recurring_done", count: 2, text: "You completed 2 recurring chores." },
+    ]);
+    expect(badgeLines({ cover_taken: 2, recurring_done: 1 })).toEqual([
+      { kind: "cover_taken", count: 2, text: "You covered 2 chores for housemates." },
+      { kind: "recurring_done", count: 1, text: "You completed 1 recurring chore." },
     ]);
   });
 
   it("leaves out a kind with no standing badges", () => {
-    expect(badgeLines([badge({ id: "1", kind: "cover_taken", revoked: true })])).toEqual([]);
-    expect(badgeLines([badge({ id: "1", kind: "cover_taken" }), badge({ id: "2", kind: "cover_taken" })])).toEqual([
-      { kind: "cover_taken", count: 2, text: "You covered 2 chores for housemates." },
-    ]);
+    expect(badgeLines({ cover_taken: 0, recurring_done: 0 })).toEqual([]);
   });
 });
 

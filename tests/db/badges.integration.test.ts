@@ -328,4 +328,30 @@ describe("Demo household", () => {
     expect((await myBadges(me, demoId as string)).filter((b) => b.seen_at === null)).toEqual([]);
     expect((await myBadges(me, demoId as string)).filter((b) => b.chore_id === bins)).toEqual([]);
   });
+
+  it("gives the seeded recurring completion a badge already seen, so undo and redo never celebrate it", async () => {
+    const { data: demoId } = await ben.client.rpc("create_my_demo", { p_today: today });
+    const admin = adminClient();
+    const { data: priya } = await admin
+      .from("members")
+      .select("id")
+      .eq("household_id", demoId as string)
+      .eq("demo_slot", "priya")
+      .single();
+    const { data: recycling } = await admin
+      .from("chores")
+      .select("id")
+      .eq("household_id", demoId as string)
+      .eq("name", "Take out recycling")
+      .single();
+    const asPriya = { account: ben, member: priya!.id };
+    const seeded = await myBadges(asPriya, demoId as string);
+    expect(seeded).toEqual([
+      expect.objectContaining({ kind: "recurring_done", chore_id: recycling!.id, revoked_at: null, seen_at: expect.any(String) }),
+    ]);
+
+    await setDone(asPriya, recycling!.id, false);
+    await setDone(asPriya, recycling!.id, true);
+    expect((await claim(asPriya)).data).toEqual([]);
+  });
 });

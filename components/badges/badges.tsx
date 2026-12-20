@@ -39,16 +39,19 @@ function MyBadges({ householdId, memberId }: { householdId: string; memberId: st
   );
   const prefersReducedMotion = usePrefersReducedMotion();
   const [showing, setShowing] = useState<{ earned: Badge[]; moment: Exclude<CelebrationMoment, null> } | null>(null);
-  const [claimedKey, setClaimedKey] = useState<string | null>(null);
+  // The last claim: retried after a failure once live data moves on, never repeated after success.
+  const [claimed, setClaimed] = useState<{ key: string; version: number; ok: boolean } | null>(null);
 
   // Claim unseen badges once; a claim made while celebrations are off just uses them up.
   // Another device or tab that claims first leaves nothing here, so it is shown once.
   const unseenKey = data?.unseenIds.join(",") || null;
   useEffect(() => {
-    if (!data || !unseenKey || unseenKey === claimedKey) return;
+    if (!data || !unseenKey) return;
+    if (claimed?.key === unseenKey && (claimed.ok || claimed.version === dataVersion)) return;
     void (async () => {
-      setClaimedKey(unseenKey);
+      setClaimed({ key: unseenKey, version: dataVersion, ok: true });
       const earned = await claimBadgeMoments(createClient(), memberId);
+      if (!earned) return setClaimed({ key: unseenKey, version: dataVersion, ok: false });
       const moment = badgeMoment({
         earned: earned.length > 0,
         showCelebrations: data.preferences.showCelebrations,
@@ -57,17 +60,19 @@ function MyBadges({ householdId, memberId }: { householdId: string; memberId: st
       });
       if (moment) setShowing({ earned, moment });
     })();
-  }, [data, unseenKey, claimedKey, memberId, prefersReducedMotion]);
+  }, [data, unseenKey, claimed, dataVersion, memberId, prefersReducedMotion]);
 
   if (!data) return null;
-  const lines = badgeLines(data.badges);
+  const lines = badgeLines(data.counts);
+  // A badge undone or deleted while its moment is open drops out of it.
+  const earned = showing?.earned.filter((b) => data.standingIds.includes(b.id)) ?? [];
 
   return (
     <section aria-labelledby="badges-heading" className="rounded-lg bg-surface p-4 shadow-card md:p-5">
       <h2 id="badges-heading" className="text-md font-bold">
         Your badges
       </h2>
-      {showing && (
+      {showing && earned.length > 0 && (
         <div
           role="status"
           className={`relative mt-3 flex items-start gap-3 overflow-hidden rounded-xl bg-accent px-4 py-3 ${
@@ -77,8 +82,8 @@ function MyBadges({ householdId, memberId }: { householdId: string; memberId: st
           {showing.moment === "animated" && <Burst />}
           <Icon name="done" />
           <div className="flex-1">
-            <p className="font-bold">{showing.earned.length === 1 ? "New badge!" : "New badges!"}</p>
-            <p className="text-sm">{badgeMomentText(showing.earned)}</p>
+            <p className="font-bold">{earned.length === 1 ? "New badge!" : "New badges!"}</p>
+            <p className="text-sm">{badgeMomentText(earned)}</p>
           </div>
           <button type="button" className={button.ghost} onClick={() => setShowing(null)}>
             Close
