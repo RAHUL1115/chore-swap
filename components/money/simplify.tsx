@@ -11,7 +11,7 @@ import { useToast } from "@/components/ui/toast";
 import { shortDate } from "@/lib/board/weeks";
 import { formatMoney, settlementActionError } from "@/lib/money";
 import type { MoneyData, SimplifiedView } from "@/lib/money/load";
-import { simplifyDebts, type Debt, type SimplifiedTransfer } from "@/lib/rules";
+import { simplifyDebts, type Debt, type SimplifiedRepayment } from "@/lib/rules";
 import { statusText, TextPanel, useMoneyAction } from "./settle-up";
 
 /**
@@ -42,7 +42,7 @@ export function SimplifiedRepayments({
     () => (data.simplification ? simplifyDebts(data.simplification.debts, memberOrder) : []),
     [data.simplification, memberOrder],
   );
-  const [recording, setRecording] = useState<SimplifiedTransfer | null>(null);
+  const [recording, setRecording] = useState<SimplifiedRepayment | null>(null);
   const { show: showToast } = useToast();
   if (!data.simplification && data.simplified.length === 0) return null;
 
@@ -57,7 +57,7 @@ export function SimplifiedRepayments({
       {data.simplification && (
         <>
           <p className="text-sm text-muted">
-            Netting: if someone owes you and you owe someone else, they can pay that person directly. Fewer transfers, and
+            Netting: if someone owes you and you owe someone else, they can pay that person directly. Fewer repayments, and
             everyone&apos;s overall balance stays exactly the same. No expense changes. It&apos;s optional: repaying as usual
             still works.
           </p>
@@ -115,7 +115,7 @@ export function SimplifiedRepayments({
       <SimplifiedList data={data} me={me} name={name} onChanged={onChanged} />
       {me && (
         <RecordSimplified
-          transfer={recording}
+          suggestion={recording}
           actorId={me}
           who={Who}
           whom={who}
@@ -161,7 +161,7 @@ function LegList({
 }
 
 function RecordSimplified({
-  transfer,
+  suggestion,
   actorId,
   who,
   whom,
@@ -169,7 +169,7 @@ function RecordSimplified({
   onClose,
   onRecorded,
 }: {
-  transfer: SimplifiedTransfer | null;
+  suggestion: SimplifiedRepayment | null;
   actorId: string;
   who: (id: string) => string;
   whom: (id: string) => string;
@@ -179,20 +179,20 @@ function RecordSimplified({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [shownFor, setShownFor] = useState<typeof transfer>(null);
-  if (transfer !== shownFor) {
-    setShownFor(transfer);
+  const [shownFor, setShownFor] = useState<typeof suggestion>(null);
+  if (suggestion !== shownFor) {
+    setShownFor(suggestion);
     setError(undefined);
   }
 
   async function save() {
-    if (!transfer) return;
+    if (!suggestion) return;
     setBusy(true);
     const { error: failed } = await createClient().rpc("record_simplified_repayment", {
       p_actor: actorId,
-      p_recipient: transfer.recipientId,
-      p_amount: transfer.amount,
-      p_legs: transfer.legs.map((l) => ({ debtor_id: l.debtorId, creditor_id: l.creditorId, amount: l.amount })),
+      p_recipient: suggestion.recipientId,
+      p_amount: suggestion.amount,
+      p_legs: suggestion.legs.map((l) => ({ debtor_id: l.debtorId, creditor_id: l.creditorId, amount: l.amount })),
     });
     setBusy(false);
     if (failed) {
@@ -204,8 +204,8 @@ function RecordSimplified({
 
   return (
     <Panel
-      open={transfer !== null}
-      title={transfer ? `Pay ${whom(transfer.recipientId)} directly` : "Simplified repayment"}
+      open={suggestion !== null}
+      title={suggestion ? `Pay ${whom(suggestion.recipientId)} directly` : "Simplified repayment"}
       busy={busy}
       onClose={onClose}
       footer={
@@ -219,14 +219,14 @@ function RecordSimplified({
         </>
       }
     >
-      {transfer && (
+      {suggestion && (
         <div className="flex flex-col gap-4">
           <p>
-            Record that you&apos;ve paid {whom(transfer.recipientId)} <strong>{money(transfer.amount)}</strong>. Nothing changes until{" "}
-            {whom(transfer.recipientId)} confirms receiving it. Then it settles, once:
+            Record that you&apos;ve paid {whom(suggestion.recipientId)} <strong>{money(suggestion.amount)}</strong>. Nothing changes until{" "}
+            {whom(suggestion.recipientId)} confirms receiving it. Then it settles, once:
           </p>
           <ul className="list-disc pl-5">
-            {transfer.legs.map((l) => (
+            {suggestion.legs.map((l) => (
               <li key={`${l.debtorId}|${l.creditorId}`}>
                 {who(l.debtorId)} {who(l.debtorId) === "You" ? "owe" : "owes"} {whom(l.creditorId)} {money(l.amount)}
               </li>

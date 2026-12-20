@@ -1,10 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { errorCode } from "@/lib/errors/codes";
+import { knownErrorCode } from "@/lib/errors/codes";
 import { monthStart, spendingCsvHeader, spendingCsvLine, type ReportFilters, type SpendingRecord } from "./report";
 
 /**
  * Reads spending reports from the database (`spending_report`,
- * `spending_records`), which checks the caller is a current Member of a
+ * `spending_records`, `spending_export`), which checks the caller is a current Member of a
  * Household with Pro. Works with the browser client and the server's.
  */
 
@@ -43,8 +43,7 @@ export interface RecordCursor {
 export type ReportFailure = "not_allowed" | "pro_required" | "invalid_report_filter" | "failed";
 
 function failure(error: { message: string }): ReportFailure {
-  const code = errorCode(error);
-  return code === "not_allowed" || code === "pro_required" || code === "invalid_report_filter" ? code : "failed";
+  return knownErrorCode(error, ["not_allowed", "pro_required", "invalid_report_filter"], "failed");
 }
 
 function filterArgs(householdId: string, filters: ReportFilters) {
@@ -115,7 +114,16 @@ export async function loadSpendingRecords(
   client: SupabaseClient,
   householdId: string,
   filters: ReportFilters,
-  { after = null, limit = 100 }: { after?: RecordCursor | null; limit?: number } = {},
+  {
+    after = null,
+    limit = 100,
+    alsoMember = null,
+  }: {
+    after?: RecordCursor | null;
+    limit?: number;
+    /** A Member drill-down inside a Member filter: only expenses both are part of. */
+    alsoMember?: string | null;
+  } = {},
 ): Promise<{ ok: true; records: SpendingRecord[]; next: RecordCursor | null } | { ok: false; code: ReportFailure }> {
   const { data, error } = await client.rpc("spending_records", {
     ...filterArgs(householdId, filters),
@@ -123,6 +131,7 @@ export async function loadSpendingRecords(
     p_after_created_at: after?.createdAt ?? null,
     p_after_id: after?.id ?? null,
     p_limit: limit,
+    p_also_member: alsoMember,
   });
   if (error) return { ok: false, code: failure(error) };
   const raw = data as { rows: Row[]; next: Row | null };
@@ -140,60 +149,25 @@ export type CsvExport =
   | { ok: true; csv: string; rows: number }
   | { ok: false; code: ReportFailure | "too_many_rows" };
 
-/** How often an export starts again when expenses change while it reads them. */
-const EXPORT_ATTEMPTS = 3;
-
-function monthTotals(months: SpendingReport["months"]): string {
-  return JSON.stringify(months.map((m) => [m.month, m.currency, m.total, m.count]));
-}
-
 /**
- * The CSV of every expense a report covers, read page by page (each page at
- * most RECORDS_MAX_PAGE rows) in the report's stable order. Starts with a
- * UTF-8 byte order mark so spreadsheets read names and currency symbols right.
- *
- * Pages are separate reads, so an expense changed between them could be
- * missed or repeated: the export checks the monthly totals before and after
- * against its own rows, and starts again (or gives up) if they differ. It
- * refuses an oversized export up front rather than cutting rows off.
+ * The CSV of every expense a report covers, in the report's stable order,
+ * read in ONE database call (`spending_export`): a single snapshot, so an
+ * expense changed meanwhile can't be repeated or lost, and the rows always
+ * match the totals of that moment. Starts with a UTF-8 byte order mark so
+ * spreadsheets read names and currency symbols right. Refuses an oversized
+ * export rather than cutting rows off.
  */
 export async function exportSpendingCsv(
   client: SupabaseClient,
   householdId: string,
   filters: ReportFilters,
-  { pageSize = RECORDS_MAX_PAGE, maxRows = CSV_MAX_ROWS }: { pageSize?: number; maxRows?: number } = {},
+  { maxRows = CSV_MAX_ROWS }: { maxRows?: number } = {},
 ): Promise<CsvExport> {
-  for (let attempt = 0; attempt < EXPORT_ATTEMPTS; attempt++) {
-    const before = await loadSpendingReport(client, householdId, filters);
-    if (!before.ok) return before;
-    const expected = before.report.totals.reduce((n, t) => n + t.count, 0);
-    if (expected > maxRows) return { ok: false, code: "too_many_rows" };
-
-    let csv = `\uFEFF${spendingCsvHeader()}`;
-    const exported = new Map<string, { month: string; currency: string; total: number; count: number }>();
-    let after: RecordCursor | null = null;
-    do {
-      const page = await loadSpendingRecords(client, householdId, filters, { after, limit: pageSize });
-      if (!page.ok) return page;
-      for (const record of page.records) {
-        csv += spendingCsvLine(record);
-        const month = record.spentOn.slice(0, 7);
-        const key = `${month}|${record.currency}`;
-        const sum = exported.get(key) ?? { month, currency: record.currency, total: 0, count: 0 };
-        exported.set(key, { ...sum, total: sum.total + record.total, count: sum.count + 1 });
-      }
-      after = page.next;
-    } while (after);
-
-    const finished = await loadSpendingReport(client, householdId, filters);
-    if (!finished.ok) return finished;
-    const rows = [...exported.values()].sort((x, y) =>
-      x.month === y.month ? x.currency.localeCompare(y.currency) : x.month.localeCompare(y.month),
-    );
-    const matches =
-      monthTotals(before.report.months) === monthTotals(finished.report.months) &&
-      monthTotals(rows.map((r) => ({ ...r, disputed: 0 }))) === monthTotals(finished.report.months);
-    if (matches) return { ok: true, csv, rows: expected };
-  }
-  return { ok: false, code: "failed" };
+  const { data, error } = await client.rpc("spending_export", { ...filterArgs(householdId, filters), p_max_rows: maxRows });
+  if (error) return { ok: false, code: knownErrorCode(error, ["not_allowed", "pro_required", "invalid_report_filter", "too_many_rows"], "failed") };
+  const raw = data as { count: number; rows: Row[] };
+  const records = raw.rows.map(recordFromRow);
+  // One snapshot can't repeat a row; check anyway rather than hand out a wrong file.
+  if (records.length !== raw.count || new Set(records.map((r) => r.id)).size !== records.length) return { ok: false, code: "failed" };
+  return { ok: true, csv: `\uFEFF${spendingCsvHeader()}${records.map(spendingCsvLine).join("")}`, rows: records.length };
 }

@@ -331,6 +331,31 @@ describe("celebrations", () => {
       "not_allowed",
     );
   });
+
+  it("a celebration is claimed once per Member, even from two tabs at once, and personal rows stay personal", async () => {
+    const h = await household("Claim", asha, [ben]);
+    const [me, them] = h.people;
+    await seedChores(h.id, [{ effort: 1, done: true, assignee: me.member }]);
+    await setGoal(me);
+    await recordReached(me);
+    const claim = (who: Housemate) =>
+      who.account.client.rpc("claim_goal_celebration", { p_actor: who.member, p_week_start: thisMonday });
+    const [first, second] = await Promise.all([claim(me), claim(me)]);
+    expect(first.error).toBeNull();
+    expect(second.error).toBeNull();
+    expect([first.data, second.data].sort()).toEqual([false, true]);
+    expect((await claim(me)).data).toBe(false);
+    expect((await claim(them)).data).toBe(true);
+
+    // Another Member's seen marks and preferences aren't readable.
+    expect((await them.account.client.rpc("set_celebration_preferences", {
+      p_actor: them.member, p_show_celebrations: false, p_reduce_motion: true,
+    })).error).toBeNull();
+    const { data: prefs } = await me.account.client.from("celebration_preferences").select("member_id").eq("household_id", h.id);
+    expect(prefs).toEqual([]);
+    const { data: seen } = await me.account.client.from("goal_celebrations_seen").select("member_id").eq("household_id", h.id);
+    expect(seen).toEqual([{ member_id: me.member }]);
+  });
 });
 
 describe("Demo household", () => {

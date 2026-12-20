@@ -1,4 +1,5 @@
 import { byErrorCode, HOUSEHOLD_ARCHIVED, NOT_ALLOWED, PRO_REQUIRED, SAVE_FAILED } from "@/lib/errors/codes";
+import { oneOf } from "@/lib/json";
 import { formatMoney } from "@/lib/money";
 
 /**
@@ -20,7 +21,17 @@ export const PRO_PRICE_LABEL = formatMoney(PRO_PRICE.amountMinor, PRO_PRICE.curr
  */
 export type CheckoutAvailability = "available" | "already_pro" | "demo" | "archived" | "under_review" | "not_inr" | "unavailable";
 
-const CHECKOUT_STATUSES: readonly CheckoutAvailability[] = ["available", "already_pro", "demo", "archived", "under_review", "not_inr"];
+/** The statuses the database reports. */
+export const CHECKOUT_STATUSES = ["available", "already_pro", "demo", "archived", "under_review", "not_inr"] as const satisfies readonly CheckoutAvailability[];
+/** A status the app couldn't read. */
+export const CHECKOUT_UNAVAILABLE = "unavailable" satisfies CheckoutAvailability;
+
+/** Checkout refused: the Household already has Household Pro. */
+export const ALREADY_PRO = "This Household already has Household Pro.";
+/** Checkout refused: an open payment issue blocks new purchases. */
+export const UNDER_REVIEW = "A payment for this Household is being reviewed, so nobody can start another purchase until it is sorted out.";
+/** Checkout refused: the Household's money isn't in INR. */
+export const NOT_INR = "Checkout is only available for Households that keep their money in INR.";
 
 export interface HouseholdPro {
   /** Pro features are open in this Household (always true in a Demo household). */
@@ -36,8 +47,8 @@ export const NO_PRO: HouseholdPro = { pro: false, grantedAt: null, checkout: "un
 export function householdProFromStatus(value: unknown): HouseholdPro {
   if (typeof value !== "object" || value === null) return NO_PRO;
   const { pro, granted_at, checkout } = value as Record<string, unknown>;
-  if (typeof pro !== "boolean" || !CHECKOUT_STATUSES.includes(checkout as CheckoutAvailability)) return NO_PRO;
-  return { pro, grantedAt: typeof granted_at === "string" ? granted_at : null, checkout: checkout as CheckoutAvailability };
+  if (typeof pro !== "boolean" || !oneOf(checkout, CHECKOUT_STATUSES)) return NO_PRO;
+  return { pro, grantedAt: typeof granted_at === "string" ? granted_at : null, checkout };
 }
 
 /** What the offer promises, shown before anyone leaves the app. */
@@ -109,14 +120,11 @@ export function checkoutNotice(
     case "archived":
       return { canCheckout: false, message: `${householdName} is archived. Restore it before upgrading.` };
     case "under_review":
-      return {
-        canCheckout: false,
-        message: `A payment for ${householdName} is being reviewed, so nobody can start another purchase until it is sorted out.`,
-      };
+      return { canCheckout: false, message: UNDER_REVIEW };
     case "not_inr":
       return {
         canCheckout: false,
-        message: `Checkout is only available for Households that keep their money in INR. ${householdName} uses ${currency}, and we won't convert its records to make checkout possible.`,
+        message: `${NOT_INR} ${householdName} uses ${currency}, and we won't convert its records to make checkout possible.`,
       };
     case "unavailable":
       return { canCheckout: false, message: "We couldn't check whether this Household can upgrade. Reload the page to try again." };

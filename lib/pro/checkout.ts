@@ -67,7 +67,9 @@ export async function beginCheckout(
 
   const claim = await deps.db.rpc("claim_pro_init", { p_attempt: attempt.id });
   if (claim.error) return { kind: "error", code: "failed" };
-  const claimed = claim.data as { send: boolean; idempotency_key: string; reference: string; amount: number; currency: string };
+  const claimed = claim.data as { send: boolean; status?: string; idempotency_key: string; reference: string; amount: number; currency: string };
+  // Not sent because the Household stopped being eligible: the order ended.
+  if (!claimed.send && claimed.status === "failed") return { kind: "failed" };
   if (!claimed.send) return { kind: "pending", detail: "processing" };
 
   // Outside every lock. Persisted before the call: the attempt and its key.
@@ -211,6 +213,20 @@ export async function handleWebhook(deps: CheckoutDeps, headers: Headers, rawBod
   return { status: 200, body: { ok: true, duplicate: event.duplicate } };
 }
 
+/**
+ * Outcomes that may change on a later try: the gateway or the database
+ * couldn't answer, the provider doesn't know the payment yet, or nothing here
+ * matches it yet (e.g. the init's answer hasn't been recorded). The event
+ * stays queued for the reconcile, which closes it after a bounded number of
+ * tries (claim_pro_webhook_events).
+ */
+const RETRY_OUTCOMES: ReadonlySet<string> = new Set(["unavailable", "error", "not_found", "invalid_response", "unmatched", "disabled"]);
+
+/** Whether a webhook event should stay queued for another try. */
+export function webhookShouldRetry(outcome: string): boolean {
+  return RETRY_OUTCOMES.has(outcome);
+}
+
 async function processEvent(deps: CheckoutDeps, eventId: string, paymentIdHint: string | null) {
   if (!paymentIdHint) {
     // Nothing to verify by; the scheduled checks cover the Household's open payments.
@@ -218,10 +234,12 @@ async function processEvent(deps: CheckoutDeps, eventId: string, paymentIdHint: 
     return;
   }
   const outcome = await observe(deps, paymentIdHint, null);
-  // The gateway or the database couldn't answer: leave it unprocessed for the
-  // reconcile to retry. Duplicate processing is harmless: every observation is
-  // applied idempotently under the Household lock.
-  if (outcome.status === "unavailable" || outcome.status === "error") return;
+  // Duplicate processing is harmless: every observation is applied
+  // idempotently under the Household lock.
+  if (webhookShouldRetry(outcome.status)) {
+    await deps.db.rpc("defer_pro_webhook_event", { p_event: eventId, p_outcome: outcome.status });
+    return;
+  }
   await deps.db.rpc("finish_pro_webhook_event", { p_event: eventId, p_outcome: outcome.status });
 }
 

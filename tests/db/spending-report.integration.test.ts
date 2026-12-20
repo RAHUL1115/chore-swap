@@ -220,7 +220,7 @@ describe("spending reports and CSV", () => {
 
   it("exports a multi-page CSV that reconciles with the monthly totals, with formulas defused", async () => {
     const report = await loadSpendingReport(asha.client, flat.id, range);
-    const exported = await exportSpendingCsv(asha.client, flat.id, range, { pageSize: 3 });
+    const exported = await exportSpendingCsv(asha.client, flat.id, range);
     if (!exported.ok || !report.ok) throw new Error("export failed");
     expect(exported.rows).toBe(4);
     expect(exported.csv.startsWith("\uFEFFDate,Month,")).toBe(true);
@@ -242,28 +242,13 @@ describe("spending reports and CSV", () => {
     expect(exported.csv).not.toContain("Wrong bill");
   });
 
-  it("starts the export again when an expense changes between its pages, so the file still matches the totals", async () => {
-    let interrupted = false;
-    const flaky = {
-      rpc: async (fn: string, args: Record<string, unknown>) => {
-        const result = await asha.client.rpc(fn, args);
-        if (fn === "spending_records" && !interrupted) {
-          interrupted = true;
-          await record(flat.people[0], 5000, "food", "Snacks mid-export", [a, b]);
-        }
-        return result;
-      },
-    } as unknown as SupabaseClient;
-    const exported = await exportSpendingCsv(flaky, flat.id, range, { pageSize: 2 });
-    const report = await loadSpendingReport(asha.client, flat.id, range);
-    if (!exported.ok || !report.ok) throw new Error("export failed");
-    expect(interrupted).toBe(true);
-    expect(exported.rows).toBe(report.report.totals[0].count);
-    expect(exported.csv).toContain("Snacks mid-export");
+  it("drills down to a Member within a Member filter: expenses both are part of", async () => {
+    const both = await loadSpendingRecords(ben.client, flat.id, { ...range, member: c }, { alsoMember: b });
+    expect(both.ok && both.records.map((r) => r.description)).toEqual(["Big shop", "Dinner"]);
   });
 
   it("refuses more rows than an export may hold instead of cutting them off", async () => {
-    expect(await exportSpendingCsv(asha.client, flat.id, range, { pageSize: 2, maxRows: 3 })).toEqual({
+    expect(await exportSpendingCsv(asha.client, flat.id, range, { maxRows: 3 })).toEqual({
       ok: false,
       code: "too_many_rows",
     });
@@ -302,6 +287,48 @@ describe("spending reports and CSV", () => {
     // Their history stays in the others' report.
     const report = await loadSpendingReport(asha.client, flat.id, range);
     expect(report.ok && report.report.members.find((m) => m.memberId === c)).toMatchObject({ former: true, paid: 45000 });
+  });
+});
+
+describe("CSV export while expenses change", () => {
+  let owner: TestAccount;
+  let flat: { id: string; people: Housemate[] };
+
+  beforeAll(async () => {
+    owner = await createTestAccount("Race owner");
+    flat = await createHousehold("Race report flat", [owner]);
+    await grantPro(flat.id);
+    // Equal-value expenses on the same day: their order is only (created_at, id).
+    for (let i = 0; i < 6; i++) await record(flat.people[0], 10000, "food", `Lunch ${i}`, [flat.people[0].member]);
+  });
+
+  afterAll(async () => {
+    if (createdHouseholds.length) await adminClient().from("households").delete().in("id", createdHouseholds);
+    await deleteTestAccounts();
+  });
+
+  it("reads every row from one snapshot: an expense moved mid-export is neither repeated nor lost", async () => {
+    const { data: rows } = await adminClient().from("expenses").select("id, created_at").eq("household_id", flat.id).order("created_at");
+    const calls: string[] = [];
+    // Between any two reads, move the first exported expense after the last and the last before the first
+    // (equal values, same month): page-by-page reading would repeat one and lose the other.
+    const racing = {
+      rpc: async (fn: string, args: Record<string, unknown>) => {
+        calls.push(fn);
+        const result = await owner.client.rpc(fn, args);
+        const [first, last] = [rows![0], rows![rows!.length - 1]];
+        await adminClient().from("expenses").update({ created_at: new Date(Date.parse(last.created_at) + 1000).toISOString() }).eq("id", first.id);
+        await adminClient().from("expenses").update({ created_at: new Date(Date.parse(first.created_at) - 1000).toISOString() }).eq("id", last.id);
+        return result;
+      },
+    } as unknown as SupabaseClient;
+    const exported = await exportSpendingCsv(racing, flat.id, range);
+    if (!exported.ok) throw new Error(exported.code);
+    expect(calls).toEqual(["spending_export"]);
+    const lines = exported.csv.slice(1).trim().split("\r\n").slice(1);
+    expect(lines).toHaveLength(6);
+    expect(new Set(lines.map((l) => /Lunch \d/.exec(l)![0])).size).toBe(6);
+    expect(exported.rows).toBe(6);
   });
 });
 

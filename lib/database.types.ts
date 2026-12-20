@@ -976,6 +976,12 @@ isOneToOne: false
 "finish_pro_webhook_event":
 { Args: { "p_event": string,"p_outcome": string }; Returns: undefined
                            },
+"defer_pro_webhook_event":
+{ Args: { "p_event": string,"p_outcome": string }; Returns: undefined
+                           },
+"record_pro_event":
+{ Args: { "p_event": string }; Returns: undefined
+                           },
 "note_pro_check":
 { Args: { "p_attempt": string,"p_result": string }; Returns: undefined
                            },
@@ -1120,6 +1126,9 @@ isOneToOne: false
                            },
 "mark_celebration_seen":
 { Args: { "p_actor": string,"p_week_start": string }; Returns: undefined
+                           },
+"claim_goal_celebration":
+{ Args: { "p_actor": string,"p_week_start": string }; Returns: boolean
                            },
 "set_celebration_preferences":
 { Args: { "p_actor": string,"p_reduce_motion": boolean,"p_show_celebrations": boolean }; Returns: undefined

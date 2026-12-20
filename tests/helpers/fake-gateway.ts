@@ -64,6 +64,8 @@ export class FakeGateway {
   init: InitBehaviour = "create";
   /** Verify answers 503 this many times before answering normally. */
   verifyFailures = 0;
+  /** Verify answers 404 this many times (the provider doesn't know the payment yet) before answering normally. */
+  verifyNotFound = 0;
 
   /** The payment created for a reference, if any. */
   forReference(reference: string): FakePayment | undefined {
@@ -104,6 +106,10 @@ export class FakeGateway {
       if (this.verifyFailures > 0) {
         this.verifyFailures -= 1;
         return json(503, { error: "unavailable" });
+      }
+      if (this.verifyNotFound > 0) {
+        this.verifyNotFound -= 1;
+        return json(404, { error: "not found" });
       }
       const payment = this.payments.get(decodeURIComponent(match[1]));
       if (!payment) return json(404, { error: "not found" });

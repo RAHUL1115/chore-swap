@@ -135,6 +135,7 @@ const EXPENSE_ERRORS: Record<string, string> = {
     "After leaving, you can only lower Shares of people you still have open items with: never raise one, add anyone or change your own.",
   invalid_currency: "Pick a currency from the list.",
   currency_locked: "The currency can't change once the first expense is recorded.",
+  purchase_in_progress: "The currency can't change while a Household Pro payment is under way or being reviewed.",
   currency_changed: "The Household's currency changed while you were entering this. Check the amount and save again.",
   former_share_raised: "Someone who has left can keep their Share or have it lowered, never raised.",
   not_payer: "Only the Payer can change this expense.",

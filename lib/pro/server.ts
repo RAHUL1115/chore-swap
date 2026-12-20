@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { errorCode } from "@/lib/errors/codes";
+import { knownErrorCode } from "@/lib/errors/codes";
 import { householdProFromStatus, NO_PRO, type HouseholdPro } from "./offer";
 import { NO_PURCHASE, purchaseFromStatus, type PurchaseStatus } from "./purchase";
 import { demoPracticeFromStatus, NO_DEMO_CHECKOUT, type DemoCheckoutStatus } from "./demo-practice";
@@ -31,13 +31,7 @@ export type ProAccess =
  */
 export async function requireHouseholdPro(supabase: SupabaseClient, actorId: string): Promise<ProAccess> {
   const { data, error } = await supabase.rpc("check_pro_access", { p_actor: actorId });
-  if (error) {
-    const code = errorCode(error);
-    return {
-      ok: false,
-      code: code === "not_allowed" || code === "household_archived" || code === "pro_required" ? code : "failed",
-    };
-  }
+  if (error) return { ok: false, code: knownErrorCode(error, ["not_allowed", "household_archived", "pro_required"], "failed") };
   const householdId = (data as { household_id?: unknown } | null)?.household_id;
   return typeof householdId === "string" ? { ok: true, householdId } : { ok: false, code: "failed" };
 }

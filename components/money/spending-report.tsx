@@ -15,7 +15,10 @@ import {
   monthLabel,
   reportError,
   reportFilters,
+  memberDrill,
+  pagedRuns,
   reportQuery,
+  type RecordsQuery,
   type ReportFilters,
   type SpendingRecord,
 } from "@/lib/money/report";
@@ -30,7 +33,7 @@ import { useLiveLoad } from "./use-live-load";
 
 const RECORDS_PAGE = 50;
 
-type Drill = { label: string; filters: ReportFilters };
+type Drill = { label: string } & RecordsQuery;
 
 const input =
   "block min-h-12 w-full rounded-sm border border-line-strong bg-surface px-3.5 py-[11px] text-md transition-[border-color] duration-(--duration-hover)";
@@ -213,15 +216,20 @@ function Report({ filters }: { filters: ReportFilters }) {
       )}
       {report.totals.length > 0 && (
         <>
-          <Months report={report} onDrill={(month) => setDrill({ label: monthLabel(month), filters: { ...filters, from: month, to: month } })} />
+          <Months
+            report={report}
+            onDrill={(month) => setDrill({ label: monthLabel(month), filters: { ...filters, from: month, to: month }, alsoMember: null })}
+          />
           <Categories
             report={report}
-            onDrill={(category) => setDrill({ label: categoryLabel(category), filters: { ...filters, category } })}
+            onDrill={(category) => setDrill({ label: categoryLabel(category), filters: { ...filters, category }, alsoMember: null })}
           />
-          <Members report={report} onDrill={(id, name) => setDrill({ label: name, filters: { ...filters, member: id } })} />
+          <Members report={report} onDrill={(id, name) => setDrill({ label: name, ...memberDrill(filters, id) })} />
         </>
       )}
-      {drill && <Records key={reportQuery(drill.filters)} drill={drill} onClose={() => setDrill(null)} />}
+      {drill && (
+        <Records key={`${reportQuery(drill.filters)}|${drill.alsoMember ?? ""}`} drill={drill} report={report} onClose={() => setDrill(null)} />
+      )}
     </>
   );
 }
@@ -346,16 +354,34 @@ function Members({ report, onDrill }: { report: SpendingReport; onDrill: (id: st
   );
 }
 
-function Records({ drill, onClose }: { drill: Drill; onClose: () => void }) {
+/**
+ * The expenses behind a total, page by page. `report` is the summary they sit
+ * under: each time it refreshes (another Member's change), the records load
+ * again from the first page, so they never disagree with the totals.
+ */
+function Records({ drill, report, onClose }: { drill: Drill; report: SpendingReport; onClose: () => void }) {
   const { household } = useActingMember();
   const [records, setRecords] = useState<SpendingRecord[]>([]);
   const [next, setNext] = useState<RecordCursor | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  // Only the latest run's answers count: a slow Show more can't append to a refreshed list.
+  const [runs] = useState(pagedRuns);
 
   const fetchPage = useCallback(
     async (after: RecordCursor | null) => {
-      const page = await loadSpendingRecords(createClient(), household.id, drill.filters, { after, limit: RECORDS_PAGE });
+      const current = runs.start(after === null);
+      const page = await loadSpendingRecords(createClient(), household.id, drill.filters, {
+        after,
+        limit: RECORDS_PAGE,
+        alsoMember: drill.alsoMember,
+      });
+      if (!current()) return;
       if (!page.ok) {
+        // A failed refresh leaves nothing stale to continue from.
+        if (!after) {
+          setRecords([]);
+          setNext(null);
+        }
         setState("error");
         return;
       }
@@ -363,15 +389,16 @@ function Records({ drill, onClose }: { drill: Drill; onClose: () => void }) {
       setNext(page.next);
       setState("ready");
     },
-    [household.id, drill.filters],
+    [runs, household.id, drill.filters, drill.alsoMember],
   );
 
   useEffect(() => {
     // The records live in the browser's Supabase session: loading from an effect is the point
     // (state is only set once the response arrives).
+    // `report` changes whenever the summary refreshes: start again from the first page.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchPage(null);
-  }, [fetchPage]);
+  }, [fetchPage, report]);
 
   function more(after: RecordCursor | null) {
     setState("loading");

@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getHouseholdPro } from "@/lib/pro/server";
 import { reportError, reportFilters, spendingCsvFilename } from "@/lib/money/report";
 import { exportSpendingCsv } from "@/lib/money/report-data";
+import { countProEvent } from "@/lib/pro/events-server";
 
 /**
  * GET /h/<id>/money/reports/csv?from=YYYY-MM&to=YYYY-MM[&category=][&member=]:
@@ -24,6 +25,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/h/[household
     const status = { not_allowed: 403, pro_required: 403, invalid_report_filter: 400, too_many_rows: 422, failed: 500 }[result.code];
     return text(status, reportError(result.code));
   }
+  countProEvent("csv_export", { demo: pro.checkout === "demo" });
   return new Response(result.csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

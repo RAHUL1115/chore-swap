@@ -8,11 +8,11 @@ function badge(overrides: Partial<Badge> & Pick<Badge, "id" | "kind">): Badge {
 describe("badgeLines", () => {
   it("words the Member's own standing badges, singular and plural", () => {
     expect(badgeLines({ cover_taken: 1, recurring_done: 2 })).toEqual([
-      { kind: "cover_taken", count: 1, text: "You covered 1 chore for a housemate." },
+      { kind: "cover_taken", count: 1, text: "You covered 1 chore for another Member." },
       { kind: "recurring_done", count: 2, text: "You completed 2 recurring chores." },
     ]);
     expect(badgeLines({ cover_taken: 2, recurring_done: 1 })).toEqual([
-      { kind: "cover_taken", count: 2, text: "You covered 2 chores for housemates." },
+      { kind: "cover_taken", count: 2, text: "You covered 2 chores for other Members." },
       { kind: "recurring_done", count: 1, text: "You completed 1 recurring chore." },
     ]);
   });

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getDemoCheckout, getHouseholdPro, getProPurchase } from "@/lib/pro/server";
 import { ProOffer } from "@/components/pro/pro-offer";
 import { isNewCheckoutEnabled } from "@/lib/pro/checkout-server";
+import { countProEvent } from "@/lib/pro/events-server";
 
 export const metadata: Metadata = { title: "Household Pro · Chore Swap" };
 
@@ -32,6 +33,7 @@ async function Offer({ params }: { params: PageProps<"/h/[householdId]/pro">["pa
     getProPurchase(supabase, householdId),
   ]);
   if (!household) notFound();
+  countProEvent("offer_view", { demo: household.is_demo });
   // The Demo practises checkout in the database only: never the payment service.
   const demo = household.is_demo ? await getDemoCheckout(supabase, householdId) : null;
   return (

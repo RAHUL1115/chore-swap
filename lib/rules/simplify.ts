@@ -2,8 +2,8 @@
  * Simplified repayment suggestions (Household Pro, spec 5 story 19). Netting
  * means a Member who owes someone who in turn owes a third person can pay that
  * third person directly: A owes B ₹500 and B owes C ₹500 becomes A pays C ₹500.
- * Everyone's net balance stays the same and no expense changes. Each suggested
- * transfer carries its legs, the original debts it clears, so confirming it
+ * Everyone's net balance stays the same and no expense changes. Each
+ * simplified repayment carries its legs, the original debts it clears, so confirming it
  * clears exactly those amounts. The database's `record_simplified_repayment`
  * checks the legs again before recording anything.
  */
@@ -16,7 +16,7 @@ export interface Debt {
 }
 
 /** `payerId` pays `recipientId` `amount`, clearing every leg by its amount. */
-export interface SimplifiedTransfer {
+export interface SimplifiedRepayment {
   payerId: string;
   recipientId: string;
   amount: number;
@@ -26,13 +26,13 @@ export interface SimplifiedTransfer {
 
 /**
  * A plan that settles every debt in `debts` (one per pair, in one direction)
- * with transfers between the people who end up owing and owed overall. Each
- * transfer follows the shortest chain of debts from someone who owes overall
+ * with simplified repayments between the people who end up owing and owed
+ * overall. Each follows the shortest chain of debts from someone who owes overall
  * to someone owed overall; chains with the same two ends are merged. Debts
  * that only go round in a circle are left as ordinary repayments.
  * Deterministic: Members are taken in `order` (then by id).
  */
-export function simplifyDebts(debts: readonly Debt[], order: readonly string[] = []): SimplifiedTransfer[] {
+export function simplifyDebts(debts: readonly Debt[], order: readonly string[] = []): SimplifiedRepayment[] {
   const rank = (id: string) => {
     const i = order.indexOf(id);
     return i === -1 ? order.length : i;
@@ -73,13 +73,13 @@ export function simplifyDebts(debts: readonly Debt[], order: readonly string[] =
     net.set(path[path.length - 1], net.get(path[path.length - 1])! - amount);
     chains.push({ path, amount });
   }
-  const transfers = new Map<string, SimplifiedTransfer>();
+  const repayments = new Map<string, SimplifiedRepayment>();
   for (const { path, amount } of chains) {
     const key = `${path[0]}|${path[path.length - 1]}`;
-    const transfer = transfers.get(key) ?? { payerId: path[0], recipientId: path[path.length - 1], amount: 0, legs: [] };
-    transfer.amount += amount;
-    for (let i = 0; i < path.length - 1; i++) addLeg(transfer.legs, path[i], path[i + 1], amount);
-    transfers.set(key, transfer);
+    const repayment = repayments.get(key) ?? { payerId: path[0], recipientId: path[path.length - 1], amount: 0, legs: [] };
+    repayment.amount += amount;
+    for (let i = 0; i < path.length - 1; i++) addLeg(repayment.legs, path[i], path[i + 1], amount);
+    repayments.set(key, repayment);
   }
 
   // What's left only goes round in circles: nobody needs to pay anyone
@@ -87,12 +87,12 @@ export function simplifyDebts(debts: readonly Debt[], order: readonly string[] =
   for (const from of people)
     for (const [to, amount] of [...(edges.get(from) ?? new Map<string, number>())].sort(([x], [y]) => byOrder(x, y))) {
       const key = `${from}|${to}`;
-      const direct = transfers.get(key) ?? { payerId: from, recipientId: to, amount: 0, legs: [] };
+      const direct = repayments.get(key) ?? { payerId: from, recipientId: to, amount: 0, legs: [] };
       direct.amount += amount;
       addLeg(direct.legs, from, to, amount);
-      transfers.set(key, direct);
+      repayments.set(key, direct);
     }
-  return [...transfers.values()];
+  return [...repayments.values()];
 }
 
 function addLeg(legs: Debt[], debtorId: string, creditorId: string, amount: number) {

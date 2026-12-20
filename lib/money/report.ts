@@ -84,6 +84,23 @@ export function reportFilters(
 }
 
 /** The filters as a query string, for links and the CSV address. */
+/** The records behind a total: the report's filters, plus a Member drill-down kept apart when a Member filter is already set. */
+export interface RecordsQuery {
+  filters: ReportFilters;
+  /** Within a Member filter, a second Member: only expenses both are part of (spending_records' p_also_member). */
+  alsoMember: string | null;
+}
+
+/**
+ * The records behind one Member's row: inside a report already filtered to a
+ * Member, the drill-down narrows it (expenses both are part of) instead of
+ * replacing it, so the records match the totals shown.
+ */
+export function memberDrill(filters: ReportFilters, memberId: string): RecordsQuery {
+  if (filters.member === null || filters.member === memberId) return { filters: { ...filters, member: memberId }, alsoMember: null };
+  return { filters, alsoMember: memberId };
+}
+
 export function reportQuery(filters: ReportFilters): string {
   const params = new URLSearchParams({ from: filters.from, to: filters.to });
   if (filters.category) params.set("category", filters.category);
@@ -172,4 +189,21 @@ const REPORT_ERRORS: Record<string, string> = {
 /** Why a report or export was refused, from its code. */
 export function reportError(code: string): string {
   return REPORT_ERRORS[code] ?? "We couldn't load the spending report. Check your connection and try again.";
+}
+
+/**
+ * Paged loading where only the latest run counts: `start(true)` begins again
+ * from the first page (the report refreshed) and makes every earlier request
+ * stale; `start(false)` continues the current run (Show more). Each returns
+ * whether its response is still wanted when it arrives.
+ */
+export function pagedRuns() {
+  let run = 0;
+  return {
+    start(fromFirstPage: boolean): () => boolean {
+      if (fromFirstPage) run++;
+      const mine = run;
+      return () => mine === run;
+    },
+  };
 }
