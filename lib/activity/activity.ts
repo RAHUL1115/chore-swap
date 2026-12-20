@@ -50,6 +50,10 @@ export type ActivityKind =
   | "repayment_rejected"
   | "repayment_cancelled"
   | "repayment_reminded"
+  | "simplified_repayment_recorded"
+  | "simplified_repayment_confirmed"
+  | "simplified_repayment_rejected"
+  | "simplified_repayment_cancelled"
   | "dispute_opened"
   | "dispute_responded"
   | "dispute_resolved"
@@ -57,8 +61,25 @@ export type ActivityKind =
   | "schedule_created"
   | "schedule_stopped"
   | "chore_scheduled"
+  | "occurrence_skipped"
+  | "occurrence_unskipped"
+  | "schedule_paused"
+  | "schedule_resumed"
   | "unavailability_added"
-  | "unavailability_removed";
+  | "unavailability_removed"
+  | "goal_set"
+  | "goal_stopped"
+  | "goal_reached"
+  | "pro_purchase_confirmed"
+  | "pro_purchase_cancelled"
+  | "pro_checkout_started"
+  | "pro_purchase_finalized"
+  | "pro_purchase_failed"
+  | "pro_purchase_review"
+  | "demo_checkout_started"
+  | "demo_checkout_succeeded"
+  | "demo_checkout_cancelled"
+  | "demo_checkout_failed";
 
 /** One Activity log row as read from the database. */
 export interface ActivityRow {
@@ -178,7 +199,8 @@ export function activityEntry(row: ActivityRow, members: readonly ActivityMember
 
 /**
  * Turns log rows (newest first) into entries, offering Restore on the latest
- * deletion of each Chore in `deletedChoreIds` (those still deleted now).
+ * deletion of each Chore in `deletedChoreIds` (those still deleted now). A
+ * skip that took a Chore off the board counts as its deletion.
  */
 export function activityEntries(
   rows: readonly ActivityRow[],
@@ -188,7 +210,7 @@ export function activityEntries(
   const offered = new Set<string>();
   return rows.map((row) => {
     const entry = activityEntry(row, members);
-    if (row.kind === "chore_deleted" && row.choreId && deletedChoreIds.has(row.choreId) && !offered.has(row.choreId)) {
+    if ((row.kind === "chore_deleted" || row.kind === "occurrence_skipped") && row.choreId && deletedChoreIds.has(row.choreId) && !offered.has(row.choreId)) {
       offered.add(row.choreId);
       const name = isObject(row.snapshot) ? String(row.snapshot.name) : "This chore";
       entry.restore = { choreId: row.choreId, choreName: name };

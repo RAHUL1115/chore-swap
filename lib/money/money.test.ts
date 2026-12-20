@@ -61,6 +61,7 @@ describe("expense errors", () => {
   it("explains the database's codes and falls back for anything else", () => {
     expect(expenseActionError({ message: "stale_expense" })).toMatch(/changed/i);
     expect(expenseActionError({ message: "currency_locked" })).toMatch(/currency/i);
+    expect(expenseActionError({ message: "purchase_in_progress" })).toMatch(/Household Pro payment/);
     expect(expenseActionError({ message: "not_a_reduction" })).toMatch(/only lower/i);
     expect(expenseActionError({ message: "currency_changed" })).toMatch(/currency changed/i);
     expect(expenseActionError({ message: "former_share_raised" })).toMatch(/left.*lower/i);
@@ -77,5 +78,13 @@ describe("repayment and Dispute errors", () => {
     expect(settlementActionError({ message: "already_disputed" })).toMatch(/already/i);
     expect(settlementActionError({ message: "not_disputer" })).toMatch(/only/i);
     expect(settlementActionError({ message: "something new" })).toMatch(/couldn't save/i);
+  });
+
+  it("explains simplified repayment refusals, including Household Pro and archive", () => {
+    expect(settlementActionError({ message: "suggestion_changed" })).toMatch(/changed/i);
+    expect(settlementActionError({ message: "invalid_legs" })).toMatch(/add up|suggestion/i);
+    expect(settlementActionError({ message: "part_of_simplified_repayment" })).toMatch(/simplified/i);
+    expect(settlementActionError({ message: "pro_required" })).toMatch(/Household Pro/);
+    expect(settlementActionError({ message: "household_archived" })).toMatch(/archived/i);
   });
 });

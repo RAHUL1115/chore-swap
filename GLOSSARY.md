@@ -30,7 +30,7 @@ A personal, single-use link for one email address to join a real Household. Expi
 _Avoid_: Invitation code, household link
 
 **Demo household**:
-A private Household created for each Account at sign-up, holding sample data. Only its owning Account can see it, and it can be reset.
+A private Household created for each Account at sign-up, holding sample data. Only its owning Account can see it, and it can be reset. It can try every Household Pro feature but never gets Household Pro; its owner can practise checkout there instead (a practice payment that succeeds, is cancelled or fails), which never contacts the payment service.
 _Avoid_: Demo account, sandbox
 
 **Demo member**:
@@ -67,7 +67,16 @@ An Assignee's request for another Member to take an unfinished Chore without giv
 A repeating plan that creates individual dated Chores.
 
 **Rotation**:
-The order in which eligible Members take turns as Assignee for a Schedule.
+The order in which eligible Members take turns as Assignee for a Schedule. A general Rotation is everyone, in join order, and gains Members who join later.
+
+**Rotation group**:
+A Rotation of chosen Members in a chosen order (Household Pro). Members who join later are never added.
+
+**Skip**:
+Cancelling one occurrence of a Schedule (Household Pro). It still counts as the turn of the Member it falls to, so later turns don't move. Completed and exchanged Chores can't be skipped.
+
+**Pause**:
+Stopping a Schedule from creating Chores for a while (Household Pro). Its next turn waits; when it resumes, the dates that passed are not made up.
 
 **Effort**:
 How much work a Chore is: 1 (Light), 2 (Medium) or 3 (Heavy) points.
@@ -76,6 +85,20 @@ _Avoid_: Difficulty, weight, size
 **Room**:
 The part of the home a Chore belongs to, such as Kitchen or Bathroom.
 _Avoid_: Area, zone, location
+
+**Weekly goal**:
+A Household's opt-in target for one Monday to Sunday week: the share of all Effort due that week that is done, Unassigned chores included. It is set week by week, never changes anyone's Weekly total, and is 100% unless the Household has Household Pro.
+_Avoid_: Score, streak, challenge
+
+**Celebration**:
+The one-time moment each Member sees when the Household reaches this week's Weekly goal. The Household's goal is recorded as reached at most once per week; a Member can turn celebrations off or ask for reduced motion.
+
+**Badge**:
+A private thank-you a Member of a Household with Household Pro earns for taking a Chore someone asked them to cover, or for completing a recurring Chore. One per action and Member; it disappears while the action is undone or deleted and comes back, never twice, when it stands again. Only its Member sees it: never a ranking or streak.
+_Avoid_: Achievement, trophy, points
+
+**Reward**:
+A non-monetary treat a Household with Household Pro agrees on for reaching a Weekly goal, such as choosing movie night. Never money or redeemable points.
 
 **Activity log**:
 The Household's permanent record of who changed what and when, including a deleted chore's full details. Members can read it but cannot change it. Resetting a Demo household clears its log; a real Household's log is never cleared.
@@ -98,6 +121,10 @@ A record that one Member paid another back. It is pending until the recipient co
 **Settlement**:
 A repayment between Members that the recipient has confirmed. Only Settlements count in balances.
 _Avoid_: Calling a pending or rejected repayment a Settlement
+
+**Simplified repayment**:
+A repayment to someone other than whom the payer owes directly, settling a chain of original debts at once (A owes B and B owes C, so A pays C). Each debt it settles is a leg, an ordinary repayment that changes only with it. A suggestion changes nothing; a recorded one counts once its recipient confirms it (Household Pro).
+_Avoid_: Debt transfer, reassignment
 
 **Dispute**:
 A participant's objection to a Shared expense that keeps the whole expense out of actionable balances and suggested repayments until resolved, withdrawn or voided by a reversal.

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useActingMember } from "@/components/household/acting-member";
@@ -16,7 +17,9 @@ import { EXPENSE_PAGE, type ExpenseView, type MoneyData, type ProposalView } fro
 import { memberNets, pairBalances, repayable, type PairBalance } from "@/lib/rules";
 import { ExpenseForm, type SaveOutcome } from "./expense-form";
 import { ExpenseDisputes, RepaymentPanel, Repayments } from "./settle-up";
+import { SimplifiedRepayments } from "./simplify";
 import { useMoneyData } from "./use-money-data";
+import { UpgradePrompt } from "@/components/pro/upgrade-prompt";
 
 
 /**
@@ -30,7 +33,7 @@ import { useMoneyData } from "./use-money-data";
 export function MoneyScreen() {
   const { household, members, member, dataVersion } = useActingMember();
   const [expenseLimit, setExpenseLimit] = useState(EXPENSE_PAGE);
-  const { status, data, refetch } = useMoneyData(household.id, dataVersion, expenseLimit);
+  const { status, data, refetch } = useMoneyData(household.id, dataVersion, expenseLimit, Boolean(household.pro));
   // Archived: no new expenses, corrections or currency changes; reversals, repayments and Disputes carry on.
   const archived = Boolean(household.archivedAt);
   const { show: showToast } = useToast();
@@ -42,6 +45,7 @@ export function MoneyScreen() {
   const me = member?.id ?? null;
 
   const names = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
+  const memberOrder = useMemo(() => members.map((m) => m.id), [members]);
   const name = (id: string) => names.get(id)?.displayName ?? "A former Member";
   const formMembers = useMemo(
     () => (data ? members.filter((m) => data.activeMemberIds.has(m.id)).map((m) => ({ id: m.id, displayName: m.displayName })) : []),
@@ -107,6 +111,11 @@ export function MoneyScreen() {
     <main id="main" className="mx-auto flex w-full max-w-[864px] flex-1 flex-col gap-8 px-4 pt-[18px] pb-28 md:px-8 md:pt-8 md:pb-12">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="flex-1 text-2xl font-bold">Money</h1>
+        {household.pro && (
+          <Link href={`/h/${household.id}/money/reports`} className={button.secondary}>
+            Spending reports
+          </Link>
+        )}
         {me && data && !archived && (
           <button ref={addButton} type="button" className={button.primary} onClick={() => setForm({ editing: null })}>
             <Icon name="plus" />
@@ -114,6 +123,8 @@ export function MoneyScreen() {
           </button>
         )}
       </div>
+
+      <UpgradePrompt id="money">Household Pro adds monthly and category reports, CSV export and simpler repayment suggestions.</UpgradePrompt>
 
       {status === "loading" ? (
         <p role="status" className="text-muted">
@@ -145,6 +156,14 @@ export function MoneyScreen() {
             me={me}
             name={name}
             onRepay={(recipientId, suggested) => setRepaying({ recipientId, recipientName: name(recipientId), suggested })}
+          />
+          <SimplifiedRepayments
+            data={data}
+            me={me}
+            memberOrder={memberOrder}
+            name={name}
+            archived={archived}
+            onChanged={() => void refetch()}
           />
           <Repayments data={data} me={me} name={name} onChanged={() => void refetch()} />
           <Expenses
@@ -338,9 +357,22 @@ function BalanceRow({
       : balance.creditorId === me
         ? `${name(balance.debtorId)} owes you ${money(balance.amount)}`
         : `${name(balance.debtorId)} owes ${name(balance.creditorId)} ${money(balance.amount)}`;
-  const pendingHere = data.pending
-    .filter((p) => p.payerId === balance.debtorId && p.recipientId === balance.creditorId)
-    .reduce((sum, p) => sum + p.amount, 0);
+  const pendingHere = (simplified: boolean) =>
+    data.settlements
+      .filter(
+        (s) =>
+          s.status === "pending" &&
+          s.payerId === balance.debtorId &&
+          s.recipientId === balance.creditorId &&
+          (s.simplifiedId !== null) === simplified,
+      )
+      .reduce((sum, s) => sum + s.amount, 0);
+  const simplifiedFor = (settlementId: string) => {
+    const leg = data.settlements.find((st) => st.id === settlementId);
+    return leg?.simplifiedId ? data.simplified.find((sr) => sr.id === leg.simplifiedId) : undefined;
+  };
+  const repaidHere = pendingHere(false);
+  const simplifiedHere = pendingHere(true);
   return (
     <li className="rounded-lg bg-surface inset-shadow-ring">
       <div className="flex min-h-13 flex-wrap items-center gap-3 px-4 py-2">
@@ -353,9 +385,14 @@ function BalanceRow({
           </button>
         )}
       </div>
-      {pendingHere > 0 && (
+      {repaidHere > 0 && (
         <p className="px-4 pb-2 text-sm text-muted">
-          {money(pendingHere)} repaid, waiting for {balance.creditorId === me ? "you" : name(balance.creditorId)} to confirm.
+          {money(repaidHere)} repaid, waiting for {balance.creditorId === me ? "you" : name(balance.creditorId)} to confirm.
+        </p>
+      )}
+      {simplifiedHere > 0 && (
+        <p className="px-4 pb-2 text-sm text-muted">
+          {money(simplifiedHere)} in a simplified repayment, waiting for its recipient to confirm.
         </p>
       )}
       <details className="group border-t border-line">
@@ -366,6 +403,22 @@ function BalanceRow({
         <ul className="border-t border-line px-4 py-2 text-sm">
           {balance.items.map((item, i) => {
             const source = data.sources.get(item.sourceId);
+            const simplified = item.source === "settlement" ? simplifiedFor(item.sourceId) : undefined;
+            if (simplified) {
+              // A leg: the debt the creditor here owed is settled by someone else's payment.
+              return (
+                <li key={`${item.sourceId}:${i}`} className="flex gap-3 py-1.5">
+                  <span className="min-w-0 flex-1">
+                    Simplified repayment <span className="text-muted">· {shortDate(item.occurredOn)}</span>
+                  </span>
+                  <span className="tabular-nums">
+                    {who(simplified.payerId)} paid {simplified.recipientId === me ? "you" : name(simplified.recipientId)}, settling{" "}
+                    {money(item.amount)} {item.creditorId === me ? "you owed" : `${name(item.creditorId)} owed`}{" "}
+                    {item.debtorId === me ? "you" : name(item.debtorId)}
+                  </span>
+                </li>
+              );
+            }
             if (item.source === "settlement") {
               // Flows the other way: the creditor here is who repaid.
               return (

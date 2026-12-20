@@ -1,0 +1,12 @@
+{
+  "source": "controlled",
+  "note": "MockGateway's publicly documented default init response (no response template). Not the configured gateway's response. https://mockgateway.com/docs/gateways/init-and-verify-endpoints",
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "payment_url": "https://mockgateway.com/pg/pay/9f8c2a1e-0000-4000-8000-000000000001",
+      "payment_id": "9f8c2a1e-0000-4000-8000-000000000001"
+    }
+  }
+}

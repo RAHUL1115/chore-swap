@@ -1,4 +1,4 @@
-import { byErrorCode, HOUSEHOLD_ARCHIVED, INVALID_TODAY, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
+import { byErrorCode, HOUSEHOLD_ARCHIVED, INVALID_TODAY, NOT_ALLOWED, PRO_REQUIRED, SAVE_FAILED } from "@/lib/errors/codes";
 import { equalSplit } from "@/lib/rules";
 
 /**
@@ -135,6 +135,7 @@ const EXPENSE_ERRORS: Record<string, string> = {
     "After leaving, you can only lower Shares of people you still have open items with: never raise one, add anyone or change your own.",
   invalid_currency: "Pick a currency from the list.",
   currency_locked: "The currency can't change once the first expense is recorded.",
+  purchase_in_progress: "The currency can't change while a Household Pro payment is under way or being reviewed.",
   currency_changed: "The Household's currency changed while you were entering this. Check the amount and save again.",
   former_share_raised: "Someone who has left can keep their Share or have it lowered, never raised.",
   not_payer: "Only the Payer can change this expense.",
@@ -171,6 +172,12 @@ const SETTLEMENT_ERRORS: Record<string, string> = {
   dispute_not_found: "This Dispute no longer exists.",
   dispute_closed: "This Dispute is already closed.",
   not_disputer: "Only the Member who opened the Dispute can close it.",
+  suggestion_changed: "Balances changed since this suggestion was worked out. Check the new suggestion and try again.",
+  invalid_legs: "This suggestion doesn't add up any more. Check the new suggestion and try again.",
+  part_of_simplified_repayment:
+    "This is part of a simplified repayment. It is confirmed, rejected or withdrawn as a whole, from Simplified repayments.",
+  pro_required: PRO_REQUIRED,
+  household_archived: HOUSEHOLD_ARCHIVED,
   not_allowed: NOT_ALLOWED,
 };
 

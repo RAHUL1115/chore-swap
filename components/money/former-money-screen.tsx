@@ -9,10 +9,12 @@ import { Panel } from "@/components/ui/panel";
 import { button } from "@/components/ui/styles";
 import { useToast } from "@/components/ui/toast";
 import { amountInput, expenseActionError, formatMoney, parseAmount } from "@/lib/money";
+import { formerNames } from "@/lib/money/former";
 import type { ExpenseView } from "@/lib/money/load";
 import { reductionPreview } from "@/lib/rules";
 import { Balances, Expenses, ReversePanel } from "./money-screen";
 import { RepaymentPanel, Repayments } from "./settle-up";
+import { SimplifiedRepayments } from "./simplify";
 import { useFormerMoney } from "./use-former-money";
 
 /**
@@ -32,7 +34,7 @@ export function FormerMoneyScreen({ householdId, accountId }: { householdId: str
   const ready = value !== null && value !== "settled" ? value : null;
   const names = useMemo(() => {
     if (!ready) return new Map<string, { displayName: string; colour: string }>();
-    return new Map([ready.household.member, ...ready.household.counterparties].map((m) => [m.id, m]));
+    return formerNames(ready.household);
   }, [ready]);
   const name = (id: string) => names.get(id)?.displayName ?? "Someone";
   const me = ready?.household.member.id ?? null;
@@ -81,6 +83,7 @@ export function FormerMoneyScreen({ householdId, accountId }: { householdId: str
             name={name}
             onRepay={(recipientId, suggested) => setRepaying({ recipientId, recipientName: name(recipientId), suggested })}
           />
+          <SimplifiedRepayments data={ready.data} me={me} memberOrder={[]} name={name} archived onChanged={() => void refetch()} />
           <Repayments data={ready.data} me={me} name={name} onChanged={() => void refetch()} />
           <Expenses
             title="What it's made of"

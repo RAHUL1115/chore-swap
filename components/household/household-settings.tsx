@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -20,6 +21,7 @@ import { HOUSEHOLDS_PATH } from "@/lib/auth/routes";
 import { hasErrorCode } from "@/lib/errors/codes";
 import { householdActionError } from "@/lib/household/errors";
 import { timeZoneList } from "@/lib/household/today";
+import { PRO_PRICE_LABEL } from "@/lib/pro/offer";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { Field, FormAlert } from "@/components/ui/field";
@@ -163,12 +165,30 @@ export function HouseholdSettings() {
               />
             </>
           )}
+          <ProSection householdId={household.id} pro={household.pro ?? false} archived={data.archivedAt !== null} />
           <MembersSection data={data} votes={votes} actorId={actorId} onChanged={refetch} />
           <ArchiveSection data={data} votes={votes} actorId={actorId} onChanged={refetch} />
           <LeaveSection householdName={data.name} memberCount={data.members.length} actorId={actorId} />
         </div>
       )}
     </main>
+  );
+}
+
+function ProSection({ householdId, pro, archived }: { householdId: string; pro: boolean; archived: boolean }) {
+  return (
+    <Section title="Household Pro">
+      <p className="text-muted">
+        {pro
+          ? "This Household has Household Pro. Everyone in it can use the Pro features, including anyone who joins later."
+          : archived
+            ? "Household Pro can't be bought while the Household is archived."
+            : `Any Member can upgrade the whole Household once, for ${PRO_PRICE_LABEL}. Nobody else is charged.`}
+      </p>
+      <Link href={`/h/${householdId}/pro`} className={`${button.secondary} self-start`}>
+        {pro ? "What's included" : "Compare Free and Pro"}
+      </Link>
+    </Section>
   );
 }
 

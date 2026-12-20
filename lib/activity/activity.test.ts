@@ -197,6 +197,17 @@ describe("activityEntries", () => {
   });
 });
 
+describe("skipped Schedule occurrences", () => {
+  it("offer Restore on a skip that took a still-deleted Chore off the board", () => {
+    const rows = [
+      row({ id: 2, kind: "occurrence_skipped", summary: "Sam skipped Bins on Mon 28 Dec, so it's off the board", actorMemberId: SAM.id, choreId: "c1", snapshot: { name: "Bins" } }),
+      row({ id: 1, kind: "occurrence_skipped", summary: "Sam skipped Bins on Mon 4 Jan", actorMemberId: SAM.id }),
+    ];
+    const entries = activityEntries(rows, members, new Set(["c1"]));
+    expect(entries.map((e) => e.restore)).toEqual([{ choreId: "c1", choreName: "Bins" }, undefined]);
+  });
+});
+
 describe("groupByDay", () => {
   it("groups newest-first entries under Today, Yesterday and the full date", () => {
     const now = new Date(2026, 11, 17, 18, 0);

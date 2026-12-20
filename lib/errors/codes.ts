@@ -10,6 +10,9 @@ export const INVALID_TODAY = "Your device's date looks wrong. Check its date and
 /** The database's `household_archived`: the Household is archived (paused). */
 export const HOUSEHOLD_ARCHIVED = "This Household is archived, so nothing can change until it's restored.";
 
+/** The database's `pro_required`: a paid action in a Household without Household Pro. */
+export const PRO_REQUIRED = "This needs Household Pro. Any Member can upgrade the Household from the Household Pro page.";
+
 /**
  * Turns a code → message table into a lookup for a database error: the
  * function's error code picks the entry, anything else (or a network failure)
@@ -26,6 +29,19 @@ export function byErrorCode<T>(codes: Readonly<Record<string, T>>, fallback: T) 
 export function hasErrorCode(error: { message: string } | null, ...codes: string[]): boolean {
   const code = errorCode(error);
   return code !== undefined && codes.includes(code);
+}
+
+/**
+ * The database error's code when it is one of `allowed`, otherwise
+ * `fallback`: for callers that pass a few codes on and treat the rest alike.
+ */
+export function knownErrorCode<T extends string, F extends string>(
+  error: { message: string } | null,
+  allowed: readonly T[],
+  fallback: F,
+): T | F {
+  const code = errorCode(error);
+  return code !== undefined && (allowed as readonly string[]).includes(code) ? (code as T) : fallback;
 }
 
 /** The database function's error code: its message, without surrounding space. */
