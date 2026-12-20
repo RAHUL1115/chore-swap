@@ -99,6 +99,10 @@ A record that one Member paid another back. It is pending until the recipient co
 A repayment between Members that the recipient has confirmed. Only Settlements count in balances.
 _Avoid_: Calling a pending or rejected repayment a Settlement
 
+**Simplified repayment**:
+A repayment to someone other than whom the payer owes directly, settling a chain of original debts at once (A owes B and B owes C, so A pays C). Each debt it settles is a leg, an ordinary repayment that changes only with it. A suggestion changes nothing; a recorded one counts once its recipient confirms it (Household Pro).
+_Avoid_: Debt transfer, reassignment
+
 **Dispute**:
 A participant's objection to a Shared expense that keeps the whole expense out of actionable balances and suggested repayments until resolved, withdrawn or voided by a reversal.
 
