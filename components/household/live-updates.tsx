@@ -147,6 +147,11 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
           // frame, which then shows the Household is gone instead of stale data.
           if (FRAME_KINDS.has((change.new as { kind?: string }).kind ?? "")) router.refresh();
         })
+        // Household Pro (from the frame): an upgrade shows for everyone at once.
+        .on("postgres_changes", { event: "*", schema: "public", table: "household_entitlements", filter }, () => {
+          router.refresh();
+          scheduleRefetch();
+        })
         .on("postgres_changes", { event: "*", schema: "public", table: "members", filter }, () => {
           // The Member list comes from the server-rendered frame.
           router.refresh();

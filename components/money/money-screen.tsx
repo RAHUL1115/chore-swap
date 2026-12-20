@@ -17,6 +17,7 @@ import { memberNets, pairBalances, repayable, type PairBalance } from "@/lib/rul
 import { ExpenseForm, type SaveOutcome } from "./expense-form";
 import { ExpenseDisputes, RepaymentPanel, Repayments } from "./settle-up";
 import { useMoneyData } from "./use-money-data";
+import { UpgradePrompt } from "@/components/pro/upgrade-prompt";
 
 
 /**
@@ -114,6 +115,8 @@ export function MoneyScreen() {
           </button>
         )}
       </div>
+
+      <UpgradePrompt id="money">Household Pro adds monthly and category reports, CSV export and simpler repayment suggestions.</UpgradePrompt>
 
       {status === "loading" ? (
         <p role="status" className="text-muted">

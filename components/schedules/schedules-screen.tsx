@@ -22,6 +22,7 @@ import {
 } from "@/lib/schedules";
 import { ScheduleForm } from "./schedule-form";
 import { UnavailableDates } from "./unavailable-dates";
+import { UpgradePrompt } from "@/components/pro/upgrade-prompt";
 
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -89,6 +90,8 @@ export function SchedulesScreen() {
           </button>
         )}
       </div>
+
+      <UpgradePrompt id="schedules">Household Pro adds Schedules on chosen weekdays or every few weeks, Rotation groups, and skip or pause.</UpgradePrompt>
 
       {status === "loading" ? (
         <p role="status" className="text-muted">

@@ -14,6 +14,12 @@ export interface HouseholdSummary {
   timeZone: string | null;
   /** When the Household was archived (paused); null while active. */
   archivedAt?: string | null;
+  /**
+   * Household Pro features are open here (always in a Demo household). For
+   * what the screen shows only: every paid action is checked again by the
+   * server and the database.
+   */
+  pro?: boolean;
 }
 
 export interface ActingMemberValue {

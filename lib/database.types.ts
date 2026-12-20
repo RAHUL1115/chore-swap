@@ -295,6 +295,26 @@ isOneToOne: false
       referencedColumns: ["household_id","id"]
     }
                   ]
+                },"household_entitlements": {
+                  Row: {
+                    "granted_at": string,"household_id": string,"product": string,"purchase_id": string | null,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "granted_at"?: string,"household_id": string,"product"?: string,"purchase_id"?: string | null,"source": string
+                  }
+                  Update: {
+                    "granted_at"?: string,"household_id"?: string,"product"?: string,"purchase_id"?: string | null,"source"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "household_entitlements_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: true
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"households": {
                   Row: {
                     "archived_at": string | null,"created_at": string,"currency": string,"id": string,"is_demo": boolean,"name": string,"owner": string | null,"restorer_id": string | null,"time_zone": string | null
@@ -718,6 +738,9 @@ isOneToOne: false
 "cast_vote":
 { Args: { "p_actor": string,"p_proposal": string,"p_yes": boolean }; Returns: Json
                            },
+"check_pro_access":
+{ Args: { "p_actor": string }; Returns: Json
+                           },
 "close_expired_votes":
 { Args: { "p_actor": string }; Returns: undefined
                            },
@@ -742,6 +765,9 @@ isOneToOne: false
                            },
 "edit_chore":
 { Args: { "p_actor": string,"p_chore": string,"p_due_date": string,"p_effort": number,"p_name": string,"p_notes": string,"p_room": string,"p_today": string }; Returns: undefined
+                           },
+"household_pro_status":
+{ Args: { "p_household": string }; Returns: Json
                            },
 "household_today":
 { Args: { "p_at"?: string,"p_household": string }; Returns: string
