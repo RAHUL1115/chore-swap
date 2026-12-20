@@ -67,7 +67,10 @@ An Assignee's request for another Member to take an unfinished Chore without giv
 A repeating plan that creates individual dated Chores.
 
 **Rotation**:
-The order in which eligible Members take turns as Assignee for a Schedule.
+The order in which eligible Members take turns as Assignee for a Schedule. A general Rotation is everyone, in join order, and gains Members who join later.
+
+**Rotation group**:
+A Rotation of chosen Members in a chosen order (Household Pro). Members who join later are never added.
 
 **Effort**:
 How much work a Chore is: 1 (Light), 2 (Medium) or 3 (Heavy) points.
