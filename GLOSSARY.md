@@ -30,7 +30,7 @@ A personal, single-use link for one email address to join a real Household. Expi
 _Avoid_: Invitation code, household link
 
 **Demo household**:
-A private Household created for each Account at sign-up, holding sample data. Only its owning Account can see it, and it can be reset.
+A private Household created for each Account at sign-up, holding sample data. Only its owning Account can see it, and it can be reset. It can try every Household Pro feature but never gets Household Pro; its owner can practise checkout there instead (a practice payment that succeeds, is cancelled or fails), which never contacts the payment service.
 _Avoid_: Demo account, sandbox
 
 **Demo member**:
