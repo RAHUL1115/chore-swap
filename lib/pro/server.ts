@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { errorCode } from "@/lib/errors/codes";
 import { householdProFromStatus, NO_PRO, type HouseholdPro } from "./offer";
 import { NO_PURCHASE, purchaseFromStatus, type PurchaseStatus } from "./purchase";
+import { demoPracticeFromStatus, NO_DEMO_CHECKOUT, type DemoCheckoutStatus } from "./demo-practice";
 
 /**
  * Household Pro checks for server code (Server Components, Server Actions,
@@ -45,4 +46,10 @@ export async function requireHouseholdPro(supabase: SupabaseClient, actorId: str
 export async function getProPurchase(supabase: SupabaseClient, householdId: string): Promise<PurchaseStatus> {
   const { data, error } = await supabase.rpc("pro_purchase_status", { p_household: householdId });
   return error ? NO_PURCHASE : purchaseFromStatus(data);
+}
+
+/** The Demo household's checkout practice and split preview for its owner; nothing for anyone else or a real Household. */
+export async function getDemoCheckout(supabase: SupabaseClient, householdId: string): Promise<DemoCheckoutStatus> {
+  const { data, error } = await supabase.rpc("demo_checkout_status", { p_household: householdId });
+  return error ? NO_DEMO_CHECKOUT : demoPracticeFromStatus(data);
 }

@@ -1,5 +1,7 @@
 import { Icon } from "@/components/ui/icons";
+import { DemoCheckout } from "@/components/pro/demo-checkout";
 import { ProPurchase } from "@/components/pro/pro-purchase";
+import type { DemoCheckoutStatus } from "@/lib/pro/demo-practice";
 import type { PurchaseStatus } from "@/lib/pro/purchase";
 import { checkoutNotice, PLAN_COMPARISON, PRO_PRICE_LABEL, PRO_TERMS, type HouseholdPro } from "@/lib/pro/offer";
 
@@ -20,6 +22,7 @@ export function ProOffer({
   status,
   purchase,
   newCheckout,
+  demo = null,
 }: {
   householdId: string;
   householdName: string;
@@ -28,6 +31,8 @@ export function ProOffer({
   purchase: PurchaseStatus;
   /** The server's "new checkout" switch (lib/pro/checkout-switch.ts). */
   newCheckout: boolean;
+  /** The Demo household's checkout practice (S5-T11); null in a real Household. */
+  demo?: DemoCheckoutStatus | null;
 }) {
   const notice = checkoutNotice(status.checkout, { householdName, currency, newCheckout });
   return (
@@ -92,7 +97,9 @@ export function ProOffer({
           <p role="status" className={`rounded-lg p-4 ${notice.canCheckout ? "bg-primary-tint" : "bg-subtle"}`}>
             {notice.message}
           </p>
-          {(notice.canCheckout || purchase.order || purchase.history.length > 0) && (
+          {status.checkout === "demo" && demo ? (
+            <DemoCheckout status={demo} householdId={householdId} householdName={householdName} />
+          ) : (notice.canCheckout || purchase.order || purchase.history.length > 0) && (
             <ProPurchase status={purchase} householdId={householdId} householdName={householdName} newCheckout={newCheckout} />
           )}
         </section>

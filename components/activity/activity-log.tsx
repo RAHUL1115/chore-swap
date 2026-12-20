@@ -154,6 +154,10 @@ const BADGES: Record<string, { icon: IconName; className: string }> = {
   pro_purchase_finalized: { icon: "check", className: "bg-primary-tint text-primary" },
   pro_purchase_failed: { icon: "x", className: "bg-subtle text-muted" },
   pro_purchase_review: { icon: "wallet", className: "bg-warn-tint text-warn" },
+  demo_checkout_started: { icon: "wallet", className: "bg-subtle text-muted" },
+  demo_checkout_succeeded: { icon: "check", className: "bg-primary-tint text-primary" },
+  demo_checkout_cancelled: { icon: "x", className: "bg-subtle text-muted" },
+  demo_checkout_failed: { icon: "x", className: "bg-subtle text-muted" },
 };
 
 /** The Activity log: every change in the Household, newest first, grouped by day. */

@@ -87,11 +87,11 @@ const str = (v: unknown) => (typeof v === "string" ? v : null);
 const num = (v: unknown) => (typeof v === "number" ? v : 0);
 const rows = (v: unknown): Row[] => (Array.isArray(v) ? v.filter(isRow) : []);
 
-function sharesFrom(value: unknown): ProShare[] {
+export function sharesFrom(value: unknown): ProShare[] {
   return rows(value).map((s) => ({ memberId: str(s.member_id) ?? "", amount: num(s.amount) }));
 }
 
-function previewFrom(value: unknown): PurchasePreview | null {
+export function previewFrom(value: unknown): PurchasePreview | null {
   if (!isRow(value) || typeof value.roster_version !== "string") return null;
   return { rosterVersion: value.roster_version, amount: num(value.amount), shares: sharesFrom(value.shares) };
 }
@@ -258,7 +258,7 @@ export function confirmOutcome(value: unknown): ConfirmOutcome {
   return { kind: "unknown" };
 }
 
-const PURCHASE_ERRORS: Readonly<Record<string, string>> = {
+export const PURCHASE_ERRORS: Readonly<Record<string, string>> = {
   agreement_required: "Confirm that everyone in the Household agreed to this split.",
   invalid_participant: "Everyone who is a Member now must be in the split, once each. Someone may have joined or left: reload and try again.",
   invalid_share: "Each Share must be zero or more.",

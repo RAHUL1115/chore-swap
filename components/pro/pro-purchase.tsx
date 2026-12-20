@@ -19,6 +19,7 @@ import {
   type PurchaseStatus,
   type StatusTone,
 } from "@/lib/pro/purchase";
+import { demoPracticeError } from "@/lib/pro/demo-practice";
 import { createClient } from "@/lib/supabase/client";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -292,7 +293,20 @@ function ReviewForm({ order }: { order: PurchaseOrder }) {
   );
 }
 
-function SplitForm({ initial, householdName }: { initial: PurchasePreview; householdName: string }) {
+/**
+ * The split preview and confirmation. `practice` (the Demo household):
+ * confirming starts a practice checkout instead (start_demo_checkout), which
+ * never makes an order or contacts the payment service.
+ */
+export function SplitForm({
+  initial,
+  householdName,
+  practice = false,
+}: {
+  initial: PurchasePreview;
+  householdName: string;
+  practice?: boolean;
+}) {
   const { members, member } = useActingMember();
   const router = useRouter();
   const ids = { agreed: useId(), notice: useId() };
@@ -326,7 +340,7 @@ function SplitForm({ initial, householdName }: { initial: PurchasePreview; house
     setBusy(true);
     setError(null);
     setNotice(null);
-    const { data, error: rpcError } = await createClient().rpc("confirm_pro_purchase", {
+    const args = {
       p_actor: member.id,
       p_roster_version: preview.rosterVersion,
       p_split: draft.split,
@@ -334,10 +348,13 @@ function SplitForm({ initial, householdName }: { initial: PurchasePreview; house
       // null for an equal split (the generated type misses that the argument is nullable).
       p_amounts: draft.amounts as number[],
       p_household_agreed: true,
-    });
+    };
+    const { data, error: rpcError } = practice
+      ? await createClient().rpc("start_demo_checkout", args)
+      : await createClient().rpc("confirm_pro_purchase", args);
     setBusy(false);
     if (rpcError) {
-      setError(purchaseActionError(rpcError));
+      setError(practice ? demoPracticeError(rpcError) : purchaseActionError(rpcError));
       return;
     }
     const outcome = confirmOutcome(data);
@@ -349,7 +366,9 @@ function SplitForm({ initial, householdName }: { initial: PurchasePreview; house
       setNotice("The Household's Members changed. Here is the fresh split: check it with everyone and confirm again.");
       return;
     }
-    if (outcome.kind === "existing") setNotice("A purchase is already under way for this Household.");
+    if (outcome.kind === "existing") {
+      setNotice(practice ? "A practice checkout is already open." : "A purchase is already under way for this Household.");
+    }
     router.refresh();
   }
 
@@ -362,8 +381,9 @@ function SplitForm({ initial, householdName }: { initial: PurchasePreview; house
       }}
     >
       <p className="text-sm">
-        You&apos;ll pay {PRO_PRICE_LABEL} and become the Payer of one Shared expense for it, split as below, once the payment
-        is verified. Other Members are never charged; they repay you the usual way.
+        {practice
+          ? `Practise upgrading: you'd pay ${PRO_PRICE_LABEL} and become the Payer of one Shared expense for it, split as below. In the Demo nothing is paid, no payment service is contacted, and Pro stays as it is.`
+          : `You'll pay ${PRO_PRICE_LABEL} and become the Payer of one Shared expense for it, split as below, once the payment is verified. Other Members are never charged; they repay you the usual way.`}
       </p>
       {notice && (
         <p role="status" className="rounded-md bg-lavender px-4 py-3 text-sm font-semibold">
@@ -435,13 +455,15 @@ function SplitForm({ initial, householdName }: { initial: PurchasePreview; house
         <span>Everyone in {householdName} agreed to this split.</span>
       </label>
       <p id={ids.notice} className="text-sm text-muted">
-        Checkout is simulated: no real money moves. Only one purchase can be under way per Household.
+        {practice
+          ? "This is practice: the next step lets you choose whether the payment succeeds, is cancelled or fails."
+          : "Checkout is simulated: no real money moves. Only one purchase can be under way per Household."}
       </p>
 
       {error && <FormAlert>{error}</FormAlert>}
       <div>
         <button type="submit" className={button.primary} disabled={busy || !draft.ok}>
-          {busy ? "Confirming…" : "Confirm the split"}
+          {busy ? "Confirming…" : practice ? "Confirm and practise checkout" : "Confirm the split"}
         </button>
       </div>
     </form>
