@@ -12,22 +12,18 @@ import { button } from "@/components/ui/styles";
 import { useToast } from "@/components/ui/toast";
 import { points, shortDate } from "@/lib/board";
 import { householdToday } from "@/lib/household/today";
-import { addDays, isoWeekday, nextOccurrences, rotationTurns, weekStart, type IsoDate } from "@/lib/rules";
+import type { IsoDate } from "@/lib/rules";
 import {
+  describeRecurrence,
   generateScheduledChores,
   loadSchedules,
   scheduleActionError,
   type ScheduleView,
-  type SchedulesData,
+  type Turn,
 } from "@/lib/schedules";
 import { ScheduleForm } from "./schedule-form";
 import { UnavailableDates } from "./unavailable-dates";
 import { UpgradePrompt } from "@/components/pro/upgrade-prompt";
-
-export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
-/** How many upcoming turns a Schedule previews beyond the board's two weeks. */
-const PREVIEW_TURNS = 3;
 
 async function load(household: Pick<HouseholdSummary, "id" | "isDemo" | "timeZone">) {
   const supabase = createClient();
@@ -38,10 +34,12 @@ async function load(household: Pick<HouseholdSummary, "id" | "isDemo" | "timeZon
 }
 
 /**
- * Weekly Schedules: each repeats one Chore every week on the same day, taking
- * turns round its Rotation in join order. The board gets This week's and
- * Next week's Chores; they are ordinary Chores from then on. Every Member
- * can declare dates they are away, which later turns skip.
+ * Schedules: each repeats one Chore, weekly on one day (free) or on chosen
+ * days every few weeks (Household Pro), taking turns round its Rotation:
+ * everyone in join order, or a Rotation group in its chosen order (Pro). The
+ * board gets This week's and Next week's Chores; they are ordinary Chores
+ * from then on. Every Member can declare dates they are away, which later
+ * turns skip. Upcoming turns come from the database's own turn rules.
  */
 export function SchedulesScreen() {
   const { household, members, member, dataVersion } = useActingMember();
@@ -120,11 +118,11 @@ export function SchedulesScreen() {
 
           <section className="flex flex-col gap-3" aria-labelledby="schedules-running">
             <h2 id="schedules-running" className="text-lg font-bold">
-              Weekly
+              Running
             </h2>
             {running.length === 0 ? (
               <p className="text-muted">
-                No weekly schedules yet. Set one up and its chore appears on the board every week, taking turns.
+                No schedules yet. Set one up and its chore appears on the board when it&apos;s due, taking turns.
               </p>
             ) : (
               <ul className="flex flex-col gap-3">
@@ -133,7 +131,7 @@ export function SchedulesScreen() {
                     key={s.id}
                     schedule={s}
                     today={data.today}
-                    data={data}
+                    upcoming={data.previews[s.id] ?? []}
                     nameOf={(memberId) => byId.get(memberId)?.displayName ?? "A former Member"}
                     colourOf={(memberId) => byId.get(memberId)?.colour ?? "m0"}
                     onStop={me ? () => setStopping(s) : undefined}
@@ -164,7 +162,8 @@ export function SchedulesScreen() {
                     <span className="font-semibold">{s.name}</span>
                     <span className="text-muted">
                       {" "}
-                      · every {WEEKDAYS[weekdayIndex(s.startsOn)]} · stopped {shortDate(s.stoppedAt!.slice(0, 10))}
+                      · {describeRecurrence(s.weekdays, s.intervalWeeks).toLowerCase()} · stopped{" "}
+                      {shortDate(s.stoppedAt!.slice(0, 10))}
                     </span>
                   </li>
                 ))}
@@ -176,10 +175,11 @@ export function SchedulesScreen() {
 
       {me && data && creating && (
         <ScheduleForm
+          householdId={household.id}
           actorId={me}
           today={data.today}
+          pro={Boolean(household.pro)}
           members={active}
-          unavailability={data.unavailability}
           onClose={() => {
             setCreating(false);
             addButton.current?.focus();
@@ -187,7 +187,7 @@ export function SchedulesScreen() {
           onSaved={(name) => {
             setCreating(false);
             addButton.current?.focus();
-            showToast({ text: `${name} is scheduled. This week's and next week's turns are on the board.` });
+            showToast({ text: `${name} is scheduled. Its turns this week and next week are on the board.` });
             void refetch();
           }}
         />
@@ -216,35 +216,25 @@ export function SchedulesScreen() {
   );
 }
 
-function weekdayIndex(date: IsoDate): number {
-  return isoWeekday(date) - 1;
-}
-
 function ScheduleCard({
   schedule,
   today,
-  data,
+  upcoming,
   nameOf,
   colourOf,
   onStop,
 }: {
   schedule: ScheduleView;
   today: IsoDate;
-  data: SchedulesData;
+  /** Its next turns after Next week. */
+  upcoming: Turn[];
   nameOf: (memberId: string) => string;
   colourOf: (memberId: string) => string;
   onStop?: () => void;
 }) {
-  // The board already shows This week and Next week; preview the turns after them.
-  const after = addDays(weekStart(today), 13);
-  const turns = rotationTurns({
-    slots: schedule.slots,
-    nextPosition: schedule.nextPosition,
-    dates: nextOccurrences(schedule.startsOn, after, PREVIEW_TURNS),
-    unavailable: data.unavailability,
-  });
+  const turns = upcoming;
   const details = [
-    `Every ${WEEKDAYS[weekdayIndex(schedule.startsOn)]}`,
+    describeRecurrence(schedule.weekdays, schedule.intervalWeeks),
     schedule.startsOn > today ? `from ${shortDate(schedule.startsOn)}` : null,
     schedule.room,
     points(schedule.effort),
@@ -266,7 +256,7 @@ function ScheduleCard({
       </div>
       <div>
         <p className="mb-2 text-sm font-semibold">
-          Taking turns{schedule.isGeneral ? " (everyone, and anyone who joins)" : ""}
+          {schedule.isGeneral ? "Taking turns (everyone, and anyone who joins)" : "Rotation group, in turn order"}
         </p>
         {schedule.slots.length === 0 ? (
           <p className="text-sm text-muted">Nobody: its chores are created Unassigned.</p>
@@ -287,7 +277,7 @@ function ScheduleCard({
           <ul className="text-sm text-muted">
             {turns.map((turn) => (
               <li key={turn.date}>
-                {shortDate(turn.date)}: {turn.memberId ? nameOf(turn.memberId) : "Unassigned (everyone away)"}
+                {shortDate(turn.date)}: {turn.memberId ? nameOf(turn.memberId) : "Unassigned (nobody available)"}
               </li>
             ))}
           </ul>

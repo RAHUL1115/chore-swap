@@ -1,16 +1,27 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useEffect, useId, useState, type FormEvent } from "react";
+import { createScheduleAction } from "@/app/h/[householdId]/schedules/actions";
 import { createClient } from "@/lib/supabase/client";
 import type { HouseholdMember } from "@/lib/household/acting-member";
 import { Avatar } from "@/components/ui/avatar";
 import { Field, FormAlert } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icons";
 import { Panel } from "@/components/ui/panel";
-import { button } from "@/components/ui/styles";
+import { button, iconButton } from "@/components/ui/styles";
 import { shortDate } from "@/lib/board";
-import { addDays, INPUT_LIMITS, isIsoDate, nextOccurrences, ROOMS, rotationTurns, type IsoDate, type Unavailability } from "@/lib/rules";
-import { scheduleActionError, type ScheduleField } from "@/lib/schedules";
+import { addDays, INPUT_LIMITS, isIsoDate, isoWeekday, ROOMS, type IsoDate } from "@/lib/rules";
+import {
+  describeRecurrence,
+  MAX_INTERVAL_WEEKS,
+  previewSchedule,
+  scheduleActionError,
+  WEEKDAY_NAMES,
+  WEEKDAY_SHORT,
+  type ScheduleField,
+  type Turn,
+} from "@/lib/schedules";
 
 const EFFORTS = [
   { value: 1, label: "1 · Light" },
@@ -18,30 +29,39 @@ const EFFORTS = [
   { value: 3, label: "3 · Heavy" },
 ] as const;
 
-/** Turns previewed while setting a Schedule up. */
-const PREVIEW_TURNS = 4;
+/** Upcoming occurrences previewed while setting a Schedule up. */
+const PREVIEW_TURNS = 6;
+/** Wait this long after the last change before asking for a fresh preview. */
+const PREVIEW_DELAY_MS = 300;
 
 type Errors = Partial<Record<ScheduleField, string>>;
 
+type Preview = { key: string; turns: Turn[] } | { key: string; error: string };
+
 /**
- * Set up a weekly Schedule: the Chore's fields, the first date (its weekday is
- * the Schedule's) and who takes turns. Everyone (the default) also includes
- * anyone who joins later; otherwise just the people chosen. Turns follow join
- * order, previewed here exactly as the database will take them.
+ * Set up a Schedule: the Chore's fields, the first date and who takes turns.
+ * Free: every week on the first date's weekday, everyone taking turns in join
+ * order (anyone who joins later too). Household Pro (story 13, 14) adds
+ * chosen weekdays, a repeat every few weeks and a Rotation group: chosen
+ * people in a chosen order, which nobody joins later. The upcoming turns are
+ * previewed by the database, exactly as it will generate them.
  */
 export function ScheduleForm({
+  householdId,
   actorId,
   today,
+  pro,
   members,
-  unavailability,
   onClose,
   onSaved,
 }: {
+  householdId: string;
   actorId: string;
   today: IsoDate;
+  /** The Household has Household Pro (always in a Demo). */
+  pro: boolean;
   /** The Household's current Members, in join order. */
   members: readonly HouseholdMember[];
-  unavailability: readonly Unavailability[];
   onClose: () => void;
   onSaved: (name: string) => void;
 }) {
@@ -51,27 +71,68 @@ export function ScheduleForm({
   const [effort, setEffort] = useState<number | null>(null);
   const [room, setRoom] = useState("");
   const [notes, setNotes] = useState("");
+  // Null: follow the first date's weekday (all a free Household can have).
+  const [chosenDays, setChosenDays] = useState<number[] | null>(null);
+  const [intervalWeeks, setIntervalWeeks] = useState(1);
   const [everyone, setEveryone] = useState(true);
-  const [chosen, setChosen] = useState<Set<string>>(() => new Set(members.map((m) => m.id)));
+  // A Rotation group, in turn order.
+  const [group, setGroup] = useState<string[]>(() => members.map((m) => m.id));
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<Preview | null>(null);
 
-  const rotation = everyone ? members : members.filter((m) => chosen.has(m.id));
-  const turns = isIsoDate(startsOn)
-    ? rotationTurns({
-        slots: rotation.map((m, i) => ({ memberId: m.id, position: i + 1 })),
-        nextPosition: 1,
-        dates: nextOccurrences(startsOn, addDays(startsOn, -1), PREVIEW_TURNS),
-        unavailable: unavailability,
-      })
-    : [];
+  const validStart = isIsoDate(startsOn) && startsOn >= today && startsOn <= addDays(today, 365);
+  const weekdays = chosenDays ?? (isIsoDate(startsOn) ? [isoWeekday(startsOn)] : []);
+  const rotation = everyone ? null : group;
   const nameOf = (id: string) => members.find((m) => m.id === id)?.displayName ?? "";
+
+  const draftKey = JSON.stringify([startsOn, weekdays, intervalWeeks, rotation]);
+  const canPreview = validStart && weekdays.length > 0 && (rotation === null || rotation.length > 0);
+  useEffect(() => {
+    if (!canPreview) return;
+    let current = true;
+    const key = draftKey;
+    const timer = setTimeout(async () => {
+      const result = await previewSchedule(createClient(), householdId, today, {
+        startsOn,
+        weekdays,
+        intervalWeeks,
+        members: rotation,
+      }, PREVIEW_TURNS);
+      if (!current) return;
+      setPreview("turns" in result ? { key, turns: result.turns } : { key, error: scheduleActionError(result.error).message });
+    }, PREVIEW_DELAY_MS);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+    // draftKey stands for startsOn, weekdays, intervalWeeks and rotation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey, canPreview, householdId, today]);
+  const shownPreview = canPreview && preview?.key === draftKey ? preview : null;
 
   function showErrors(next: Errors) {
     setErrors(next);
-    const first = (["name", "startsOn", "effort", "rotation", "room", "notes"] as const).find((f) => next[f]);
+    const first = (["name", "startsOn", "weekdays", "interval", "effort", "rotation", "room", "notes"] as const).find(
+      (f) => next[f],
+    );
     if (first) document.getElementById(`${formId}-${first}`)?.focus();
+  }
+
+  function toggleDay(day: number) {
+    const next = weekdays.includes(day) ? weekdays.filter((d) => d !== day) : [...weekdays, day].sort((a, b) => a - b);
+    setChosenDays(next);
+  }
+
+  function toggleMember(id: string, on: boolean) {
+    setGroup(on ? [...group, id] : group.filter((m) => m !== id));
+  }
+
+  function move(index: number, by: -1 | 1) {
+    const next = [...group];
+    [next[index], next[index + by]] = [next[index + by], next[index]];
+    setGroup(next);
   }
 
   async function onSubmit(e: FormEvent) {
@@ -82,11 +143,10 @@ export function ScheduleForm({
     if (!trimmed || trimmed.length > INPUT_LIMITS.choreNameMax) {
       next.name = `Give this chore a name of up to ${INPUT_LIMITS.choreNameMax} characters.`;
     }
-    if (!isIsoDate(startsOn) || startsOn < today || startsOn > addDays(today, 365)) {
-      next.startsOn = "Choose a start date from today to a year ahead.";
-    }
+    if (!validStart) next.startsOn = "Choose a start date from today to a year ahead.";
+    if (weekdays.length === 0) next.weekdays = "Choose at least one day of the week.";
     if (effort === null) next.effort = "Choose an effort.";
-    if (rotation.length === 0) next.rotation = "Choose at least one person to take turns.";
+    if (rotation !== null && rotation.length === 0) next.rotation = "Choose at least one person to take turns.";
     if (notes.trim().length > INPUT_LIMITS.choreNotesMax) {
       next.notes = `Keep notes to ${INPUT_LIMITS.choreNotesMax} characters or fewer.`;
     }
@@ -97,19 +157,26 @@ export function ScheduleForm({
     setErrors({});
     setFailure(null);
     setBusy(true);
-    const { error } = await createClient().rpc("create_schedule", {
-      p_actor: actorId,
-      p_today: today,
-      p_name: trimmed,
-      p_starts_on: startsOn,
-      p_effort: effort!,
-      p_room: room || null,
-      p_notes: notes.trim() || null,
-      p_members: everyone ? null : rotation.map((m) => m.id),
-    });
+    let result;
+    try {
+      result = await createScheduleAction({
+        actorId,
+        today,
+        name: trimmed,
+        startsOn,
+        effort: effort!,
+        room: room || null,
+        notes: notes.trim() || null,
+        weekdays,
+        intervalWeeks,
+        members: rotation,
+      });
+    } catch {
+      result = { ok: false as const, code: "failed" };
+    }
     setBusy(false);
-    if (error) {
-      const problem = scheduleActionError(error);
+    if (!result.ok) {
+      const problem = scheduleActionError({ message: result.code });
       if (problem.field) showErrors({ [problem.field]: problem.message });
       else setFailure(problem.message);
       return;
@@ -132,7 +199,7 @@ export function ScheduleForm({
   return (
     <Panel
       open
-      title="New weekly schedule"
+      title="New schedule"
       busy={busy}
       onClose={onClose}
       footer={
@@ -167,8 +234,60 @@ export function ScheduleForm({
           value={startsOn}
           onChange={(e) => setStartsOn(e.target.value)}
           error={errors.startsOn}
-          hint="It repeats every week on the same day."
+          hint={
+            pro
+              ? "The schedule starts on the first chosen day from this date."
+              : "It repeats every week on the same day."
+          }
         />
+
+        {pro && (
+          <>
+            <div role="group" aria-labelledby={`${formId}-weekdays-label`}>
+              <p id={`${formId}-weekdays-label`} className="mb-2 text-sm font-semibold">
+                Days
+              </p>
+              <div className="grid grid-cols-7 gap-1.5">
+                {WEEKDAY_SHORT.map((label, i) => (
+                  <button
+                    key={label}
+                    id={i === 0 ? `${formId}-weekdays` : undefined}
+                    type="button"
+                    className={chip(weekdays.includes(i + 1))}
+                    aria-pressed={weekdays.includes(i + 1)}
+                    aria-label={WEEKDAY_NAMES[i]}
+                    onClick={() => toggleDay(i + 1)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {fieldError("weekdays")}
+            </div>
+
+            <div>
+              <label htmlFor={`${formId}-interval`} className="mb-2 block text-sm font-semibold">
+                Repeat
+              </label>
+              <select
+                id={`${formId}-interval`}
+                value={intervalWeeks}
+                onChange={(e) => setIntervalWeeks(Number(e.target.value))}
+                className="block min-h-12 w-full rounded-sm border border-line-strong bg-surface px-3 text-md"
+              >
+                {Array.from({ length: MAX_INTERVAL_WEEKS }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n === 1 ? "Every week" : `Every ${n} weeks`}
+                  </option>
+                ))}
+              </select>
+              {fieldError("interval")}
+              {weekdays.length > 0 && (
+                <p className="mt-2 text-sm text-muted">{describeRecurrence(weekdays, intervalWeeks)}.</p>
+              )}
+            </div>
+          </>
+        )}
 
         <div role="group" aria-labelledby={`${formId}-effort-label`}>
           <p id={`${formId}-effort-label`} className="mb-2 text-sm font-semibold">
@@ -193,54 +312,101 @@ export function ScheduleForm({
 
         <fieldset id={`${formId}-rotation`} tabIndex={-1}>
           <legend className="mb-2 text-sm font-semibold">Who takes turns</legend>
-          <div className="flex flex-col gap-2">
-            <label className="flex min-h-11 items-center gap-3">
-              <input type="radio" name={`${formId}-who`} checked={everyone} onChange={() => setEveryone(true)} className="size-5" />
-              <span>Everyone, and anyone who joins later</span>
-            </label>
-            <label className="flex min-h-11 items-center gap-3">
-              <input type="radio" name={`${formId}-who`} checked={!everyone} onChange={() => setEveryone(false)} className="size-5" />
-              <span>Only the people I choose</span>
-            </label>
-          </div>
-          {!everyone && (
-            <ul className="mt-2 flex flex-col gap-1 pl-8">
-              {members.map((m) => (
-                <li key={m.id}>
-                  <label className="flex min-h-11 items-center gap-3">
-                    <input
-                      type="checkbox"
-                      className="size-5"
-                      checked={chosen.has(m.id)}
-                      onChange={(e) => {
-                        const next = new Set(chosen);
-                        if (e.target.checked) next.add(m.id);
-                        else next.delete(m.id);
-                        setChosen(next);
-                      }}
-                    />
-                    <Avatar name={m.displayName} colour={m.colour} size={24} />
-                    {m.displayName}
-                    {m.id === actorId ? " (you)" : ""}
-                  </label>
-                </li>
-              ))}
-            </ul>
+          {pro ? (
+            <div className="flex flex-col gap-2">
+              <label className="flex min-h-11 items-center gap-3">
+                <input type="radio" name={`${formId}-who`} checked={everyone} onChange={() => setEveryone(true)} className="size-5" />
+                <span>Everyone in join order, and anyone who joins later</span>
+              </label>
+              <label className="flex min-h-11 items-center gap-3">
+                <input type="radio" name={`${formId}-who`} checked={!everyone} onChange={() => setEveryone(false)} className="size-5" />
+                <span>A Rotation group: people I choose, in the order I set</span>
+              </label>
+            </div>
+          ) : (
+            <p className="text-sm">
+              Everyone in join order, and anyone who joins later.{" "}
+              <span className="text-muted">
+                Household Pro adds chosen days, every few weeks and Rotation groups.{" "}
+                <Link href={`/h/${householdId}/pro`} className="font-semibold text-info underline underline-offset-2">
+                  Compare Free and Pro
+                </Link>
+              </span>
+            </p>
+          )}
+          {pro && !everyone && (
+            <div className="mt-2 flex flex-col gap-3 pl-8">
+              <ul className="flex flex-col gap-1" aria-label="Members">
+                {members.map((m) => (
+                  <li key={m.id}>
+                    <label className="flex min-h-11 items-center gap-3">
+                      <input
+                        type="checkbox"
+                        className="size-5"
+                        checked={group.includes(m.id)}
+                        onChange={(e) => toggleMember(m.id, e.target.checked)}
+                      />
+                      <Avatar name={m.displayName} colour={m.colour} size={24} />
+                      {m.displayName}
+                      {m.id === actorId ? " (you)" : ""}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              {group.length > 1 && (
+                <div>
+                  <p className="mb-1 text-sm font-semibold">Turn order</p>
+                  <ol className="flex flex-col gap-1">
+                    {group.map((id, i) => (
+                      <li key={id} className="flex items-center gap-2 text-sm">
+                        <span className="w-5 text-right text-muted tabular-nums">{i + 1}.</span>
+                        <span className="flex-1">{nameOf(id)}</span>
+                        <button
+                          type="button"
+                          className={iconButton}
+                          disabled={i === 0}
+                          aria-label={`Move ${nameOf(id)} earlier`}
+                          onClick={() => move(i, -1)}
+                        >
+                          <Icon name="down" className="rotate-180" />
+                        </button>
+                        <button
+                          type="button"
+                          className={iconButton}
+                          disabled={i === group.length - 1}
+                          aria-label={`Move ${nameOf(id)} later`}
+                          onClick={() => move(i, 1)}
+                        >
+                          <Icon name="down" />
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+              <p className="text-sm text-muted">People who join later aren&apos;t added to a Rotation group.</p>
+            </div>
           )}
           {fieldError("rotation")}
         </fieldset>
 
-        {turns.length > 0 && rotation.length > 0 && (
-          <div className="rounded-md bg-canvas px-4 py-3">
-            <p className="mb-1 text-sm font-semibold">First turns, in join order</p>
-            <ul className="text-sm">
-              {turns.map((turn) => (
-                <li key={turn.date}>
-                  {shortDate(turn.date)}: {turn.memberId ? nameOf(turn.memberId) : "Unassigned (everyone away)"}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2 text-sm text-muted">People away on a date are skipped; turns carry on after whoever does it.</p>
+        {shownPreview && (
+          <div className="rounded-md bg-canvas px-4 py-3" aria-live="polite">
+            <p className="mb-1 text-sm font-semibold">Upcoming</p>
+            {"error" in shownPreview ? (
+              <p className="text-sm text-danger">{shownPreview.error}</p>
+            ) : (
+              <ul className="text-sm">
+                {shownPreview.turns.map((turn) => (
+                  <li key={turn.date}>
+                    {shortDate(turn.date)}: {turn.memberId ? nameOf(turn.memberId) : "Unassigned (nobody available)"}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-2 text-sm text-muted">
+              People away on a date are skipped; turns carry on after whoever does it.
+            </p>
           </div>
         )}
 

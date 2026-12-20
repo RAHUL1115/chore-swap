@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOUSEHOLD_ARCHIVED, SAVE_FAILED } from "@/lib/errors/codes";
+import { HOUSEHOLD_ARCHIVED, PRO_REQUIRED, SAVE_FAILED } from "@/lib/errors/codes";
 import { scheduleActionError } from "./errors";
 
 describe("scheduleActionError", () => {
@@ -18,6 +18,18 @@ describe("scheduleActionError", () => {
     );
     expect(scheduleActionError({ message: "schedule_not_found" }).message).toBe("This Schedule no longer exists.");
     expect(scheduleActionError({ message: "household_archived" }).message).toBe(HOUSEHOLD_ARCHIVED);
+  });
+
+  it("puts custom Schedule problems beside their controls and explains Household Pro", () => {
+    expect(scheduleActionError({ message: "invalid_weekdays" })).toEqual({
+      field: "weekdays",
+      message: "Choose at least one day of the week.",
+    });
+    expect(scheduleActionError({ message: "invalid_interval" })).toEqual({
+      field: "interval",
+      message: "Choose a repeat from every week to every 52 weeks.",
+    });
+    expect(scheduleActionError({ message: "pro_required" })).toEqual({ message: PRO_REQUIRED });
   });
 
   it("falls back for anything else", () => {

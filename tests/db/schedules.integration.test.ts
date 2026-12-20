@@ -13,6 +13,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { addDays } from "@/lib/rules";
 import { zonedToday } from "@/lib/household/today";
+import { grantPro } from "../helpers/pro";
 import { adminClient, createTestAccount, deleteTestAccounts, serverToday, type TestAccount } from "../helpers/supabase";
 
 // New Households here have no time zone: their calendar is UTC, like serverToday().
@@ -182,6 +183,9 @@ describe("creating a weekly Schedule", () => {
     expectRpcError(await createSchedule(ada, { startsOn: addDays(today, -1) }), "invalid_start_date");
     expectRpcError(await createSchedule(ada, { name: "  " }), "invalid_name");
     expectRpcError(await createSchedule(ada, { effort: 4 }), "invalid_effort");
+    // Choosing who takes turns is a Rotation group: Household Pro (custom-schedules.integration.test.ts).
+    expectRpcError(await createSchedule(ada, { members: [f.people[1].member] }), "pro_required");
+    await grantPro(f.id);
     expectRpcError(await createSchedule(ada, { members: [] }), "invalid_rotation");
     const other = await flat("Other flat", ["Cy"]);
     expectRpcError(await createSchedule(ada, { members: [other.people[0].member] }), "invalid_assignee");
@@ -310,14 +314,15 @@ describe("Rotations and membership", () => {
   it("appends a new Member to general Rotations only, and drops a leaver from every Rotation", async () => {
     const f = await flat("Roster flat", ["Ada", "Ben"]);
     const [ada, ben] = f.people;
+    await grantPro(f.id);
     const general = await schedule(ada, { name: "Bins", startsOn: addDays(today, 14) });
     const subset = await schedule(ada, { name: "Hoover", startsOn: addDays(today, 14), members: [ben.member, ada.member] });
-    // Join order, whatever order the Members were chosen in.
-    expect(await rotation(subset)).toEqual([ada.member, ben.member]);
+    // A Rotation group (Household Pro) takes turns in the order chosen.
+    expect(await rotation(subset)).toEqual([ben.member, ada.member]);
 
     const cy = await join(f.id, ada, await person("Cy"));
     expect(await rotation(general)).toEqual([ada.member, ben.member, cy.member]);
-    expect(await rotation(subset)).toEqual([ada.member, ben.member]);
+    expect(await rotation(subset)).toEqual([ben.member, ada.member]);
 
     expect((await ben.account.client.rpc("leave_household", { p_actor: ben.member })).error).toBeNull();
     expect(await rotation(general)).toEqual([ada.member, cy.member]);
