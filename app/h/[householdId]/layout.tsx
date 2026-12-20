@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getHouseholdPro } from "@/lib/pro/server";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
 import { ActingMemberProvider, type HouseholdMember } from "@/components/household/acting-member";
 import type { DemoSlot } from "@/lib/household/acting-member";
@@ -42,7 +43,7 @@ async function HouseholdFrame({
   const accountId = auth?.claims?.sub;
   if (!accountId) redirect(SIGN_IN_PATH);
 
-  const [{ data: household }, { data: memberRows }] = await Promise.all([
+  const [{ data: household }, { data: memberRows }, pro] = await Promise.all([
     supabase.from("households").select("id, name, is_demo, time_zone, archived_at").eq("id", householdId).maybeSingle(),
     supabase
       .from("members")
@@ -50,6 +51,7 @@ async function HouseholdFrame({
       .eq("household_id", householdId)
       .order("created_at")
       .order("colour"),
+    getHouseholdPro(supabase, householdId),
   ]);
   if (!household) notFound();
 
@@ -70,6 +72,7 @@ async function HouseholdFrame({
         isDemo: household.is_demo,
         timeZone: household.time_zone,
         archivedAt: household.archived_at,
+        pro: pro.pro,
       }}
       members={members}
       accountId={accountId}
