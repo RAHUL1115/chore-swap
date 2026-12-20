@@ -385,14 +385,14 @@ isOneToOne: false
                   ]
                 },"pro_payment_attempts": {
                   Row: {
-                    "attempt_no": number,"completed_at": string | null,"created_at": string,"failure_reason": string | null,"household_id": string,"id": string,"idempotency_key": string,"order_id": string,"provider": string,"provider_order_id": string | null,"provider_payment_id": string | null,"provider_status": string | null,"status": string,"updated_at": string
+                    "attempt_no": number,"check_count": number,"checkout_url": string | null,"completed_at": string | null,"created_at": string,"failure_reason": string | null,"household_id": string,"id": string,"idempotency_key": string,"init_sent_at": string | null,"last_check_result": string | null,"last_checked_at": string | null,"next_check_at": string | null,"order_id": string,"paid_observed_at": string | null,"provider": string,"provider_order_id": string | null,"provider_payment_id": string | null,"provider_status": string | null,"status": string,"updated_at": string,"verified_amount_minor": number | null,"verified_currency": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempt_no": number,"completed_at"?: string | null,"created_at"?: string,"failure_reason"?: string | null,"household_id": string,"id"?: string,"idempotency_key"?: string,"order_id": string,"provider"?: string,"provider_order_id"?: string | null,"provider_payment_id"?: string | null,"provider_status"?: string | null,"status"?: string,"updated_at"?: string
+                    "attempt_no": number,"check_count"?: number,"checkout_url"?: string | null,"completed_at"?: string | null,"created_at"?: string,"failure_reason"?: string | null,"household_id": string,"id"?: string,"idempotency_key"?: string,"init_sent_at"?: string | null,"last_check_result"?: string | null,"last_checked_at"?: string | null,"next_check_at"?: string | null,"order_id": string,"paid_observed_at"?: string | null,"provider"?: string,"provider_order_id"?: string | null,"provider_payment_id"?: string | null,"provider_status"?: string | null,"status"?: string,"updated_at"?: string,"verified_amount_minor"?: number | null,"verified_currency"?: string | null
                   }
                   Update: {
-                    "attempt_no"?: number,"completed_at"?: string | null,"created_at"?: string,"failure_reason"?: string | null,"household_id"?: string,"id"?: string,"idempotency_key"?: string,"order_id"?: string,"provider"?: string,"provider_order_id"?: string | null,"provider_payment_id"?: string | null,"provider_status"?: string | null,"status"?: string,"updated_at"?: string
+                    "attempt_no"?: number,"check_count"?: number,"checkout_url"?: string | null,"completed_at"?: string | null,"created_at"?: string,"failure_reason"?: string | null,"household_id"?: string,"id"?: string,"idempotency_key"?: string,"init_sent_at"?: string | null,"last_check_result"?: string | null,"last_checked_at"?: string | null,"next_check_at"?: string | null,"order_id"?: string,"paid_observed_at"?: string | null,"provider"?: string,"provider_order_id"?: string | null,"provider_payment_id"?: string | null,"provider_status"?: string | null,"status"?: string,"updated_at"?: string,"verified_amount_minor"?: number | null,"verified_currency"?: string | null
                   }
                   Relationships: [
                     {
@@ -405,14 +405,14 @@ isOneToOne: false
                   ]
                 },"pro_orders": {
                   Row: {
-                    "agreed_at": string,"amount_minor": number,"cancel_reason": string | null,"cancelled_by": string | null,"checkout_started_at": string | null,"created_at": string,"currency": string,"expires_at": string,"finalized_at": string | null,"household_id": string,"id": string,"product": string,"purchaser_id": string,"reference": string,"resolved_at": string | null,"review_reason": string | null,"roster_version": string,"split": string,"status": string,"updated_at": string,"verified_at": string | null
+                    "agreed_at": string,"amount_minor": number,"cancel_reason": string | null,"cancelled_by": string | null,"checkout_started_at": string | null,"created_at": string,"currency": string,"expires_at": string,"failure_reason": string | null,"finalized_at": string | null,"household_id": string,"id": string,"product": string,"purchaser_id": string,"reference": string,"resolved_at": string | null,"review_reason": string | null,"roster_version": string,"split": string,"status": string,"updated_at": string,"verified_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "agreed_at": string,"amount_minor": number,"cancel_reason"?: string | null,"cancelled_by"?: string | null,"checkout_started_at"?: string | null,"created_at"?: string,"currency": string,"expires_at": string,"finalized_at"?: string | null,"household_id": string,"id"?: string,"product"?: string,"purchaser_id": string,"reference"?: string,"resolved_at"?: string | null,"review_reason"?: string | null,"roster_version": string,"split": string,"status"?: string,"updated_at"?: string,"verified_at"?: string | null
+                    "agreed_at": string,"amount_minor": number,"cancel_reason"?: string | null,"cancelled_by"?: string | null,"checkout_started_at"?: string | null,"created_at"?: string,"currency": string,"expires_at": string,"failure_reason"?: string | null,"finalized_at"?: string | null,"household_id": string,"id"?: string,"product"?: string,"purchaser_id": string,"reference"?: string,"resolved_at"?: string | null,"review_reason"?: string | null,"roster_version": string,"split": string,"status"?: string,"updated_at"?: string,"verified_at"?: string | null
                   }
                   Update: {
-                    "agreed_at"?: string,"amount_minor"?: number,"cancel_reason"?: string | null,"cancelled_by"?: string | null,"checkout_started_at"?: string | null,"created_at"?: string,"currency"?: string,"expires_at"?: string,"finalized_at"?: string | null,"household_id"?: string,"id"?: string,"product"?: string,"purchaser_id"?: string,"reference"?: string,"resolved_at"?: string | null,"review_reason"?: string | null,"roster_version"?: string,"split"?: string,"status"?: string,"updated_at"?: string,"verified_at"?: string | null
+                    "agreed_at"?: string,"amount_minor"?: number,"cancel_reason"?: string | null,"cancelled_by"?: string | null,"checkout_started_at"?: string | null,"created_at"?: string,"currency"?: string,"expires_at"?: string,"failure_reason"?: string | null,"finalized_at"?: string | null,"household_id"?: string,"id"?: string,"product"?: string,"purchaser_id"?: string,"reference"?: string,"resolved_at"?: string | null,"review_reason"?: string | null,"roster_version"?: string,"split"?: string,"status"?: string,"updated_at"?: string,"verified_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -440,6 +440,46 @@ isOneToOne: false
       referencedRelation: "members"
       referencedColumns: ["household_id","id"]
     }
+                  ]
+                },"pro_payment_issues": {
+                  Row: {
+                    "attempt_id": string | null,"detected_at": string,"household_id": string,"id": string,"kind": string,"order_id": string,"provider_payment_id": string | null,"resolution": string | null,"resolution_note": string | null,"resolved_at": string | null,"resolved_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_id"?: string | null,"detected_at"?: string,"household_id": string,"id"?: string,"kind": string,"order_id": string,"provider_payment_id"?: string | null,"resolution"?: string | null,"resolution_note"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null
+                  }
+                  Update: {
+                    "attempt_id"?: string | null,"detected_at"?: string,"household_id"?: string,"id"?: string,"kind"?: string,"order_id"?: string,"provider_payment_id"?: string | null,"resolution"?: string | null,"resolution_note"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pro_payment_issues_attempt_id_fkey"
+      columns: ["attempt_id"]
+isOneToOne: false
+      referencedRelation: "pro_payment_attempts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pro_payment_issues_order_fk"
+      columns: ["household_id","order_id"]
+isOneToOne: false
+      referencedRelation: "pro_orders"
+      referencedColumns: ["household_id","id"]
+    }
+                  ]
+                },"pro_webhook_events": {
+                  Row: {
+                    "dedupe_key": string,"deliveries": number,"delivery_id": string | null,"event_id": string | null,"id": string,"outcome": string | null,"payment_id_hint": string | null,"process_attempts": number,"processed_at": string | null,"provider": string,"received_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "dedupe_key": string,"deliveries"?: number,"delivery_id"?: string | null,"event_id"?: string | null,"id"?: string,"outcome"?: string | null,"payment_id_hint"?: string | null,"process_attempts"?: number,"processed_at"?: string | null,"provider"?: string,"received_at"?: string
+                  }
+                  Update: {
+                    "dedupe_key"?: string,"deliveries"?: number,"delivery_id"?: string | null,"event_id"?: string | null,"id"?: string,"outcome"?: string | null,"payment_id_hint"?: string | null,"process_attempts"?: number,"processed_at"?: string | null,"provider"?: string,"received_at"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"pro_order_shares": {
                   Row: {
@@ -880,8 +920,44 @@ isOneToOne: false
             "accept_cover":
 { Args: { "p_actor": string,"p_request": string }; Returns: Json
                            },
-"start_pro_checkout":
-{ Args: { "p_actor": string,"p_order": string }; Returns: Json
+"begin_pro_checkout":
+{ Args: { "p_account": string,"p_actor": string,"p_order": string }; Returns: Json
+                           },
+"claim_pro_checks":
+{ Args: { "p_household"?: string,"p_limit"?: number }; Returns: Json
+                           },
+"claim_pro_init":
+{ Args: { "p_attempt": string }; Returns: Json
+                           },
+"claim_pro_webhook_events":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
+"finalize_pro_order":
+{ Args: { "p_order": string }; Returns: Json
+                           },
+"finish_pro_webhook_event":
+{ Args: { "p_event": string,"p_outcome": string }; Returns: undefined
+                           },
+"note_pro_check":
+{ Args: { "p_attempt": string,"p_result": string }; Returns: undefined
+                           },
+"pro_purchase_metrics":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"record_pro_init":
+{ Args: { "p_attempt": string,"p_checkout_url"?: string,"p_kind": string,"p_payment_id"?: string,"p_reason"?: string }; Returns: Json
+                           },
+"record_pro_observation":
+{ Args: { "p_amount": number,"p_attempt": string,"p_currency": string,"p_payment_id": string,"p_provider_status": string,"p_reference"?: string,"p_status": string }; Returns: Json
+                           },
+"record_pro_webhook_event":
+{ Args: { "p_dedupe_key": string,"p_delivery_id": string,"p_event_id": string,"p_payment_id_hint": string }; Returns: Json
+                           },
+"resolve_pro_issue":
+{ Args: { "p_issue": string,"p_note": string,"p_operator": string,"p_resolution": string }; Returns: Json
+                           },
+"resolve_pro_review":
+{ Args: { "p_actor": string,"p_amounts"?: (number)[],"p_order": string,"p_participants"?: (string)[],"p_split"?: string }; Returns: Json
                            },
 "pro_purchase_status":
 { Args: { "p_household": string }; Returns: Json

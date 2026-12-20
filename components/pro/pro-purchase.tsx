@@ -1,13 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { refreshCheckoutAction, startCheckoutAction } from "@/app/h/[householdId]/pro/actions";
 import { useActingMember } from "@/components/household/acting-member";
 import { FormAlert } from "@/components/ui/field";
 import { button } from "@/components/ui/styles";
 import { amountInput, formatMoney, parseAmount } from "@/lib/money";
 import { PRO_PRICE, PRO_PRICE_LABEL } from "@/lib/pro/offer";
 import {
+  beginOutcomeText,
   confirmOutcome,
   orderStatusText,
   purchaseActionError,
@@ -30,15 +32,44 @@ const TONE_CLASS: Record<StatusTone, string> = {
 };
 
 /**
- * Buying Household Pro (stories 5–9): the split preview for every current
- * Member, the Payer's edits and confirmation, and the purchase status and
- * history every Member sees. The database owns the order and rechecks
- * everything; the payment step itself arrives with the checkout ticket.
+ * Buying Household Pro (stories 5–10): the split preview for every current
+ * Member, the Payer's edits and confirmation, the simulated checkout (start,
+ * resume after closing the browser, verification on return and on refresh),
+ * the purchaser's review after a departure or archive, and the purchase status
+ * and history every Member sees. The server and database own every step and
+ * recheck everything (S5-T3, S5-T4).
  */
-export function ProPurchase({ status, householdName }: { status: PurchaseStatus; householdName: string }) {
+export function ProPurchase({
+  status,
+  householdId,
+  householdName,
+  newCheckout,
+}: {
+  status: PurchaseStatus;
+  householdId: string;
+  householdName: string;
+  /** The server's "new checkout" switch: off, nothing can be confirmed or sent. */
+  newCheckout: boolean;
+}) {
   const { members, member } = useActingMember();
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
+  const refresh = () =>
+    startRefresh(async () => {
+      await refreshCheckoutAction({ householdId });
+      router.refresh();
+    });
+  // Coming back from checkout, or reopening the page later: check the payment once.
+  const checked = useRef(false);
+  const open = status.order?.status === "pending" || status.order?.status === "verified";
+  useEffect(() => {
+    if (!open || checked.current) return;
+    checked.current = true;
+    startRefresh(async () => {
+      await refreshCheckoutAction({ householdId });
+      router.refresh();
+    });
+  }, [open, householdId, router]);
   const named = members.map((m) => ({ id: m.id, name: m.id === member?.id ? "You" : m.displayName }));
   const past = status.history.filter((o) => o.id !== status.order?.id);
   const ownStale =
@@ -46,15 +77,17 @@ export function ProPurchase({ status, householdName }: { status: PurchaseStatus;
 
   return (
     <div className="flex flex-col gap-4">
-      {status.order && <OrderCard order={status.order} members={named} viewerId={member?.id ?? null} />}
+      {status.order && (
+        <OrderCard order={status.order} members={named} viewerId={member?.id ?? null} newCheckout={newCheckout} />
+      )}
 
-      {status.order === null || ownStale
+      {newCheckout && (status.order === null || ownStale)
         ? status.preview &&
           member && <SplitForm key={status.preview.rosterVersion} initial={status.preview} householdName={householdName} />
         : null}
 
       <div>
-        <button type="button" className={button.secondary} disabled={refreshing} onClick={() => startRefresh(() => router.refresh())}>
+        <button type="button" className={button.secondary} disabled={refreshing} onClick={refresh}>
           {refreshing ? "Refreshing…" : "Refresh status"}
         </button>
       </div>
@@ -89,16 +122,21 @@ function OrderCard({
   order,
   members,
   viewerId,
+  newCheckout,
 }: {
   order: PurchaseOrder;
   members: { id: string; name: string }[];
   viewerId: string | null;
+  newCheckout: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const text = orderStatusText(order, members, viewerId);
-  const canCancel = order.status === "initiated" && order.purchaserId === viewerId;
+  const mine = order.purchaserId === viewerId;
+  const canCancel = order.status === "initiated" && mine;
+  const canPay = mine && ((order.status === "initiated" && order.rosterCurrent) || order.status === "pending");
 
   async function cancel() {
     if (!viewerId) return;
@@ -108,6 +146,23 @@ function OrderCard({
     setBusy(false);
     if (rpcError) setError(purchaseActionError(rpcError));
     else router.refresh();
+  }
+
+  async function pay() {
+    if (!viewerId) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const outcome = await startCheckoutAction({ actorId: viewerId, orderId: order.id });
+    if (outcome.kind === "redirect") {
+      // The gateway's own page (its origin was checked on the server).
+      window.location.assign(outcome.url);
+      return;
+    }
+    setBusy(false);
+    if (outcome.kind === "error") setError(beginOutcomeText(outcome));
+    else setNotice(beginOutcomeText(outcome));
+    router.refresh();
   }
 
   return (
@@ -127,17 +182,112 @@ function OrderCard({
       <p className="text-xs text-muted">
         Confirmed {dateFormat.format(new Date(order.createdAt))} · Reference {order.reference}
       </p>
-      {order.status === "initiated" && order.rosterCurrent && (
-        <p className="text-sm">The simulated payment step opens here once checkout is switched on.</p>
+      {canPay && !newCheckout && order.status === "initiated" && (
+        <p className="text-sm">Simulated checkout isn&apos;t switched on yet, so nothing can be paid for now.</p>
+      )}
+      {notice && (
+        <p role="status" className="rounded-md bg-lavender px-4 py-3 text-sm font-semibold">
+          {notice}
+        </p>
       )}
       {error && <FormAlert>{error}</FormAlert>}
-      {canCancel && (
-        <div>
-          <button type="button" className={button.secondary} disabled={busy} onClick={cancel}>
-            Cancel purchase
-          </button>
+      {order.status === "review_required" && order.reviewResolvable && mine && <ReviewForm order={order} />}
+      {(canCancel || (canPay && newCheckout)) && (
+        <div className="flex flex-wrap gap-2">
+          {canPay && newCheckout && (
+            <button type="button" className={button.primary} disabled={busy} onClick={pay}>
+              {busy ? "Opening checkout…" : order.status === "pending" ? "Continue checkout" : `Pay ${PRO_PRICE_LABEL} (simulated)`}
+            </button>
+          )}
+          {canCancel && (
+            <button type="button" className={button.secondary} disabled={busy} onClick={cancel}>
+              Cancel purchase
+            </button>
+          )}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * The purchaser finishes a verified payment held after a departure, rejoin or
+ * archive: keep the confirmed split if it still works, or confirm exact Shares
+ * among the Members in it who are still here. Nobody who left or joined later
+ * can be given a Share; the database checks it all again.
+ */
+function ReviewForm({ order }: { order: PurchaseOrder }) {
+  const { members, member } = useActingMember();
+  const router = useRouter();
+  const current = order.shares.filter((s) => members.some((m) => m.id === s.memberId && !m.former));
+  const [texts, setTexts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(current.map((s) => [s.memberId, amountInput(s.amount, CODE)])),
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const keepable = current.length === order.shares.length;
+  const amounts = current.map((s) => parseAmount(texts[s.memberId] ?? "", CODE, { allowZero: true }) ?? -1);
+  const total = amounts.reduce((sum, a) => sum + Math.max(a, 0), 0);
+  const nameOf = (id: string) => (id === member?.id ? "You" : (members.find((m) => m.id === id)?.displayName ?? "A Member"));
+
+  async function resolve(keep: boolean) {
+    if (!member) return;
+    setBusy(true);
+    setError(null);
+    const { error: rpcError } = await createClient().rpc(
+      "resolve_pro_review",
+      keep
+        ? { p_actor: member.id, p_order: order.id }
+        : { p_actor: member.id, p_order: order.id, p_split: "exact", p_participants: current.map((s) => s.memberId), p_amounts: amounts },
+    );
+    setBusy(false);
+    if (rpcError) setError(purchaseActionError(rpcError));
+    else router.refresh();
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-lg bg-surface p-4 inset-shadow-ring">
+      <p className="text-sm font-semibold">Who shares the {PRO_PRICE_LABEL} now?</p>
+      {keepable ? (
+        <div>
+          <button type="button" className={button.primary} disabled={busy} onClick={() => resolve(true)}>
+            Keep the confirmed split
+          </button>
+        </div>
+      ) : (
+        <p className="text-sm">Someone in the confirmed split has left. Their Share needs a new home: agree it with everyone first.</p>
+      )}
+      <ul aria-label="Revised Shares" className="divide-y divide-line rounded-lg inset-shadow-ring">
+        {current.map((s) => (
+          <li key={s.memberId} className="flex min-h-13 items-center gap-3 py-1.5 pr-2 pl-4">
+            <label htmlFor={`pro-review-${s.memberId}`} className="flex-1 font-semibold">
+              {nameOf(s.memberId)}
+            </label>
+            <input
+              id={`pro-review-${s.memberId}`}
+              inputMode="decimal"
+              autoComplete="off"
+              value={texts[s.memberId] ?? ""}
+              onChange={(e) => setTexts((t) => ({ ...t, [s.memberId]: e.target.value }))}
+              className="block min-h-11 w-32 rounded-sm border border-line-strong bg-surface px-3 text-right tabular-nums"
+            />
+          </li>
+        ))}
+      </ul>
+      <p role="status" className="text-sm text-muted">
+        {total === order.amount ? `Total ${PRO_PRICE_LABEL}.` : `The Shares add up to ${formatMoney(total, CODE)}; they must add up to ${PRO_PRICE_LABEL}.`}
+      </p>
+      {error && <FormAlert>{error}</FormAlert>}
+      <div>
+        <button
+          type="button"
+          className={keepable ? button.secondary : button.primary}
+          disabled={busy || total !== order.amount || amounts.some((a) => a < 0)}
+          onClick={() => resolve(false)}
+        >
+          Confirm these Shares
+        </button>
+      </div>
     </div>
   );
 }

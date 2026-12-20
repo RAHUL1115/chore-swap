@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getHouseholdPro, getProPurchase } from "@/lib/pro/server";
 import { ProOffer } from "@/components/pro/pro-offer";
+import { isNewCheckoutEnabled } from "@/lib/pro/checkout-server";
 
 export const metadata: Metadata = { title: "Household Pro · Chore Swap" };
 
@@ -31,5 +32,14 @@ async function Offer({ params }: { params: PageProps<"/h/[householdId]/pro">["pa
     getProPurchase(supabase, householdId),
   ]);
   if (!household) notFound();
-  return <ProOffer householdName={household.name} currency={household.currency} status={status} purchase={purchase} />;
+  return (
+    <ProOffer
+      householdId={householdId}
+      householdName={household.name}
+      currency={household.currency}
+      status={status}
+      purchase={purchase}
+      newCheckout={isNewCheckoutEnabled()}
+    />
+  );
 }

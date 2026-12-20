@@ -68,7 +68,10 @@ export type ActivityKind =
   | "goal_reached"
   | "pro_purchase_confirmed"
   | "pro_purchase_cancelled"
-  | "pro_checkout_started";
+  | "pro_checkout_started"
+  | "pro_purchase_finalized"
+  | "pro_purchase_failed"
+  | "pro_purchase_review";
 
 /** One Activity log row as read from the database. */
 export interface ActivityRow {

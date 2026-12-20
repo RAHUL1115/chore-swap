@@ -10,21 +10,26 @@ const grantedFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month
  * price and its terms, the eligible Household's name, the simulated payment,
  * and why checkout can or can't start. Everything comes from the server's
  * status. Below it, the purchase itself (S5-T3): the split preview and
- * confirmation, and the order status and history every Member sees; the
- * payment step arrives with the checkout ticket (S5-T4).
+ * confirmation, the simulated checkout (S5-T4), and the order status and
+ * history every Member sees.
  */
 export function ProOffer({
+  householdId,
   householdName,
   currency,
   status,
   purchase,
+  newCheckout,
 }: {
+  householdId: string;
   householdName: string;
   currency: string;
   status: HouseholdPro;
   purchase: PurchaseStatus;
+  /** The server's "new checkout" switch (lib/pro/checkout-switch.ts). */
+  newCheckout: boolean;
 }) {
-  const notice = checkoutNotice(status.checkout, { householdName, currency });
+  const notice = checkoutNotice(status.checkout, { householdName, currency, newCheckout });
   return (
     <main id="main" className="mx-auto w-full max-w-[864px] flex-1 px-4 pt-[18px] pb-28 md:px-8 md:pt-8 md:pb-12">
       <h1 className="text-2xl font-bold md:text-3xl">Household Pro</h1>
@@ -88,7 +93,7 @@ export function ProOffer({
             {notice.message}
           </p>
           {(notice.canCheckout || purchase.order || purchase.history.length > 0) && (
-            <ProPurchase status={purchase} householdName={householdName} />
+            <ProPurchase status={purchase} householdId={householdId} householdName={householdName} newCheckout={newCheckout} />
           )}
         </section>
       </div>

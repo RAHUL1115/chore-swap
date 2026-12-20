@@ -44,12 +44,26 @@ describe("checkout notice on the offer screen", () => {
   });
 
   it("explains every other reason checkout can't start", () => {
-    for (const status of ["already_pro", "demo", "archived", "unavailable"] as const) {
+    for (const status of ["already_pro", "demo", "archived", "under_review", "unavailable"] as const) {
       const notice = checkoutNotice(status, { householdName: "Flat 5", currency: "INR" });
       expect(notice.canCheckout).toBe(false);
       expect(notice.message.length).toBeGreaterThan(10);
     }
     expect(checkoutNotice("archived", { householdName: "Flat 5", currency: "INR" }).message).toMatch(/restore/i);
+  });
+});
+
+describe("the new-checkout switch", () => {
+  it("shows checkout as unavailable while it is off, whatever the Household's eligibility", () => {
+    const off = checkoutNotice("available", { householdName: "Flat 5", currency: "INR", newCheckout: false });
+    expect(off.canCheckout).toBe(false);
+    expect(off.message).toMatch(/isn't available yet|not available yet/i);
+    expect(checkoutNotice("available", { householdName: "Flat 5", currency: "INR", newCheckout: true }).canCheckout).toBe(true);
+    expect(checkoutNotice("not_inr", { householdName: "Flat 5", currency: "EUR", newCheckout: false }).message).toMatch(/EUR/);
+  });
+
+  it("explains a payment held for review", () => {
+    expect(checkoutNotice("under_review", { householdName: "Flat 5", currency: "INR" }).message).toMatch(/review/);
   });
 });
 
