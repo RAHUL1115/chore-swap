@@ -265,14 +265,14 @@ isOneToOne: false
                   ]
                 },"expenses": {
                   Row: {
-                    "category": string,"created_at": string,"currency": string,"description": string,"household_id": string,"id": string,"payer_id": string,"reversal_reason": string | null,"reversed_at": string | null,"spent_on": string,"split": string,"total_minor": number,"updated_at": string,"version": number
+                    "category": string,"created_at": string,"currency": string,"description": string,"household_id": string,"id": string,"payer_id": string,"pro_order_id": string | null,"reversal_reason": string | null,"reversed_at": string | null,"spent_on": string,"split": string,"total_minor": number,"updated_at": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "category": string,"created_at"?: string,"currency": string,"description": string,"household_id": string,"id"?: string,"payer_id": string,"reversal_reason"?: string | null,"reversed_at"?: string | null,"spent_on": string,"split": string,"total_minor": number,"updated_at"?: string,"version"?: number
+                    "category": string,"created_at"?: string,"currency": string,"description": string,"household_id": string,"id"?: string,"payer_id": string,"pro_order_id"?: string | null,"reversal_reason"?: string | null,"reversed_at"?: string | null,"spent_on": string,"split": string,"total_minor": number,"updated_at"?: string,"version"?: number
                   }
                   Update: {
-                    "category"?: string,"created_at"?: string,"currency"?: string,"description"?: string,"household_id"?: string,"id"?: string,"payer_id"?: string,"reversal_reason"?: string | null,"reversed_at"?: string | null,"spent_on"?: string,"split"?: string,"total_minor"?: number,"updated_at"?: string,"version"?: number
+                    "category"?: string,"created_at"?: string,"currency"?: string,"description"?: string,"household_id"?: string,"id"?: string,"payer_id"?: string,"pro_order_id"?: string | null,"reversal_reason"?: string | null,"reversed_at"?: string | null,"spent_on"?: string,"split"?: string,"total_minor"?: number,"updated_at"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -292,6 +292,12 @@ isOneToOne: false
       columns: ["household_id","payer_id"]
 isOneToOne: false
       referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "expenses_pro_order_fk"
+      columns: ["household_id","pro_order_id"]
+isOneToOne: false
+      referencedRelation: "pro_orders"
       referencedColumns: ["household_id","id"]
     }
                   ]
@@ -313,6 +319,96 @@ isOneToOne: false
 isOneToOne: true
       referencedRelation: "households"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "household_entitlements_purchase_fk"
+      columns: ["household_id","purchase_id"]
+isOneToOne: false
+      referencedRelation: "pro_orders"
+      referencedColumns: ["household_id","id"]
+    }
+                  ]
+                },"pro_payment_attempts": {
+                  Row: {
+                    "attempt_no": number,"completed_at": string | null,"created_at": string,"failure_reason": string | null,"household_id": string,"id": string,"idempotency_key": string,"order_id": string,"provider": string,"provider_order_id": string | null,"provider_payment_id": string | null,"provider_status": string | null,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_no": number,"completed_at"?: string | null,"created_at"?: string,"failure_reason"?: string | null,"household_id": string,"id"?: string,"idempotency_key"?: string,"order_id": string,"provider"?: string,"provider_order_id"?: string | null,"provider_payment_id"?: string | null,"provider_status"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "attempt_no"?: number,"completed_at"?: string | null,"created_at"?: string,"failure_reason"?: string | null,"household_id"?: string,"id"?: string,"idempotency_key"?: string,"order_id"?: string,"provider"?: string,"provider_order_id"?: string | null,"provider_payment_id"?: string | null,"provider_status"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pro_payment_attempts_order_fk"
+      columns: ["household_id","order_id"]
+isOneToOne: false
+      referencedRelation: "pro_orders"
+      referencedColumns: ["household_id","id"]
+    }
+                  ]
+                },"pro_orders": {
+                  Row: {
+                    "agreed_at": string,"amount_minor": number,"cancel_reason": string | null,"cancelled_by": string | null,"checkout_started_at": string | null,"created_at": string,"currency": string,"expires_at": string,"finalized_at": string | null,"household_id": string,"id": string,"product": string,"purchaser_id": string,"reference": string,"resolved_at": string | null,"review_reason": string | null,"roster_version": string,"split": string,"status": string,"updated_at": string,"verified_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agreed_at": string,"amount_minor": number,"cancel_reason"?: string | null,"cancelled_by"?: string | null,"checkout_started_at"?: string | null,"created_at"?: string,"currency": string,"expires_at": string,"finalized_at"?: string | null,"household_id": string,"id"?: string,"product"?: string,"purchaser_id": string,"reference"?: string,"resolved_at"?: string | null,"review_reason"?: string | null,"roster_version": string,"split": string,"status"?: string,"updated_at"?: string,"verified_at"?: string | null
+                  }
+                  Update: {
+                    "agreed_at"?: string,"amount_minor"?: number,"cancel_reason"?: string | null,"cancelled_by"?: string | null,"checkout_started_at"?: string | null,"created_at"?: string,"currency"?: string,"expires_at"?: string,"finalized_at"?: string | null,"household_id"?: string,"id"?: string,"product"?: string,"purchaser_id"?: string,"reference"?: string,"resolved_at"?: string | null,"review_reason"?: string | null,"roster_version"?: string,"split"?: string,"status"?: string,"updated_at"?: string,"verified_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pro_orders_cancelled_by_fk"
+      columns: ["household_id","cancelled_by"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "pro_orders_currency_fkey"
+      columns: ["currency"]
+isOneToOne: false
+      referencedRelation: "currencies"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "pro_orders_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pro_orders_purchaser_fk"
+      columns: ["household_id","purchaser_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    }
+                  ]
+                },"pro_order_shares": {
+                  Row: {
+                    "amount_minor": number,"household_id": string,"member_id": string,"order_id": string,"position": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_minor": number,"household_id": string,"member_id": string,"order_id": string,"position": number
+                  }
+                  Update: {
+                    "amount_minor"?: number,"household_id"?: string,"member_id"?: string,"order_id"?: string,"position"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pro_order_shares_member_fk"
+      columns: ["household_id","member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "pro_order_shares_order_fk"
+      columns: ["household_id","order_id"]
+isOneToOne: false
+      referencedRelation: "pro_orders"
+      referencedColumns: ["household_id","id"]
     }
                   ]
                 },"households": {
@@ -692,6 +788,18 @@ isOneToOne: false
                            },
             "accept_cover":
 { Args: { "p_actor": string,"p_request": string }; Returns: Json
+                           },
+"start_pro_checkout":
+{ Args: { "p_actor": string,"p_order": string }; Returns: Json
+                           },
+"pro_purchase_status":
+{ Args: { "p_household": string }; Returns: Json
+                           },
+"confirm_pro_purchase":
+{ Args: { "p_actor": string,"p_amounts": (number)[],"p_household_agreed": boolean,"p_participants": (string)[],"p_roster_version": string,"p_split": string }; Returns: Json
+                           },
+"cancel_pro_order":
+{ Args: { "p_actor": string,"p_order": string }; Returns: Json
                            },
 "accept_invite":
 { Args: { "p_token": string }; Returns: string
