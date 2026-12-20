@@ -2,6 +2,12 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import {
+  pauseScheduleAction,
+  resumeScheduleAction,
+  skipOccurrenceAction,
+  unskipOccurrenceAction,
+} from "@/app/h/[householdId]/schedules/actions";
 import { useActingMember, type HouseholdSummary } from "@/components/household/acting-member";
 import { useLiveData } from "@/components/household/live-updates";
 import { AlertDialog } from "@/components/ui/alert-dialog";
@@ -18,12 +24,26 @@ import {
   generateScheduledChores,
   loadSchedules,
   scheduleActionError,
+  type BoardOccurrence,
   type ScheduleView,
+  type SkipView,
   type Turn,
 } from "@/lib/schedules";
 import { ScheduleForm } from "./schedule-form";
 import { UnavailableDates } from "./unavailable-dates";
 import { UpgradePrompt } from "@/components/pro/upgrade-prompt";
+
+/** An occurrence the Member asked to skip, waiting for confirmation. */
+interface SkipDraft {
+  schedule: ScheduleView;
+  occurrenceOn: IsoDate;
+  /** Whose turn it is (or would be); null: Unassigned. */
+  memberId: string | null;
+  /** It's a Chore on the board, which comes off it. */
+  onBoard: boolean;
+  /** The database said a pending request would be cancelled: confirming cancels it. */
+  cancelsRequest: boolean;
+}
 
 async function load(household: Pick<HouseholdSummary, "id" | "isDemo" | "timeZone">) {
   const supabase = createClient();
@@ -40,6 +60,9 @@ async function load(household: Pick<HouseholdSummary, "id" | "isDemo" | "timeZon
  * board gets This week's and Next week's Chores; they are ordinary Chores
  * from then on. Every Member can declare dates they are away, which later
  * turns skip. Upcoming turns come from the database's own turn rules.
+ * Household Pro adds skipping one occurrence (its turn is used up) and
+ * pausing a Schedule (its next turn waits); both go through Server Actions
+ * that check Household Pro before the database checks again.
  */
 export function SchedulesScreen() {
   const { household, members, member, dataVersion } = useActingMember();
@@ -53,9 +76,13 @@ export function SchedulesScreen() {
   const [stopping, setStopping] = useState<ScheduleView | null>(null);
   const [busy, setBusy] = useState(false);
   const [stopError, setStopError] = useState<string | null>(null);
+  const [skipping, setSkipping] = useState<SkipDraft | null>(null);
+  const [skipError, setSkipError] = useState<string | null>(null);
+  const [working, setWorking] = useState<string | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const me = member?.id ?? null;
   const archived = Boolean(household.archivedAt);
+  const canManage = Boolean(me && household.pro && !archived);
 
   const byId = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
   const active = useMemo(() => members.filter((m) => !m.former), [members]);
@@ -71,6 +98,56 @@ export function SchedulesScreen() {
     }
     showToast({ text: `${stopping.name} is stopped. Chores already on the board stay.` });
     setStopping(null);
+    void refetch();
+  }
+
+  async function skip() {
+    if (!me || !skipping || !data) return;
+    setBusy(true);
+    setSkipError(null);
+    let result;
+    try {
+      result = await skipOccurrenceAction({
+        actorId: me,
+        today: data.today,
+        scheduleId: skipping.schedule.id,
+        occurrenceOn: skipping.occurrenceOn,
+        cancelRequests: skipping.cancelsRequest,
+      });
+    } catch {
+      result = { ok: false as const, code: "failed" };
+    }
+    setBusy(false);
+    if (!result.ok) {
+      if (result.code === "skip_cancels_requests") {
+        setSkipping({ ...skipping, cancelsRequest: true });
+        return;
+      }
+      setSkipError(scheduleActionError({ message: result.code }).message);
+      return;
+    }
+    showToast({
+      text: `${skipping.schedule.name} on ${shortDate(skipping.occurrenceOn)} is skipped${skipping.onBoard ? " and off the board" : ""}.`,
+    });
+    setSkipping(null);
+    void refetch();
+  }
+
+  /** Runs a pause, resume or undo-skip, then refreshes; failures show as a toast. */
+  async function act(key: string, run: () => Promise<{ ok: true } | { ok: false; code: string }>, done: string) {
+    setWorking(key);
+    let result;
+    try {
+      result = await run();
+    } catch {
+      result = { ok: false as const, code: "failed" };
+    }
+    setWorking(null);
+    if (!result.ok) {
+      showToast({ tone: "error", text: scheduleActionError({ message: result.code }).message });
+      return;
+    }
+    showToast({ text: done });
     void refetch();
   }
 
@@ -135,6 +212,47 @@ export function SchedulesScreen() {
                     nameOf={(memberId) => byId.get(memberId)?.displayName ?? "A former Member"}
                     colourOf={(memberId) => byId.get(memberId)?.colour ?? "m0"}
                     onStop={me ? () => setStopping(s) : undefined}
+                    board={data.board[s.id] ?? []}
+                    skips={data.skips[s.id] ?? []}
+                    working={working}
+                    onSkip={
+                      canManage
+                        ? (occurrenceOn, memberId, onBoard) => {
+                            setSkipError(null);
+                            setSkipping({ schedule: s, occurrenceOn, memberId, onBoard, cancelsRequest: false });
+                          }
+                        : undefined
+                    }
+                    onUnskip={
+                      canManage
+                        ? (occurrenceOn) =>
+                            void act(
+                              `unskip:${s.id}:${occurrenceOn}`,
+                              () => unskipOccurrenceAction({ actorId: me!, today: data.today, scheduleId: s.id, occurrenceOn }),
+                              `${s.name} on ${shortDate(occurrenceOn)} is back on.`,
+                            )
+                        : undefined
+                    }
+                    onPause={
+                      canManage
+                        ? () =>
+                            void act(
+                              `pause:${s.id}`,
+                              () => pauseScheduleAction({ actorId: me!, scheduleId: s.id }),
+                              `${s.name} is paused. Chores already on the board stay.`,
+                            )
+                        : undefined
+                    }
+                    onResume={
+                      canManage
+                        ? () =>
+                            void act(
+                              `resume:${s.id}`,
+                              () => resumeScheduleAction({ actorId: me!, today: data.today, scheduleId: s.id }),
+                              `${s.name} is running again from today.`,
+                            )
+                        : undefined
+                    }
                   />
                 ))}
               </ul>
@@ -212,6 +330,41 @@ export function SchedulesScreen() {
           </div>
         )}
       </AlertDialog>
+
+      <AlertDialog
+        open={skipping !== null}
+        title={`Skip ${skipping?.schedule.name ?? "this chore"} on ${skipping ? shortDate(skipping.occurrenceOn) : ""}?`}
+        cancelLabel="Keep it"
+        confirmLabel={skipping?.cancelsRequest ? "Skip and cancel the request" : "Skip it"}
+        busy={busy}
+        onCancel={() => {
+          setSkipping(null);
+          setSkipError(null);
+        }}
+        onConfirm={() => void skip()}
+      >
+        {skipping && (
+          <>
+            <p>
+              {skipping.onBoard ? "It comes off the board. " : "No chore is created for that date. "}
+              {skipping.memberId
+                ? `It counts as ${byId.get(skipping.memberId)?.displayName ?? "their"}'s turn, so the turns after it stay as they are.`
+                : "Nobody is available that day, so no turn is used up."}
+            </p>
+            {skipping.cancelsRequest && (
+              <p className="mt-3 font-semibold">
+                This chore is in a pending swap or cover request. Skipping it cancels that request, and everyone in it
+                is told.
+              </p>
+            )}
+          </>
+        )}
+        {skipError && (
+          <div className="mt-3">
+            <FormAlert>{skipError}</FormAlert>
+          </div>
+        )}
+      </AlertDialog>
     </main>
   );
 }
@@ -220,40 +373,95 @@ function ScheduleCard({
   schedule,
   today,
   upcoming,
+  board,
+  skips,
+  working,
   nameOf,
   colourOf,
   onStop,
+  onSkip,
+  onUnskip,
+  onPause,
+  onResume,
 }: {
   schedule: ScheduleView;
   today: IsoDate;
-  /** Its next turns after Next week. */
+  /** Its next turns after Next week (skipped ones marked). */
   upcoming: Turn[];
+  /** Its Chores on the board due today or later. */
+  board: BoardOccurrence[];
+  /** Its skips for today or later. */
+  skips: SkipView[];
+  /** The pause, resume or undo in progress, if any. */
+  working: string | null;
   nameOf: (memberId: string) => string;
   colourOf: (memberId: string) => string;
   onStop?: () => void;
+  /** Household Pro only. */
+  onSkip?: (occurrenceOn: IsoDate, memberId: string | null, onBoard: boolean) => void;
+  onUnskip?: (occurrenceOn: IsoDate) => void;
+  onPause?: () => void;
+  onResume?: () => void;
 }) {
-  const turns = upcoming;
+  const paused = Boolean(schedule.pausedAt);
   const details = [
     describeRecurrence(schedule.weekdays, schedule.intervalWeeks),
     schedule.startsOn > today ? `from ${shortDate(schedule.startsOn)}` : null,
     schedule.room,
     points(schedule.effort),
   ].filter(Boolean);
+  const turnName = (memberId: string | null) => (memberId ? nameOf(memberId) : "Unassigned (nobody available)");
+  const previewDates = new Set(upcoming.map((t) => t.date));
+  // Skips the previews don't show: Chores taken off the board, and dates already reached.
+  const otherSkips = skips.filter((k) => !previewDates.has(k.occurrenceOn));
+  const undoable = new Map(skips.map((k) => [k.occurrenceOn, k.undoable]));
+
+  const undoButton = (date: IsoDate) =>
+    onUnskip && undoable.get(date) ? (
+      <button
+        type="button"
+        className={button.ghost}
+        disabled={working === `unskip:${schedule.id}:${date}`}
+        onClick={() => onUnskip(date)}
+      >
+        Undo skip
+      </button>
+    ) : null;
 
   return (
     <li className="flex flex-col gap-3 rounded-lg bg-surface p-4 inset-shadow-ring">
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex-1">
-          <h3 className="font-bold">{schedule.name}</h3>
+          <h3 className="font-bold">
+            {schedule.name}
+            {paused && <span className="ml-2 rounded-full bg-subtle px-2 py-0.5 text-sm font-semibold text-muted">Paused</span>}
+          </h3>
           <p className="text-sm text-muted">{details.join(" · ")}</p>
           {schedule.notes && <p className="mt-1 text-sm">{schedule.notes}</p>}
         </div>
+        {paused && onResume && (
+          <button type="button" className={button.secondary} disabled={working === `resume:${schedule.id}`} onClick={onResume}>
+            Resume
+          </button>
+        )}
+        {!paused && onPause && (
+          <button type="button" className={button.secondary} disabled={working === `pause:${schedule.id}`} onClick={onPause}>
+            Pause
+          </button>
+        )}
         {onStop && (
           <button type="button" className={button.secondary} onClick={onStop}>
             Stop
           </button>
         )}
       </div>
+      {paused && (
+        <p className="rounded-md bg-subtle px-4 py-3 text-sm text-muted">
+          Paused: no new chores are created and the next turn waits. Chores already on the board stay; skip them one by
+          one if they shouldn&apos;t happen. Resuming carries on from that day, without catching up on the dates in
+          between.
+        </p>
+      )}
       <div>
         <p className="mb-2 text-sm font-semibold">
           {schedule.isGeneral ? "Taking turns (everyone, and anyone who joins)" : "Rotation group, in turn order"}
@@ -271,13 +479,51 @@ function ScheduleCard({
           </ol>
         )}
       </div>
-      {turns.length > 0 && (
+      {onSkip && (board.length > 0 || otherSkips.length > 0) && (
+        <div>
+          <p className="mb-1 text-sm font-semibold">On the board</p>
+          <ul className="flex flex-col gap-1 text-sm text-muted">
+            {board.map((c) => (
+              <li key={c.choreId} className="flex flex-wrap items-center gap-2">
+                <span className="flex-1">
+                  {shortDate(c.dueDate)}: {turnName(c.assigneeId)}
+                  {c.done && " · done"}
+                </span>
+                {!c.done && (
+                  <button type="button" className={button.ghost} onClick={() => onSkip(c.occurrenceOn, c.assigneeId, true)}>
+                    Skip
+                  </button>
+                )}
+              </li>
+            ))}
+            {otherSkips.map((k) => (
+              <li key={k.occurrenceOn} className="flex flex-wrap items-center gap-2">
+                <span className="flex-1">{shortDate(k.occurrenceOn)}: skipped</span>
+                {undoButton(k.occurrenceOn)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {upcoming.length > 0 && (
         <div>
           <p className="mb-1 text-sm font-semibold">Coming up after next week</p>
-          <ul className="text-sm text-muted">
-            {turns.map((turn) => (
-              <li key={turn.date}>
-                {shortDate(turn.date)}: {turn.memberId ? nameOf(turn.memberId) : "Unassigned (nobody available)"}
+          <ul className="flex flex-col gap-1 text-sm text-muted">
+            {upcoming.map((turn) => (
+              <li key={turn.date} className="flex flex-wrap items-center gap-2">
+                <span className="flex-1">
+                  {shortDate(turn.date)}:{" "}
+                  {turn.skipped
+                    ? `skipped${turn.memberId ? ` (counts as ${nameOf(turn.memberId)}'s turn)` : ""}`
+                    : turnName(turn.memberId)}
+                </span>
+                {turn.skipped
+                  ? undoButton(turn.date)
+                  : onSkip && (
+                      <button type="button" className={button.ghost} onClick={() => onSkip(turn.date, turn.memberId, false)}>
+                        Skip
+                      </button>
+                    )}
               </li>
             ))}
           </ul>

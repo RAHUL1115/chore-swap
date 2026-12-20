@@ -32,6 +32,18 @@ describe("scheduleActionError", () => {
     expect(scheduleActionError({ message: "pro_required" })).toEqual({ message: PRO_REQUIRED });
   });
 
+  it("explains why an occurrence can't be skipped and a Schedule can't be paused", () => {
+    expect(scheduleActionError({ message: "chore_done" }).message).toBe("This chore is already done, so it stays on the board.");
+    expect(scheduleActionError({ message: "chore_exchanged" }).message).toBe(
+      "This chore changed hands by a swap or cover, so it stays on the board.",
+    );
+    expect(scheduleActionError({ message: "invalid_occurrence" }).message).toBe(
+      "Only an upcoming date of this Schedule, up to a year ahead, can be skipped.",
+    );
+    expect(scheduleActionError({ message: "schedule_stopped" }).message).toBe("This Schedule is stopped.");
+    expect(scheduleActionError({ message: "skip_not_found" }).message).toBe("This skip can no longer be undone.");
+  });
+
   it("falls back for anything else", () => {
     expect(scheduleActionError({ message: "Failed to fetch" })).toEqual({ message: SAVE_FAILED });
   });
