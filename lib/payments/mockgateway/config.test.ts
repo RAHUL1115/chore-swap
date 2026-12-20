@@ -27,19 +27,16 @@ describe("readMockGatewayConfig", () => {
     }
   });
 
-  it("stays disabled with the flag on while the configured gateway's contract is unconfirmed", () => {
-    const config = readMockGatewayConfig(ENV, CONFIGURED_CONTRACT);
+  it("stays disabled with the flag on while a contract is unconfirmed", () => {
+    const config = readMockGatewayConfig(ENV, { ...CONFIGURED_CONTRACT, confirmed: false, auth: null });
     expect(config.status).toBe("disabled");
     if (config.status !== "disabled") return;
-    expect(config.reasons).toContain("contract_unconfirmed");
-    expect(config.reasons).toEqual(
-      expect.arrayContaining(["contract_missing:auth", "contract_missing:amountUnit", "contract_missing:init"]),
-    );
+    expect(config.reasons).toEqual(expect.arrayContaining(["contract_unconfirmed", "contract_missing:auth"]));
   });
 
-  it("uses the configured gateway's contract by default", () => {
-    const config = readMockGatewayConfig(ENV);
-    expect(config.status === "disabled" && config.reasons).toContain("contract_unconfirmed");
+  it("uses the configured gateway's confirmed contract by default", () => {
+    expect(readMockGatewayConfig(ENV).status).toBe("enabled");
+    expect(readMockGatewayConfig({ ...ENV, MOCKGATEWAY_ENABLED: undefined }).status).toBe("disabled");
   });
 
   it("is enabled with the flag on, complete settings and a confirmed contract", () => {

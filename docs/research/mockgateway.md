@@ -99,6 +99,25 @@ Webhooks are optional. The adapter authenticates a delivery by comparing a custo
 
 A developer then fills in `CONFIGURED_CONTRACT` from that evidence, records redacted init and verify fixtures, and runs `npm run smoke:mockgateway`, which initialises and verifies one simulated payment (2 requests). Then they complete the printed checkout URL with a success scenario and rerun with `MOCKGATEWAY_SMOKE_PAYMENT_ID` to see a `paid` verdict. Only then set `confirmed: true` and `MOCKGATEWAY_ENABLED=true`.
 
+## Confirmed contract (20 December 2026, after new credentials)
+
+With regenerated credentials the gateway accepts **Basic** auth (`key:secret`). Recorded with test payments completed by the account holder on the hosted checkout page (simulated money):
+
+| Part | Finding |
+| --- | --- |
+| Init | `POST /api/pg/razorpay-rtnzio/init` with `{amount, currency, notes}` returns a Razorpay-style `payment_link`: `id` = `plink_…`, checkout page in `short_url` (origin `https://mockgateway.com`). |
+| Amount | Paise (`30000` = ₹300), echoed as `amount`. |
+| Reference | `reference_id` and `receipt` are ignored (the gateway generates `reference_id`), but `notes` are stored and echoed: our order reference goes in `notes.order_ref`. |
+| Verify | `GET /api/pg/razorpay-rtnzio/verify/plink_…` returns the same link object. |
+| Statuses | `created` before payment, `captured` after a success scenario, `failed` after a failure scenario. `authorized` (template authorize-only) is treated as not paid. Any other value is unknown and never unlocks. |
+| `amount_paid` | Unreliable: it shows the full amount on unpaid links, so it is never read. |
+| `payments` | `null` even after capture: the link id is the payment identity. |
+| Redirect | `callback_url` in the request is ignored; the buyer returns to the app manually (the Pro page's "Refresh status" verifies). |
+| Idempotency | No header configured: a timed-out init stays "uncertain" and is resolved by verify or manual review. |
+| Webhooks | Deliveries reach the receiver (`BackendSimulator-WebhookTest/1.0`); the payload is not recorded, so an event only prompts a server-side verify. |
+
+`CONFIGURED_CONTRACT` in `lib/payments/mockgateway/contract.ts` holds this contract with `confirmed: true`; `npm run smoke:mockgateway` passes (new link pending, captured link paid). Recorded shapes are replayed in `lib/payments/mockgateway/configured.test.ts`. The scheduled reconcile runs daily from `vercel.json` (Hobby plans allow daily crons only); user refresh and webhooks cover the normal path.
+
 ## What remains unknown, and minimum evidence needed
 
 As of 20 December 2026 all of the items below are still open. The supplied credentials were refused, so the API itself revealed nothing beyond the error envelope. Obtain the authenticated generated documentation or a redacted API collection/configuration export. Do not put API keys, passwords, CLI tokens or webhook credentials into research notes. The evidence should establish:

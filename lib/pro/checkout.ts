@@ -229,7 +229,9 @@ export function webhookShouldRetry(outcome: string): boolean {
 
 async function processEvent(deps: CheckoutDeps, eventId: string, paymentIdHint: string | null) {
   if (!paymentIdHint) {
-    // Nothing to verify by; the scheduled checks cover the Household's open payments.
+    // Nothing to verify by: run a bounded round of the due payment checks now,
+    // so a delivery still prompts verification; the scheduled reconcile covers the rest.
+    await runChecks(deps, null, 5);
     await deps.db.rpc("finish_pro_webhook_event", { p_event: eventId, p_outcome: "no_hint" });
     return;
   }
