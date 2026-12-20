@@ -77,6 +77,16 @@ _Avoid_: Difficulty, weight, size
 The part of the home a Chore belongs to, such as Kitchen or Bathroom.
 _Avoid_: Area, zone, location
 
+**Weekly goal**:
+A Household's opt-in target for one Monday to Sunday week: the share of all Effort due that week that is done, Unassigned chores included. It is set week by week, never changes anyone's Weekly total, and is 100% unless the Household has Household Pro.
+_Avoid_: Score, streak, challenge
+
+**Celebration**:
+The one-time moment each Member sees when the Household reaches this week's Weekly goal. The Household's goal is recorded as reached at most once per week; a Member can turn celebrations off or ask for reduced motion.
+
+**Reward**:
+A non-monetary treat a Household with Household Pro agrees on for reaching a Weekly goal, such as choosing movie night. Never money or redeemable points.
+
 **Activity log**:
 The Household's permanent record of who changed what and when, including a deleted chore's full details. Members can read it but cannot change it. Resetting a Demo household clears its log; a real Household's log is never cleared.
 _Avoid_: Audit log, history, feed
