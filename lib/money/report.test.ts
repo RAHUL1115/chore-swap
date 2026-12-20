@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { csvCell, csvRow, reportFilters, spendingCsvHeader, spendingCsvLine } from "@/lib/money/report";
+import { csvCell, csvRow, reportError, reportFilters, spendingCsvHeader, spendingCsvLine } from "@/lib/money/report";
 
 describe("CSV cells", () => {
   it("quotes fields with commas, quotes or line breaks, doubling inner quotes (RFC 4180)", () => {
@@ -18,6 +18,10 @@ describe("CSV cells", () => {
     expect(csvCell("\tTab")).toBe("'\tTab");
     expect(csvCell("\rCR")).toBe('"\'\rCR"');
     expect(csvCell("Dinner = fun")).toBe("Dinner = fun");
+    expect(csvCell("  =1+2")).toBe("'  =1+2");
+    expect(csvCell("\n=1+2")).toBe('"\'\n=1+2"');
+    expect(csvCell("＝1+2")).toBe("'＝1+2");
+    expect(csvCell("－5")).toBe("'－5");
   });
 
   it("joins a row with commas and ends it with CRLF", () => {
@@ -82,5 +86,15 @@ describe("report filters", () => {
     expect(reportFilters(new URLSearchParams({ from: "2026-13" }), today)).toEqual({ ok: false });
     expect(reportFilters(new URLSearchParams({ from: "2024-12", to: "2026-12" }), today)).toEqual({ ok: false });
     expect(reportFilters(new URLSearchParams({ from: "2025-01", to: "2026-12" }), today).ok).toBe(true);
+  });
+});
+
+describe("report errors", () => {
+  it("explains each refusal, and falls back for anything else", () => {
+    expect(reportError("pro_required")).toMatch(/Household Pro/);
+    expect(reportError("too_many_rows")).toMatch(/shorter range/);
+    expect(reportError("invalid_report_filter")).toMatch(/filter/);
+    expect(reportError("not_allowed")).toMatch(/Member/);
+    expect(reportError("failed")).toMatch(/try again/);
   });
 });

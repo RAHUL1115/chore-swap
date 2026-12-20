@@ -6,6 +6,7 @@
  * gating, two Households on one Account and a Former Member.
  * Decisions: docs/specs/01-database-design.md ("Spec 5 decisions: spending reports").
  */
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { exportSpendingCsv, loadSpendingRecords, loadSpendingReport, type RecordCursor } from "@/lib/money/report-data";
 import type { ReportFilters, SpendingRecord } from "@/lib/money/report";
@@ -90,15 +91,22 @@ function parseCsv(text: string): string[][] {
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (quoted) {
-      if (c === '"' && text[i + 1] === '"') (cell += '"'), i++;
-      else if (c === '"') quoted = false;
+      if (c === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (c === '"') quoted = false;
       else cell += c;
     } else if (c === '"') quoted = true;
-    else if (c === ",") row.push(cell), (cell = "");
+    else if (c === ",") {
+      row.push(cell);
+      cell = "";
+    }
     else if (c === "\r" && text[i + 1] === "\n") {
       row.push(cell);
       rows.push(row);
-      (row = []), (cell = ""), i++;
+      row = [];
+      cell = "";
+      i++;
     } else cell += c;
   }
   return rows;
@@ -232,6 +240,26 @@ describe("spending reports and CSV", () => {
     expect(bus[col("Disputed")]).toBe("yes");
     expect(exported.csv).not.toContain("Other Household");
     expect(exported.csv).not.toContain("Wrong bill");
+  });
+
+  it("starts the export again when an expense changes between its pages, so the file still matches the totals", async () => {
+    let interrupted = false;
+    const flaky = {
+      rpc: async (fn: string, args: Record<string, unknown>) => {
+        const result = await asha.client.rpc(fn, args);
+        if (fn === "spending_records" && !interrupted) {
+          interrupted = true;
+          await record(flat.people[0], 5000, "food", "Snacks mid-export", [a, b]);
+        }
+        return result;
+      },
+    } as unknown as SupabaseClient;
+    const exported = await exportSpendingCsv(flaky, flat.id, range, { pageSize: 2 });
+    const report = await loadSpendingReport(asha.client, flat.id, range);
+    if (!exported.ok || !report.ok) throw new Error("export failed");
+    expect(interrupted).toBe(true);
+    expect(exported.rows).toBe(report.report.totals[0].count);
+    expect(exported.csv).toContain("Snacks mid-export");
   });
 
   it("refuses more rows than an export may hold instead of cutting them off", async () => {

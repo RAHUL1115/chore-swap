@@ -140,10 +140,22 @@ export type CsvExport =
   | { ok: true; csv: string; rows: number }
   | { ok: false; code: ReportFailure | "too_many_rows" };
 
+/** How often an export starts again when expenses change while it reads them. */
+const EXPORT_ATTEMPTS = 3;
+
+function monthTotals(months: SpendingReport["months"]): string {
+  return JSON.stringify(months.map((m) => [m.month, m.currency, m.total, m.count]));
+}
+
 /**
  * The CSV of every expense a report covers, read page by page (each page at
  * most RECORDS_MAX_PAGE rows) in the report's stable order. Starts with a
  * UTF-8 byte order mark so spreadsheets read names and currency symbols right.
+ *
+ * Pages are separate reads, so an expense changed between them could be
+ * missed or repeated: the export checks the monthly totals before and after
+ * against its own rows, and starts again (or gives up) if they differ. It
+ * refuses an oversized export up front rather than cutting rows off.
  */
 export async function exportSpendingCsv(
   client: SupabaseClient,
@@ -151,16 +163,37 @@ export async function exportSpendingCsv(
   filters: ReportFilters,
   { pageSize = RECORDS_MAX_PAGE, maxRows = CSV_MAX_ROWS }: { pageSize?: number; maxRows?: number } = {},
 ): Promise<CsvExport> {
-  let csv = `\uFEFF${spendingCsvHeader()}`;
-  let rows = 0;
-  let after: RecordCursor | null = null;
-  do {
-    const page = await loadSpendingRecords(client, householdId, filters, { after, limit: pageSize });
-    if (!page.ok) return page;
-    rows += page.records.length;
-    if (rows > maxRows) return { ok: false, code: "too_many_rows" };
-    for (const record of page.records) csv += spendingCsvLine(record);
-    after = page.next;
-  } while (after);
-  return { ok: true, csv, rows };
+  for (let attempt = 0; attempt < EXPORT_ATTEMPTS; attempt++) {
+    const before = await loadSpendingReport(client, householdId, filters);
+    if (!before.ok) return before;
+    const expected = before.report.totals.reduce((n, t) => n + t.count, 0);
+    if (expected > maxRows) return { ok: false, code: "too_many_rows" };
+
+    let csv = `\uFEFF${spendingCsvHeader()}`;
+    const exported = new Map<string, { month: string; currency: string; total: number; count: number }>();
+    let after: RecordCursor | null = null;
+    do {
+      const page = await loadSpendingRecords(client, householdId, filters, { after, limit: pageSize });
+      if (!page.ok) return page;
+      for (const record of page.records) {
+        csv += spendingCsvLine(record);
+        const month = record.spentOn.slice(0, 7);
+        const key = `${month}|${record.currency}`;
+        const sum = exported.get(key) ?? { month, currency: record.currency, total: 0, count: 0 };
+        exported.set(key, { ...sum, total: sum.total + record.total, count: sum.count + 1 });
+      }
+      after = page.next;
+    } while (after);
+
+    const finished = await loadSpendingReport(client, householdId, filters);
+    if (!finished.ok) return finished;
+    const rows = [...exported.values()].sort((x, y) =>
+      x.month === y.month ? x.currency.localeCompare(y.currency) : x.month.localeCompare(y.month),
+    );
+    const matches =
+      monthTotals(before.report.months) === monthTotals(finished.report.months) &&
+      monthTotals(rows.map((r) => ({ ...r, disputed: 0 }))) === monthTotals(finished.report.months);
+    if (matches) return { ok: true, csv, rows: expected };
+  }
+  return { ok: false, code: "failed" };
 }

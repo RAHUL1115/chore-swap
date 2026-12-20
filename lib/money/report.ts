@@ -1,3 +1,4 @@
+import { NOT_ALLOWED, PRO_REQUIRED } from "@/lib/errors/codes";
 import { amountInput, CATEGORIES, categoryLabel } from "@/lib/money";
 
 /**
@@ -94,8 +95,11 @@ export function reportQuery(filters: ReportFilters): string {
 // CSV
 // ---------------------------------------------------------------------------
 
-/** First characters a spreadsheet reads as the start of a formula. */
-const FORMULA_START = /^[=+\-@\t\r]/;
+/**
+ * Starts a spreadsheet may read as a formula: a control character (tab, CR,
+ * LF), or = + - @ (or their full-width forms) after any leading spaces.
+ */
+const FORMULA_START = /^(?:[\t\r\n]|\s*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20])/;
 
 /**
  * One CSV field: text that starts like a formula gets a leading apostrophe
@@ -156,4 +160,16 @@ export function spendingCsvLine(record: SpendingRecord): string {
 /** "spending-2026-07-to-2026-12.csv". */
 export function spendingCsvFilename(filters: ReportFilters): string {
   return `spending-${filters.from}-to-${filters.to}.csv`;
+}
+
+const REPORT_ERRORS: Record<string, string> = {
+  pro_required: PRO_REQUIRED,
+  not_allowed: `Only current Members can see this Household's spending. ${NOT_ALLOWED}`,
+  invalid_report_filter: "Those filters don't work together. Pick up to 24 whole months, a category and a Member from the lists.",
+  too_many_rows: "That's more than 10,000 expenses for one file. Pick a shorter range or a category, then export again.",
+};
+
+/** Why a report or export was refused, from its code. */
+export function reportError(code: string): string {
+  return REPORT_ERRORS[code] ?? "We couldn't load the spending report. Check your connection and try again.";
 }
