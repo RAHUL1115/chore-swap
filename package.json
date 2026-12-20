@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "db:push": "supabase db push --db-url \"$SUPABASE_DB_URL\""
+    "db:push": "supabase db push --db-url \"$SUPABASE_DB_URL\"",
+    "smoke:mockgateway": "vitest run --config vitest.live.config.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -17,6 +18,7 @@
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
