@@ -20,6 +20,12 @@ describe("environment", () => {
       .filter((l) => l && !l.startsWith("#"));
 
     expect(lines.map((l) => l.split("=")[0]).sort()).toEqual([
+      "MOCKGATEWAY_API_KEY",
+      "MOCKGATEWAY_API_SECRET",
+      "MOCKGATEWAY_BASE_URL",
+      "MOCKGATEWAY_ENABLED",
+      "MOCKGATEWAY_SLUG",
+      "MOCKGATEWAY_WEBHOOK_SECRET",
       "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
       "NEXT_PUBLIC_SUPABASE_URL",
       "SUPABASE_DB_PASSWORD",
@@ -47,5 +53,16 @@ describe("environment", () => {
         /NEXT_PUBLIC_SUPABASE_SECRET|NEXT_PUBLIC_SUPABASE_SERVICE/,
       );
     }
+  });
+
+  it("only the server-only payment adapter reads the MockGateway credentials", () => {
+    const adapter = join(root, "lib", "payments", "mockgateway");
+    const files = [...sourceFiles(join(root, "app")), ...sourceFiles(join(root, "lib")), ...sourceFiles(join(root, "components")), join(root, "proxy.ts")];
+    for (const file of files) {
+      const text = readFileSync(file, "utf8");
+      expect(text, file).not.toMatch(/NEXT_PUBLIC_MOCKGATEWAY/);
+      if (!file.startsWith(adapter)) expect(text, file).not.toMatch(/MOCKGATEWAY_(API_KEY|API_SECRET|WEBHOOK_SECRET)/);
+    }
+    expect(readFileSync(join(adapter, "index.ts"), "utf8")).toMatch(/^import "server-only";/);
   });
 });
