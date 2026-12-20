@@ -67,18 +67,49 @@ export type GatewayContract = {
 };
 
 /**
- * The configured `razorpay-rtnzio` gateway. Its authenticated documentation
- * could not be read and every authenticated probe was refused (401), so its
- * contract is unknown: see docs/research/mockgateway.md.
+ * The configured `razorpay-rtnzio` gateway (a Razorpay payment-link template),
+ * from authenticated probes on 20 Dec 2026 (docs/research/mockgateway.md):
+ * - Basic auth; amounts in paise; init returns a `payment_link` (`plink_…`)
+ *   with its checkout page in `short_url`.
+ * - `reference_id`, `receipt` and `callback_url` in the request are ignored,
+ *   but `notes` are stored and echoed, so our order reference rides in notes.
+ * - Statuses seen: `created` (unpaid), `captured` (paid through the checkout
+ *   page), `failed` (failure scenario). `authorized` is the template's
+ *   authorize-only state and never unlocks. Anything else is "unknown" and
+ *   goes to review. `amount_paid` is unreliable (it shows the full amount on
+ *   unpaid links), so only `amount` is read.
+ * - No idempotency header is configured, so a timed-out init stays
+ *   "uncertain" and is reconciled through verify or manual review.
+ * - Webhook payloads are not recorded yet: an event only triggers a
+ *   server-side verify of open attempts.
+ * Smoke-checked live (init, verify of a captured and a failed link).
  */
 export const CONFIGURED_CONTRACT: GatewayContract = {
-  confirmed: false,
-  auth: null,
-  amountUnit: null,
-  init: null,
-  verify: null,
-  statuses: null,
-  checkoutOrigins: null,
+  confirmed: true,
+  auth: { kind: "basic" },
+  amountUnit: "minor",
+  init: {
+    amountField: "amount",
+    currencyField: "currency",
+    referenceField: "notes.order_ref",
+    idempotencyHeader: null,
+    paymentIdPath: "id",
+    checkoutUrlPath: "short_url",
+  },
+  verify: {
+    paymentIdPath: "id",
+    statusPath: "status",
+    amountPath: "amount",
+    currencyPath: "currency",
+    referencePath: "notes.order_ref",
+  },
+  statuses: {
+    created: "pending",
+    authorized: "authorized",
+    captured: "paid",
+    failed: "failed",
+  },
+  checkoutOrigins: ["https://mockgateway.com"],
   webhook: {
     secretHeader: "x-chore-swap-webhook-secret",
     eventIdHeader: "x-mockgateway-event-id",

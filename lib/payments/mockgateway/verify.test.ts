@@ -25,7 +25,7 @@ const verified = (body: Record<string, unknown>) =>
 describe("verifyPayment", () => {
   it("never calls the gateway while the adapter is disabled", async () => {
     const { fetch, calls } = replay();
-    expect((await verifyPayment(readMockGatewayConfig(ENV, CONFIGURED_CONTRACT), ID, { fetch })).kind).toBe("disabled");
+    expect((await verifyPayment(readMockGatewayConfig({ ...ENV, MOCKGATEWAY_ENABLED: undefined }, CONFIGURED_CONTRACT), ID, { fetch })).kind).toBe("disabled");
     expect(calls).toHaveLength(0);
   });
 

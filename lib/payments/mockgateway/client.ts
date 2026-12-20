@@ -103,6 +103,10 @@ export async function verifyPayment(config: MockGatewayConfig, paymentId: string
   const currency = stringAt(json, verify.currencyPath);
   const amountMinor = toMinorUnits(valueAt(json, verify.amountPath), config.contract);
   if (!observedId || !providerStatus || !currency || amountMinor === null) return { kind: "invalid_response" };
+  // A configured reference must be present: a payment that doesn't name our
+  // order can never be matched to one, so it is never treated as ours.
+  const reference = verify.referencePath ? stringAt(json, verify.referencePath) : null;
+  if (verify.referencePath && !reference) return { kind: "invalid_response" };
 
   const statuses = config.contract.statuses!;
   return {
@@ -112,7 +116,7 @@ export async function verifyPayment(config: MockGatewayConfig, paymentId: string
     providerStatus,
     amountMinor,
     currency,
-    reference: verify.referencePath ? stringAt(json, verify.referencePath) : null,
+    reference,
   };
 }
 

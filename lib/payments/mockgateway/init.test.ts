@@ -24,7 +24,7 @@ const ORDER = { reference: "pro_7d1c", amountMinor: 30000, currency: "INR", idem
 describe("initPayment", () => {
   it("never calls the gateway while the adapter is disabled", async () => {
     const { fetch, calls } = replay();
-    const result = await initPayment(readMockGatewayConfig(ENV, CONFIGURED_CONTRACT), ORDER, { fetch });
+    const result = await initPayment(readMockGatewayConfig({ ...ENV, MOCKGATEWAY_ENABLED: undefined }, CONFIGURED_CONTRACT), ORDER, { fetch });
     expect(result.kind).toBe("disabled");
     expect(calls).toHaveLength(0);
   });
