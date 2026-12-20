@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { csvCell, csvRow, memberDrill, reportError, reportFilters, spendingCsvHeader, spendingCsvLine } from "@/lib/money/report";
+import { csvCell, csvRow, memberDrill, pagedRuns, reportError, reportFilters, spendingCsvHeader, spendingCsvLine } from "@/lib/money/report";
 
 describe("CSV cells", () => {
   it("quotes fields with commas, quotes or line breaks, doubling inner quotes (RFC 4180)", () => {
@@ -109,5 +109,18 @@ describe("a Member drill-down", () => {
   it("narrows an existing Member filter instead of replacing it", () => {
     expect(memberDrill({ ...filters, member: "a" }, "b")).toEqual({ filters: { ...filters, member: "a" }, alsoMember: "b" });
     expect(memberDrill({ ...filters, member: "a" }, "a")).toEqual({ filters: { ...filters, member: "a" }, alsoMember: null });
+  });
+});
+
+describe("paged records", () => {
+  it("drop a Show more answer that arrives after the report started again", () => {
+    const runs = pagedRuns();
+    const first = runs.start(true);
+    const more = runs.start(false);
+    expect(more()).toBe(true);
+    const refreshed = runs.start(true);
+    expect(first()).toBe(false);
+    expect(more()).toBe(false);
+    expect(refreshed()).toBe(true);
   });
 });

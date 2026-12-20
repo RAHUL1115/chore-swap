@@ -13,6 +13,7 @@ import { saveWeeklyGoal } from "@/lib/goal/actions";
 import { goalActionError, goalDraft, loadGoalData, type GoalError } from "@/lib/goal";
 import {
   celebrationMoment,
+  celebrationKey,
   shouldClaimCelebration,
   effectiveGoal,
   GOAL_LIMITS,
@@ -56,7 +57,9 @@ export function WeeklyGoal({
   const prefersReducedMotion = usePrefersReducedMotion();
   const [editing, setEditing] = useState(false);
   // The celebration this tab is showing (it stays until dismissed, even once marked seen).
-  const [showing, setShowing] = useState<{ goalId: string; moment: Exclude<CelebrationMoment, null> } | null>(null);
+  const [showing, setShowing] = useState<{ memberId: string; goalId: string; moment: Exclude<CelebrationMoment, null> } | null>(
+    null,
+  );
   const [recorded, setRecorded] = useState<string | null>(null);
 
   const pro = Boolean(household.pro);
@@ -100,21 +103,28 @@ export function WeeklyGoal({
   // Show it once: claim it for this Member (atomic across tabs and devices)
   // and show it only if this tab won. A goal this tab already tried for is
   // never tried again, so closing it or a repeated live event can't reopen it.
+  // Per Member: the Demo owner switching Members claims for each, and an
+  // answer for the previous Member is never shown to the next.
   const consumed = useRef(new Set<string>());
+  const actingRef = useRef(memberId);
   useEffect(() => {
-    if (!goal || !memberId || !shouldClaimCelebration(moment, goal.id, consumed.current)) return;
-    const claimed = { goalId: goal.id, moment: moment! };
-    consumed.current.add(goal.id);
+    actingRef.current = memberId;
+  }, [memberId]);
+  useEffect(() => {
+    if (!goal || !memberId || !shouldClaimCelebration(moment, memberId, goal.id, consumed.current)) return;
+    const claimed = { memberId, goalId: goal.id, moment: moment! };
+    const key = celebrationKey(memberId, goal.id);
+    consumed.current.add(key);
     void (async () => {
       const { data: won, error } = await createClient().rpc("claim_goal_celebration", { p_actor: memberId, p_week_start: goal.weekStart });
-      if (error) consumed.current.delete(claimed.goalId);
-      else if (won === true) setShowing(claimed);
+      if (error) consumed.current.delete(key);
+      else if (won === true && actingRef.current === claimed.memberId) setShowing(claimed);
     })();
   }, [moment, goal, memberId]);
 
   if (!data) return null;
   // Once shown it stays until closed: an undo then redo in this tab never shows it twice.
-  const celebration = showing && goal && showing.goalId === goal.id ? showing.moment : null;
+  const celebration = showing && goal && showing.goalId === goal.id && showing.memberId === memberId ? showing.moment : null;
   const weekWord = isCurrentWeek ? "this week" : "next week";
 
   return (

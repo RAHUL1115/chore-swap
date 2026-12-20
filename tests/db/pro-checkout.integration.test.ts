@@ -1042,3 +1042,98 @@ describe("Spec 5 review fixes", () => {
     expect(m.adoption).toHaveProperty("pro_households");
   });
 });
+
+describe("Spec 5 review fixes, round 2", () => {
+  it("a payment whose mismatch was dismissed never grants Pro when it completes at the wrong amount", async () => {
+    const gateway = new FakeGateway();
+    const d = deps(gateway);
+    const h = await household("Dismissed rupee flat", ["Asha", "Bo"]);
+    const { order, payment } = await checkout(gateway, d, h.people[0], h.id);
+    gateway.set(payment.id, { status: "pending", amount: 100 });
+    await refresh(d, h.id);
+    const db = adminClient();
+    const { data: issue } = await db.from("pro_payment_issues").select("id").eq("order_id", order.id).is("resolved_at", null).single();
+    await db.rpc("resolve_pro_issue", { p_issue: issue!.id, p_operator: "ops", p_resolution: "dismissed", p_note: "looked like a glitch" });
+
+    gateway.set(payment.id, { status: "captured", amount: 100 });
+    await refresh(d, h.id);
+    expect((await status(h.people[0], h.id)).pro).toBe(false);
+    expect((await status(h.people[0], h.id)).order).toMatchObject({ id: order.id, status: "pending" });
+    expect((await linkedRecords(h.id)).expenses).toHaveLength(0);
+  });
+
+  it("a revised split can't charge someone outside the confirmed snapshot, whatever their joining date", async () => {
+    const gateway = new FakeGateway();
+    const d = deps(gateway);
+    const h = await household("Snapshot flat", ["Asha", "Bo", "Cy"]);
+    const [payer, stays, leaves] = h.people;
+    const { order, payment } = await checkout(gateway, d, payer, h.id);
+    expect((await leaves.account.client.rpc("leave_household", { p_actor: leaves.member })).error).toBeNull();
+    const late = await join(h.id, payer, await person("Dee"));
+    // As if their invite had been accepted in a transaction that began before the split was agreed.
+    await adminClient().from("members").update({ created_at: new Date(Date.now() - 3600_000).toISOString() }).eq("id", late.member);
+    gateway.set(payment.id, { status: "captured" });
+    await refresh(d, h.id);
+    const o = (await status(payer, h.id)).order!;
+    expect(o).toMatchObject({ status: "review_required", review_reason: "member_left" });
+    expect(o.review_participants).toEqual([payer.member, stays.member]);
+    const refused = await payer.account.client.rpc("resolve_pro_review", {
+      p_actor: payer.member, p_order: order.id, p_split: "exact",
+      p_participants: [payer.member, stays.member, late.member], p_amounts: [10000, 10000, 10000],
+    });
+    expect(refused.error?.message).toBe("invalid_participant");
+  });
+
+  it("a claimed webhook event isn't claimed again by an overlapping reconcile", async () => {
+    const db = adminClient();
+    const inserted = await db
+      .from("pro_webhook_events")
+      .insert({ dedupe_key: `event:${randomUUID()}`, payment_id_hint: randomUUID(), received_at: new Date(Date.now() - 3600_000).toISOString() })
+      .select("id")
+      .single();
+    expect(inserted.error).toBeNull();
+    const ids = async () => ((await db.rpc("claim_pro_webhook_events", { p_limit: 100 })).data as { id: string }[]).map((e) => e.id);
+    expect(await ids()).toContain(inserted.data!.id);
+    expect(await ids()).not.toContain(inserted.data!.id);
+    const row = await db.from("pro_webhook_events").select("process_attempts").eq("id", inserted.data!.id).single();
+    expect(row.data!.process_attempts).toBe(1);
+    await db.from("pro_webhook_events").delete().eq("id", inserted.data!.id);
+  });
+
+  it("says the checkout failed when the Household stopped being eligible just before the gateway call", async () => {
+    const gateway = new FakeGateway();
+    const db = adminClient();
+    const h = await household("Archived mid-way flat", ["Asha", "Bo"]);
+    const archiveFirst = new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop !== "rpc") return Reflect.get(target, prop, receiver);
+        return async (fn: string, args: Record<string, unknown>) => {
+          if (fn === "claim_pro_init") await db.from("households").update({ archived_at: new Date().toISOString() }).eq("id", h.id);
+          return target.rpc(fn, args);
+        };
+      },
+    });
+    const d = deps(gateway, undefined, { db: archiveFirst });
+    const order = await confirmEqual(h.people[0], h.id);
+    expect(await begin(d, h.people[0], order.id)).toEqual({ kind: "failed" });
+    expect(gateway.initCalls).toBe(0);
+    await db.from("households").update({ archived_at: null }).eq("id", h.id);
+    expect((await status(h.people[0], h.id)).history.find((o) => o.id === order.id)).toMatchObject({
+      status: "failed",
+      failure_reason: "checkout_not_sent",
+    });
+  });
+
+  it("counts every 30-day figure over the same 30 days", async () => {
+    const db = adminClient();
+    const day = new Date(Date.now() - 30 * 86400_000).toISOString().slice(0, 10);
+    const views = async () => ((await db.rpc("pro_purchase_metrics")).data as { last_30_days: { offer_views: number } }).last_30_days.offer_views;
+    const before = await views();
+    expect((await db.from("pro_event_counts").insert({ day, event: "offer_view", count: 1_000_000 })).error).toBeNull();
+    try {
+      expect((await views()) - before).toBeLessThan(1_000_000);
+    } finally {
+      await db.from("pro_event_counts").delete().eq("day", day).eq("event", "offer_view");
+    }
+  });
+});

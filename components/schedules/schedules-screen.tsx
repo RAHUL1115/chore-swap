@@ -304,7 +304,7 @@ export function SchedulesScreen() {
           today={data.today}
           pro={Boolean(household.pro)}
           members={active}
-          refreshKey={dataVersion}
+          refreshKey={`${dataVersion}:${JSON.stringify(data.unavailability)}`}
           onClose={() => {
             setCreating(false);
             addButton.current?.focus();

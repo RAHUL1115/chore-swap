@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  celebrationKey,
   celebrationMoment,
   shouldClaimCelebration,
   effectiveGoal,
@@ -167,10 +168,15 @@ describe("shouldRecordReached", () => {
 
 describe("shouldClaimCelebration", () => {
   it("claims a celebration once per tab: never again after closing it, and never without one to show", () => {
-    expect(shouldClaimCelebration("animated", "g1", new Set())).toBe(true);
-    expect(shouldClaimCelebration("still", "g1", new Set(["g1"]))).toBe(false);
-    expect(shouldClaimCelebration(null, "g1", new Set())).toBe(false);
-    expect(shouldClaimCelebration("animated", null, new Set())).toBe(false);
-    expect(shouldClaimCelebration("animated", "g2", new Set(["g1"]))).toBe(true);
+    expect(shouldClaimCelebration("animated", "m1", "g1", new Set())).toBe(true);
+    expect(shouldClaimCelebration("still", "m1", "g1", new Set([celebrationKey("m1", "g1")]))).toBe(false);
+    expect(shouldClaimCelebration(null, "m1", "g1", new Set())).toBe(false);
+    expect(shouldClaimCelebration("animated", "m1", null, new Set())).toBe(false);
+    expect(shouldClaimCelebration("animated", null, "g1", new Set())).toBe(false);
+    expect(shouldClaimCelebration("animated", "m1", "g2", new Set([celebrationKey("m1", "g1")]))).toBe(true);
+  });
+
+  it("tries again for another Member in the same tab (the Demo owner switching)", () => {
+    expect(shouldClaimCelebration("animated", "m2", "g1", new Set([celebrationKey("m1", "g1")]))).toBe(true);
   });
 });

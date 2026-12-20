@@ -444,6 +444,16 @@ Migration `20261220032650_spec5_review_fixes.sql`, from the Spec 5 review (Codex
 - **Former Members**: `former_household` adds `names`: the payer and recipient of each pending simplified repayment the Former Member is part of (as payer, recipient or a leg party), so the limited view names who paid them.
 - **Schedules form**: a Rotation group being drafted keeps only current Members (`lib/schedules#currentGroup`), and its preview reloads when Members or the Household's data change. Skip is offered only from today to 365 days ahead (`lib/schedules#skipWindow`, as `skip_occurrence` checks); later dates say from when they can be skipped.
 - **Decisions kept** (no change): new "choose who takes turns" Rotations need Pro while Spec 4's free subset Schedules keep generating (see "custom Schedules"); the Demo seed changes and the small extras in Spec 5 stand; the large components (`pro-purchase`, `spending-report`, `weekly-goal`) are not split.
+- **Round 2** (`20261220040000_spec5_review_fixes_round2.sql`, Codex re-review):
+  - A payment whose mismatches were all handled is `ignored` when seen again: it never verifies by itself. A dismissed ₹1 payment can't grant Pro; an operator decides with `resolve_pro_issue`.
+  - `private.pro_share_eligible` also requires a confirmed-snapshot Share row (the purchaser always may). Joining dates alone can't put a later joiner into a revised split.
+  - `pro_webhook_events.retry_after`: a claimed event is leased for 2 minutes, so overlapping reconciles don't use up its 10 tries. Exhaustion waits for the last lease to end.
+  - All `last_30_days` figures cover the same 30 UTC calendar days.
+  - App:
+    - `beginCheckout` answers `failed` when `claim_pro_init` ended the order.
+    - The records panel drops stale "Show more" answers (`lib/money/report#pagedRuns`) and clears itself when a refresh fails.
+    - The Schedules draft preview also reloads when someone's unavailability changes.
+    - Celebration claims are remembered per Member and goal (`lib/rules#celebrationKey`), so the Demo owner switching Members works, and an answer for the previous Member is never shown.
 
 ### Manual review runbook (`resolve_pro_issue`)
 

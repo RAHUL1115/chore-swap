@@ -65,7 +65,7 @@ export function ScheduleForm({
   /** The Household's current Members, in join order. */
   members: readonly HouseholdMember[];
   /** Changes whenever the Household's data does (e.g. someone's unavailability): the preview reloads. */
-  refreshKey?: number;
+  refreshKey?: number | string;
   onClose: () => void;
   onSaved: (name: string) => void;
 }) {

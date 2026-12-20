@@ -67,7 +67,9 @@ export async function beginCheckout(
 
   const claim = await deps.db.rpc("claim_pro_init", { p_attempt: attempt.id });
   if (claim.error) return { kind: "error", code: "failed" };
-  const claimed = claim.data as { send: boolean; idempotency_key: string; reference: string; amount: number; currency: string };
+  const claimed = claim.data as { send: boolean; status?: string; idempotency_key: string; reference: string; amount: number; currency: string };
+  // Not sent because the Household stopped being eligible: the order ended.
+  if (!claimed.send && claimed.status === "failed") return { kind: "failed" };
   if (!claimed.send) return { kind: "pending", detail: "processing" };
 
   // Outside every lock. Persisted before the call: the attempt and its key.

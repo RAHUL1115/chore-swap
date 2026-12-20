@@ -16,6 +16,7 @@ import {
   reportError,
   reportFilters,
   memberDrill,
+  pagedRuns,
   reportQuery,
   type RecordsQuery,
   type ReportFilters,
@@ -363,15 +364,24 @@ function Records({ drill, report, onClose }: { drill: Drill; report: SpendingRep
   const [records, setRecords] = useState<SpendingRecord[]>([]);
   const [next, setNext] = useState<RecordCursor | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  // Only the latest run's answers count: a slow Show more can't append to a refreshed list.
+  const [runs] = useState(pagedRuns);
 
   const fetchPage = useCallback(
     async (after: RecordCursor | null) => {
+      const current = runs.start(after === null);
       const page = await loadSpendingRecords(createClient(), household.id, drill.filters, {
         after,
         limit: RECORDS_PAGE,
         alsoMember: drill.alsoMember,
       });
+      if (!current()) return;
       if (!page.ok) {
+        // A failed refresh leaves nothing stale to continue from.
+        if (!after) {
+          setRecords([]);
+          setNext(null);
+        }
         setState("error");
         return;
       }
@@ -379,7 +389,7 @@ function Records({ drill, report, onClose }: { drill: Drill; report: SpendingRep
       setNext(page.next);
       setState("ready");
     },
-    [household.id, drill.filters, drill.alsoMember],
+    [runs, household.id, drill.filters, drill.alsoMember],
   );
 
   useEffect(() => {

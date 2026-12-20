@@ -105,14 +105,24 @@ export function celebrationMoment(s: {
   return s.reduceMotion || s.prefersReducedMotion ? "still" : "animated";
 }
 
+/** What a tab remembers having claimed: per Member (the Demo owner switches between them) and goal. */
+export function celebrationKey(memberId: string, goalId: string): string {
+  return `${memberId}:${goalId}`;
+}
+
 /**
- * Whether this tab should try to claim a goal's celebration
- * (claim_goal_celebration, atomic: only one tab or device wins). Once a tab
- * has tried for a goal it never tries again, so closing the celebration, a
- * stale "seen" list or a repeated live event can't bring it back.
+ * Whether this tab should try to claim a goal's celebration for the acting
+ * Member (claim_goal_celebration, atomic: only one tab or device wins). Once a
+ * tab has tried for that Member and goal it never tries again, so closing the
+ * celebration, a stale "seen" list or a repeated live event can't bring it back.
  */
-export function shouldClaimCelebration(moment: CelebrationMoment, goalId: string | null, consumed: ReadonlySet<string>): boolean {
-  return moment !== null && goalId !== null && !consumed.has(goalId);
+export function shouldClaimCelebration(
+  moment: CelebrationMoment,
+  memberId: string | null,
+  goalId: string | null,
+  consumed: ReadonlySet<string>,
+): boolean {
+  return moment !== null && memberId !== null && goalId !== null && !consumed.has(celebrationKey(memberId, goalId));
 }
 
 /** Whether to ask the database to record that this week's active goal was reached (it checks again). */

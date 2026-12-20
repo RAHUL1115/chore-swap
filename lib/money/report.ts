@@ -190,3 +190,20 @@ const REPORT_ERRORS: Record<string, string> = {
 export function reportError(code: string): string {
   return REPORT_ERRORS[code] ?? "We couldn't load the spending report. Check your connection and try again.";
 }
+
+/**
+ * Paged loading where only the latest run counts: `start(true)` begins again
+ * from the first page (the report refreshed) and makes every earlier request
+ * stale; `start(false)` continues the current run (Show more). Each returns
+ * whether its response is still wanted when it arrives.
+ */
+export function pagedRuns() {
+  let run = 0;
+  return {
+    start(fromFirstPage: boolean): () => boolean {
+      if (fromFirstPage) run++;
+      const mine = run;
+      return () => mine === run;
+    },
+  };
+}
