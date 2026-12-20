@@ -20,6 +20,8 @@ export interface ScheduleView {
   /** The Rotation's current Members, in turn order. */
   slots: RotationSlot[];
   stoppedAt: string | null;
+  /** Paused (Household Pro): nothing is generated and the next turn waits. */
+  pausedAt: string | null;
 }
 
 export interface UnavailabilityView extends Unavailability {
@@ -30,12 +32,36 @@ export interface UnavailabilityView extends Unavailability {
 export interface Turn {
   date: IsoDate;
   memberId: string | null;
+  /** Skipped: it takes this turn but creates no Chore. */
+  skipped?: boolean;
+}
+
+/** A Schedule's Chore on the board, due today or later. */
+export interface BoardOccurrence {
+  choreId: string;
+  /** The occurrence's original date (what skipping names). */
+  occurrenceOn: IsoDate;
+  dueDate: IsoDate;
+  assigneeId: string | null;
+  done: boolean;
+}
+
+/** A skip for today or later: of a Chore taken off the board (choreId), or a date still to come. */
+export interface SkipView {
+  occurrenceOn: IsoDate;
+  choreId: string | null;
+  /** Can still be undone: it took a Chore off the board, or its date hasn't been reached. */
+  undoable: boolean;
 }
 
 export interface SchedulesData {
   schedules: ScheduleView[];
   /** Each running Schedule's next turns after Next week, by Schedule id. */
   previews: Record<string, Turn[]>;
+  /** Each Schedule's Chores on the board due today or later, by Schedule id, by date. */
+  board: Record<string, BoardOccurrence[]>;
+  /** Each Schedule's skips for today or later, by Schedule id, by date. */
+  skips: Record<string, SkipView[]>;
   /** Every current or future unavailable range in the Household. */
   unavailability: UnavailabilityView[];
 }
@@ -49,10 +75,10 @@ const MAX_BATCHES = 5;
 
 /** The Household's Schedules (running first) and unavailable dates ending `today` or later. */
 export async function loadSchedules(client: SupabaseClient, householdId: string, today: IsoDate): Promise<SchedulesData> {
-  const [schedules, rotations, away, previews] = await Promise.all([
+  const [schedules, rotations, away, previews, board, skips] = await Promise.all([
     client
       .from("schedules")
-      .select("id, name, room, notes, effort, starts_on, weekdays, interval_weeks, is_general, next_position, stopped_at")
+      .select("id, name, room, notes, effort, starts_on, weekdays, interval_weeks, is_general, next_position, stopped_at, paused_at")
       .eq("household_id", householdId)
       .order("stopped_at", { ascending: false, nullsFirst: true })
       .order("created_at")
@@ -71,11 +97,29 @@ export async function loadSchedules(client: SupabaseClient, householdId: string,
       .order("starts_on")
       .limit(LIMIT),
     client.rpc("schedule_previews", { p_household: householdId, p_today: today, p_count: UPCOMING_TURNS }),
+    client
+      .from("chores")
+      .select("id, schedule_id, occurrence_on, due_date, assignee_id, done")
+      .eq("household_id", householdId)
+      .not("schedule_id", "is", null)
+      .is("deleted_at", null)
+      .gte("due_date", today)
+      .order("due_date")
+      .limit(LIMIT * 5),
+    client
+      .from("schedule_skips")
+      .select("schedule_id, occurrence_on, chore_id, consumed_at")
+      .eq("household_id", householdId)
+      .gte("occurrence_on", today)
+      .order("occurrence_on")
+      .limit(LIMIT * 5),
   ]);
   if (schedules.error) throw schedules.error;
   if (rotations.error) throw rotations.error;
   if (away.error) throw away.error;
   if (previews.error) throw previews.error;
+  if (board.error) throw board.error;
+  if (skips.error) throw skips.error;
   const upcoming = (previews.data ?? {}) as Record<string, RawTurn[]>;
   return {
     previews: Object.fromEntries(Object.entries(upcoming).map(([id, turns]) => [id, turns.map(toTurn)])),
@@ -91,9 +135,22 @@ export async function loadSchedules(client: SupabaseClient, householdId: string,
       isGeneral: s.is_general,
       nextPosition: s.next_position,
       stoppedAt: s.stopped_at,
+      pausedAt: s.paused_at,
       slots: rotations.data
         .filter((r) => r.schedule_id === s.id)
         .map((r) => ({ memberId: r.member_id, position: r.position })),
+    })),
+    board: groupBy(board.data, (c) => c.schedule_id as string, (c) => ({
+      choreId: c.id,
+      occurrenceOn: c.occurrence_on as IsoDate,
+      dueDate: c.due_date,
+      assigneeId: c.assignee_id,
+      done: c.done,
+    })),
+    skips: groupBy(skips.data, (k) => k.schedule_id, (k) => ({
+      occurrenceOn: k.occurrence_on,
+      choreId: k.chore_id,
+      undoable: k.chore_id !== null || k.consumed_at === null,
     })),
     unavailability: away.data.map((u) => ({
       id: u.id,
@@ -116,12 +173,19 @@ export async function generateScheduledChores(client: SupabaseClient, householdI
   }
 }
 
+function groupBy<R, V>(rows: readonly R[], key: (row: R) => string, value: (row: R) => V): Record<string, V[]> {
+  const groups: Record<string, V[]> = {};
+  for (const row of rows) (groups[key(row)] ??= []).push(value(row));
+  return groups;
+}
+
 interface RawTurn {
   date: IsoDate;
   member_id: string | null;
+  skipped?: boolean;
 }
 
-const toTurn = (t: RawTurn): Turn => ({ date: t.date, memberId: t.member_id });
+const toTurn = (t: RawTurn): Turn => (t.skipped ? { date: t.date, memberId: t.member_id, skipped: true } : { date: t.date, memberId: t.member_id });
 
 export interface ScheduleDraft {
   startsOn: IsoDate;

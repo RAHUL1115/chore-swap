@@ -10,7 +10,11 @@ export interface ScheduleError {
   message: string;
 }
 
-/** The codes create_schedule, preview_schedule, stop_schedule, add_unavailability and remove_unavailability raise. */
+/**
+ * The codes create_schedule, preview_schedule, stop_schedule, skip_occurrence,
+ * unskip_occurrence, pause_schedule, resume_schedule, add_unavailability and
+ * remove_unavailability raise.
+ */
 const BY_CODE: Record<string, ScheduleError> = {
   invalid_name: { field: "name", message: `Give this chore a name of up to ${INPUT_LIMITS.choreNameMax} characters.` },
   invalid_start_date: { field: "startsOn", message: "Choose a start date from today to a year ahead." },
@@ -26,6 +30,14 @@ const BY_CODE: Record<string, ScheduleError> = {
     message: "Choose a range that ends today or later, with the end on or after the start, up to a year long.",
   },
   schedule_not_found: { message: "This Schedule no longer exists." },
+  schedule_stopped: { message: "This Schedule is stopped." },
+  invalid_occurrence: { message: "Only an upcoming date of this Schedule, up to a year ahead, can be skipped." },
+  occurrence_skipped: { message: "This date is already skipped." },
+  occurrence_changed: { message: "This date changed on the board since you opened it. Check it and try again." },
+  chore_done: { message: "This chore is already done, so it stays on the board." },
+  chore_exchanged: { message: "This chore changed hands by a swap or cover, so it stays on the board." },
+  chore_deleted: { message: "This chore was deleted. Restore it from the Activity log first." },
+  skip_not_found: { message: "This skip can no longer be undone." },
   unavailability_not_found: { message: "These dates were already removed." },
   not_allowed: { message: NOT_ALLOWED },
   household_archived: { message: HOUSEHOLD_ARCHIVED },

@@ -677,16 +677,54 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
-                },"schedules": {
+                },"schedule_skips": {
                   Row: {
-                    "created_at": string,"created_by": string,"effort": number,"generate_from": string,"household_id": string,"id": string,"interval_weeks": number,"is_general": boolean,"name": string,"next_position": number,"notes": string | null,"room": string | null,"starts_on": string,"stopped_at": string | null,"stopped_by": string | null,"weekdays": number[]
+                    "chore_id": string | null,"consumed_at": string | null,"created_at": string,"created_by": string,"household_id": string,"id": string,"occurrence_on": string,"schedule_id": string,"turn_member_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by": string,"effort": number,"generate_from": string,"household_id": string,"id"?: string,"interval_weeks"?: number,"is_general": boolean,"name": string,"next_position"?: number,"notes"?: string | null,"room"?: string | null,"starts_on": string,"stopped_at"?: string | null,"stopped_by"?: string | null,"weekdays"?: number[]
+                    "chore_id"?: string | null,"consumed_at"?: string | null,"created_at"?: string,"created_by": string,"household_id": string,"id"?: string,"occurrence_on": string,"schedule_id": string,"turn_member_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"effort"?: number,"generate_from"?: string,"household_id"?: string,"id"?: string,"interval_weeks"?: number,"is_general"?: boolean,"name"?: string,"next_position"?: number,"notes"?: string | null,"room"?: string | null,"starts_on"?: string,"stopped_at"?: string | null,"stopped_by"?: string | null,"weekdays"?: number[]
+                    "chore_id"?: string | null,"consumed_at"?: string | null,"created_at"?: string,"created_by"?: string,"household_id"?: string,"id"?: string,"occurrence_on"?: string,"schedule_id"?: string,"turn_member_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "schedule_skips_chore_fk"
+      columns: ["household_id","chore_id"]
+isOneToOne: false
+      referencedRelation: "chores"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "schedule_skips_creator_fk"
+      columns: ["household_id","created_by"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "schedule_skips_schedule_fk"
+      columns: ["household_id","schedule_id"]
+isOneToOne: false
+      referencedRelation: "schedules"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "schedule_skips_turn_member_fk"
+      columns: ["household_id","turn_member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["household_id","id"]
+    }
+                  ]
+                },"schedules": {
+                  Row: {
+                    "created_at": string,"created_by": string,"effort": number,"generate_from": string,"household_id": string,"id": string,"interval_weeks": number,"is_general": boolean,"name": string,"next_position": number,"notes": string | null,"paused_at": string | null,"paused_by": string | null,"room": string | null,"starts_on": string,"stopped_at": string | null,"stopped_by": string | null,"weekdays": number[]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by": string,"effort": number,"generate_from": string,"household_id": string,"id"?: string,"interval_weeks"?: number,"is_general": boolean,"name": string,"next_position"?: number,"notes"?: string | null,"paused_at"?: string | null,"paused_by"?: string | null,"room"?: string | null,"starts_on": string,"stopped_at"?: string | null,"stopped_by"?: string | null,"weekdays"?: number[]
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"effort"?: number,"generate_from"?: string,"household_id"?: string,"id"?: string,"interval_weeks"?: number,"is_general"?: boolean,"name"?: string,"next_position"?: number,"notes"?: string | null,"paused_at"?: string | null,"paused_by"?: string | null,"room"?: string | null,"starts_on"?: string,"stopped_at"?: string | null,"stopped_by"?: string | null,"weekdays"?: number[]
                   }
                   Relationships: [
                     
@@ -985,6 +1023,18 @@ isOneToOne: false
                            },
 "stop_schedule":
 { Args: { "p_actor": string,"p_schedule": string }; Returns: undefined
+                           },
+"pause_schedule":
+{ Args: { "p_actor": string,"p_schedule": string }; Returns: undefined
+                           },
+"resume_schedule":
+{ Args: { "p_actor": string,"p_schedule": string,"p_today": string }; Returns: undefined
+                           },
+"skip_occurrence":
+{ Args: { "p_actor": string,"p_cancel_request"?: string | null,"p_chore"?: string | null,"p_occurrence_on": string,"p_schedule": string,"p_today": string }; Returns: Json
+                           },
+"unskip_occurrence":
+{ Args: { "p_actor": string,"p_occurrence_on": string,"p_schedule": string,"p_today": string }; Returns: undefined
                            },
 "generate_schedule_chores":
 { Args: { "p_household": string,"p_today": string }; Returns: Json
