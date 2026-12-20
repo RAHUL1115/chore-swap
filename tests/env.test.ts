@@ -20,6 +20,7 @@ describe("environment", () => {
       .filter((l) => l && !l.startsWith("#"));
 
     expect(lines.map((l) => l.split("=")[0]).sort()).toEqual([
+      "CRON_SECRET",
       "MOCKGATEWAY_API_KEY",
       "MOCKGATEWAY_API_SECRET",
       "MOCKGATEWAY_BASE_URL",
@@ -28,6 +29,7 @@ describe("environment", () => {
       "MOCKGATEWAY_WEBHOOK_SECRET",
       "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
       "NEXT_PUBLIC_SUPABASE_URL",
+      "PRO_CHECKOUT_ENABLED",
       "SUPABASE_DB_PASSWORD",
       "SUPABASE_DB_URL",
       "SUPABASE_SECRET_KEY",
@@ -35,15 +37,20 @@ describe("environment", () => {
     for (const line of lines) expect(line).toMatch(/^[A-Z_]+=$/);
   });
 
-  it("app code never reads the secret key", () => {
+  it("app code never reads the secret key, except the server-only payments client", () => {
+    // The MockGateway webhook and reconcile have no user session; they record
+    // gateway results through this one file (spec 5, S5-T4).
+    const paymentsDb = join(root, "lib", "payments", "admin-db.ts");
     const appFiles = [
       ...sourceFiles(join(root, "app")),
       ...sourceFiles(join(root, "lib")),
+      ...sourceFiles(join(root, "components")),
       join(root, "proxy.ts"),
-    ];
+    ].filter((file) => file !== paymentsDb);
     for (const file of appFiles) {
       expect(readFileSync(file, "utf8"), file).not.toMatch(/SUPABASE_SECRET_KEY|service_role/);
     }
+    expect(readFileSync(paymentsDb, "utf8")).toMatch(/^import "server-only";/);
   });
 
   it("the secret key never gets a browser-exposed name", () => {
