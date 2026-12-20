@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getHouseholdPro, getProPurchase } from "@/lib/pro/server";
+import { getDemoCheckout, getHouseholdPro, getProPurchase } from "@/lib/pro/server";
 import { ProOffer } from "@/components/pro/pro-offer";
 import { isNewCheckoutEnabled } from "@/lib/pro/checkout-server";
 
@@ -27,11 +27,13 @@ async function Offer({ params }: { params: PageProps<"/h/[householdId]/pro">["pa
   const { householdId } = await params;
   const supabase = await createClient();
   const [{ data: household }, status, purchase] = await Promise.all([
-    supabase.from("households").select("name, currency").eq("id", householdId).maybeSingle(),
+    supabase.from("households").select("name, currency, is_demo").eq("id", householdId).maybeSingle(),
     getHouseholdPro(supabase, householdId),
     getProPurchase(supabase, householdId),
   ]);
   if (!household) notFound();
+  // The Demo practises checkout in the database only: never the payment service.
+  const demo = household.is_demo ? await getDemoCheckout(supabase, householdId) : null;
   return (
     <ProOffer
       householdId={householdId}
@@ -40,6 +42,7 @@ async function Offer({ params }: { params: PageProps<"/h/[householdId]/pro">["pa
       status={status}
       purchase={purchase}
       newCheckout={isNewCheckoutEnabled()}
+      demo={demo}
     />
   );
 }

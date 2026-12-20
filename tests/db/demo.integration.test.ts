@@ -28,6 +28,8 @@ const TABLES = [
   "expense_shares",
   "settlements",
   "disputes",
+  "household_goals",
+  "demo_checkout_practice",
 ] as const;
 
 /** The owner's display name, which the "you" Demo member carries. */
@@ -56,11 +58,18 @@ const SAMPLE: [string, string | null, keyof typeof DAY, number, boolean][] = [
 ];
 
 /** The sample history, oldest first, then the reset itself. */
-const PRACTICE_HISTORY = (scheduleStart: string) => [
-  `Priya set up a weekly Schedule: Take out recycling every Monday from ${dateLabel(scheduleStart)}, taking turns ${YOU} → Dev → Priya → Sam`,
+const PRACTICE_HISTORY = (monday: string, today: string) => [
+  // Spec 5 report data: older bills that net to zero pair by pair.
+  `Dev added Electricity bill: ₹1,200.00, split equally between ${YOU}, Dev, Priya, Sam`,
+  `Sam added Takeaway dinner: ₹1,200.00, split equally between ${YOU}, Dev, Priya, Sam`,
+  `${YOU} added Monthly groceries: ₹1,200.00, split equally between ${YOU}, Dev, Priya, Sam`,
+  `Priya added Plumber visit: ₹1,200.00, split equally between ${YOU}, Dev, Priya, Sam`,
+  `Priya set up a weekly Schedule: Take out recycling every Monday from ${dateLabel(addDays(monday, -14))}, taking turns ${YOU} → Dev → Priya → Sam`,
+  `${YOU} set up a Schedule: Change bed sheets every 2 weeks on Tue and Fri from ${dateLabel(addDays(monday, 15))}, taking turns ${YOU} → Priya`,
   `Priya added Groceries for the week: ₹2,400.00, split equally between ${YOU}, Dev, Priya, Sam`,
   `${YOU} added Internet bill: ₹1,000.00, split equally between ${YOU}, Dev, Priya, Sam`,
   `Sam added Cleaning supplies: ₹350.00, split equally between ${YOU}, Dev, Sam`,
+  `Priya set ${monday === weekStart(today) ? "this week's" : "next week's"} goal: 80% of the planned effort, reward: Choose movie night.`,
   "Dev says they repaid Priya ₹600.00. Waiting for Priya to confirm",
   "Priya confirmed receiving Dev's repayment of ₹600.00 to Priya",
   `Sam says they repaid ${YOU} ₹133.33 (UPI). Waiting for ${YOU} to confirm`,
@@ -89,7 +98,7 @@ function history(today: string): string[] {
   const generated = monday === weekStart(today)
     ? [`Weekly schedule added Take out recycling for ${dateLabel(addDays(monday, 7))}, Sam's turn`]
     : [];
-  return [...PRACTICE_HISTORY(addDays(monday, -14)), ...SWAP_HISTORY, ...generated];
+  return [...PRACTICE_HISTORY(monday, today), ...SWAP_HISTORY, ...generated];
 }
 
 interface Member {
@@ -198,7 +207,7 @@ async function expectPractice(
       client.from("schedules").select("*").eq("household_id", householdId),
       client.from("schedule_rotations").select("*").eq("household_id", householdId).order("position"),
       client.from("unavailability").select("id").eq("household_id", householdId),
-      client.from("expenses").select("*").eq("household_id", householdId).order("total_minor", { ascending: false }),
+      client.from("expenses").select("*").eq("household_id", householdId).order("total_minor", { ascending: false }).order("description"),
       client.from("expense_shares").select("*").eq("household_id", householdId),
       client.from("settlements").select("*").eq("household_id", householdId).order("amount_minor", { ascending: false }),
       client.from("disputes").select("id").eq("household_id", householdId),
@@ -209,9 +218,10 @@ async function expectPractice(
     expect(r.error).toBeNull();
   }
 
-  // One running general Schedule, everyone taking turns in join order; Sam is next.
-  expect(schedules.data).toHaveLength(1);
-  const schedule = schedules.data![0];
+  // The running general Schedule, everyone taking turns in join order; Sam is next.
+  // (Spec 5's custom Schedule, Change bed sheets, is checked in demo-practice.integration.test.ts.)
+  expect(schedules.data!.map((s) => s.name).sort()).toEqual(["Change bed sheets", "Take out recycling"]);
+  const schedule = schedules.data!.find((s) => s.name === "Take out recycling")!;
   expect(schedule).toMatchObject({
     name: "Take out recycling",
     room: "Outdoors",
@@ -221,7 +231,7 @@ async function expectPractice(
     stopped_at: null,
     created_by: demo.idOf("Priya"),
   });
-  expect(rotations.data!.map((r) => demo.nameOf(r.member_id))).toEqual([YOU, "Dev", "Priya", "Sam"]);
+  expect(rotations.data!.filter((r) => r.schedule_id === schedule.id).map((r) => demo.nameOf(r.member_id))).toEqual([YOU, "Dev", "Priya", "Sam"]);
   const occurrences = demo.chores
     .filter((c) => (c as Chore & { schedule_id: string | null }).schedule_id === schedule.id)
     .map((c) => [(c as Chore & { occurrence_on: string }).occurrence_on, demo.nameOf(c.assignee_id)])
@@ -249,6 +259,10 @@ async function expectPractice(
     expenses.data!.map((e) => [e.description, demo.nameOf(e.payer_id), e.total_minor, e.category, e.split, e.reversed_at]),
   ).toEqual([
     ["Groceries for the week", "Priya", 240000, "groceries", "equal", null],
+    ["Electricity bill", "Dev", 120000, "utilities", "equal", null],
+    ["Monthly groceries", YOU, 120000, "groceries", "equal", null],
+    ["Plumber visit", "Priya", 120000, "household", "equal", null],
+    ["Takeaway dinner", "Sam", 120000, "food", "equal", null],
     ["Internet bill", YOU, 100000, "utilities", "equal", null],
     ["Cleaning supplies", "Sam", 35000, "household", "equal", null],
   ]);
@@ -439,10 +453,16 @@ describe("database base and Demo household", () => {
       const generated = demoWeekStart(today) === weekStart(today);
       expect(activity.map((a) => a.summary)).toEqual(history(today));
       expect(activity.map((a) => a.kind)).toEqual([
+        "expense_added",
+        "expense_added",
+        "expense_added",
+        "expense_added",
+        "schedule_created",
         "schedule_created",
         "expense_added",
         "expense_added",
         "expense_added",
+        "goal_set",
         "repayment_recorded",
         "repayment_confirmed",
         "repayment_recorded",
@@ -456,14 +476,17 @@ describe("database base and Demo household", () => {
         ...(generated ? ["chore_scheduled"] : []),
       ]);
       expect(activity.map((a) => a.actor_member_id)).toEqual([
-        ...["Priya", "Priya", YOU, "Sam", "Dev", "Priya", "Sam"].map(idOf),
+        ...["Dev", "Sam", YOU, "Priya"].map(idOf),
+        ...["Priya", YOU, "Priya", YOU, "Sam", "Priya", "Dev", "Priya", "Sam"].map(idOf),
         ...["Sam", YOU, "Priya", "Sam", "Sam", "Priya", "Dev"].map(idOf),
         ...(generated ? [null] : []),
       ]);
       const times = activity.map((a) => Date.parse(a.created_at));
       expect(times).toEqual([...times].sort((a, b) => a - b));
-      expect(Date.now() - times[0]).toBeGreaterThan(60_000);
-      expect(Date.now() - times[0]).toBeLessThan(60 * 60_000);
+      // The older bills on their own dates, weeks back; everything else a few minutes ago.
+      expect(Date.now() - times[3]).toBeGreaterThan(24 * 60 * 60_000);
+      expect(Date.now() - times[4]).toBeGreaterThan(60_000);
+      expect(Date.now() - times[4]).toBeLessThan(60 * 60_000);
     });
 
     it("names the \"you\" Demo member \"You\" when the Account has no display name, and trims a long one to 30 characters", async () => {

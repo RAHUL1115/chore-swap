@@ -51,6 +51,14 @@ describe("checkout notice on the offer screen", () => {
     }
     expect(checkoutNotice("archived", { householdName: "Flat 5", currency: "INR" }).message).toMatch(/restore/i);
   });
+
+  it("offers the Demo practice instead, even while new checkout is switched off", () => {
+    const notice = checkoutNotice("demo", { householdName: "Demo", currency: "INR", newCheckout: false });
+    expect(notice.canCheckout).toBe(false);
+    expect(notice.message).toBe(
+      "Demo households try every Pro feature and can't be upgraded. Practise the checkout below instead: nothing is paid and no payment service is contacted.",
+    );
+  });
 });
 
 describe("the new-checkout switch", () => {

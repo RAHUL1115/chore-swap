@@ -103,7 +103,8 @@ export function checkoutNotice(
     case "demo":
       return {
         canCheckout: false,
-        message: "Demo households can try every Pro feature but can't be upgraded. Upgrade a real Household instead.",
+        message:
+          "Demo households try every Pro feature and can't be upgraded. Practise the checkout below instead: nothing is paid and no payment service is contacted.",
       };
     case "archived":
       return { canCheckout: false, message: `${householdName} is archived. Restore it before upgrading.` };
