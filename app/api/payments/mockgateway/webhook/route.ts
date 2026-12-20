@@ -1,5 +1,5 @@
 import { handleWebhook } from "@/lib/pro/checkout";
-import { checkoutDeps } from "@/lib/pro/checkout-server";
+import { checkoutDepsOrNull } from "@/lib/pro/checkout-server";
 
 /**
  * POST /api/payments/mockgateway/webhook: MockGateway payment notifications.
@@ -10,6 +10,8 @@ import { checkoutDeps } from "@/lib/pro/checkout-server";
  */
 export async function POST(request: Request) {
   const rawBody = await request.text();
-  const result = await handleWebhook(checkoutDeps(), request.headers, rawBody);
+  const deps = checkoutDepsOrNull();
+  if (!deps) return Response.json({ ok: false, error: "not_configured" }, { status: 503, headers: { "cache-control": "no-store" } });
+  const result = await handleWebhook(deps, request.headers, rawBody);
   return Response.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
 }

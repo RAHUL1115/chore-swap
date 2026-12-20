@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { reconcile } from "@/lib/pro/checkout";
-import { checkoutDeps } from "@/lib/pro/checkout-server";
+import { checkoutDepsOrNull } from "@/lib/pro/checkout-server";
 import { cronSecret } from "@/lib/pro/checkout-switch";
 
 /**
@@ -18,7 +18,9 @@ export async function GET(request: Request) {
   if (!secret) return new Response(null, { status: 404 });
   if (!sameToken(presented, `Bearer ${secret}`)) return new Response(null, { status: 401 });
 
-  const run = await reconcile(checkoutDeps());
+  const deps = checkoutDepsOrNull();
+  if (!deps) return new Response(null, { status: 503 });
+  const run = await reconcile(deps);
   console.info("pro_checkout_reconcile", JSON.stringify({ checked: run.checked, finalized: run.finalized, events: run.events, metrics: run.metrics }));
   return Response.json(
     { checked: run.checked, finalized: run.finalized, events: run.events, metrics: run.metrics },
