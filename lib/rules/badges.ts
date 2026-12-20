@@ -29,7 +29,7 @@ const KINDS: readonly BadgeKind[] = ["cover_taken", "recurring_done"];
 
 function lineText(kind: BadgeKind, n: number): string {
   if (kind === "cover_taken") {
-    return n === 1 ? "You covered 1 chore for a housemate." : `You covered ${n} chores for housemates.`;
+    return n === 1 ? "You covered 1 chore for another Member." : `You covered ${n} chores for other Members.`;
   }
   return n === 1 ? "You completed 1 recurring chore." : `You completed ${n} recurring chores.`;
 }

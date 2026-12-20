@@ -56,7 +56,7 @@ describe("simplified repayment suggestions", () => {
     expect(Object.fromEntries(cleared)).toEqual(Object.fromEntries(debts.map((d) => [`${d.debtorId}|${d.creditorId}`, d.amount])));
   });
 
-  it("turns a chain of debts into one transfer from its first debtor to its last creditor", () => {
+  it("turns a chain of debts into one simplified repayment from its first debtor to its last creditor", () => {
     expect(simplifyDebts([debt("a", "b", 100), debt("b", "c", 100), debt("c", "d", 100)])).toEqual([
       { payerId: "a", recipientId: "d", amount: 100, legs: [debt("a", "b", 100), debt("b", "c", 100), debt("c", "d", 100)] },
     ]);

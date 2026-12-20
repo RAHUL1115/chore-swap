@@ -1,4 +1,5 @@
-import { byErrorCode, SAVE_FAILED } from "@/lib/errors/codes";
+import { byErrorCode, INVALID_TODAY, SAVE_FAILED } from "@/lib/errors/codes";
+import { isRow, oneOf, str } from "@/lib/json";
 import { PRO_PRICE, PRO_PRICE_LABEL } from "./offer";
 import { previewFrom, PURCHASE_ERRORS, sharesFrom, type ProShare, type PurchasePreview, type StatusTone } from "./purchase";
 
@@ -38,15 +39,11 @@ export const NO_DEMO_CHECKOUT: DemoCheckoutStatus = { practice: null, preview: n
 
 const STATUSES: readonly DemoPracticeStatus[] = ["pending", "succeeded", "cancelled", "failed"];
 
-type Row = Record<string, unknown>;
-const isRow = (v: unknown): v is Row => typeof v === "object" && v !== null && !Array.isArray(v);
-const str = (v: unknown) => (typeof v === "string" ? v : null);
-
 function practiceFrom(value: unknown): DemoPractice | null {
-  if (!isRow(value) || typeof value.id !== "string" || !STATUSES.includes(value.status as DemoPracticeStatus)) return null;
+  if (!isRow(value) || typeof value.id !== "string" || !oneOf(value.status, STATUSES)) return null;
   return {
     id: value.id,
-    status: value.status as DemoPracticeStatus,
+    status: value.status,
     purchaserId: str(value.purchaser_id) ?? "",
     amount: typeof value.amount === "number" ? value.amount : PRO_PRICE.amountMinor,
     currency: str(value.currency) ?? PRO_PRICE.currency,
@@ -109,7 +106,7 @@ const PRACTICE_ERRORS: Readonly<Record<string, string>> = {
   not_purchaser: "Only the Member who started this practice can finish it.",
   invalid_outcome: "Choose whether the payment succeeds, is cancelled or fails.",
   practice_changed: "This practice checkout has changed in another tab or window. Here is the current one.",
-  invalid_today: "Your device's date looks wrong. Check it and try again.",
+  invalid_today: INVALID_TODAY,
 };
 
 /** A readable reason a practice action failed. */
