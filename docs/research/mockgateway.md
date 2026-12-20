@@ -6,7 +6,7 @@ Researched: 19 December 2026. Purpose: inputs for MVP 2 discovery, before choosi
 
 The supplied [gateway-specific documentation](https://mockgateway.com/mock-payment-gateways/razorpay-rtnzio/docs) redirected to sign-in in the parent session. Its configured contract has not been read. The supplied URL identifies the intended slug as `razorpay-rtnzio`; that does not prove the gateway retains its original template settings.
 
-The [public Context7 index](https://context7.com/websites/mockgateway) was inspected in the parent session. Context7's connector is not connected and its query tools have not been used. The current official public documents below are the primary sources for these findings. No credentials were read, no payment requests were made and no gateway settings were changed during this research.
+The [public Context7 index](https://context7.com/websites/mockgateway) was inspected in the parent session. Context7's connector is not connected and its query tools have not been used. The current official public documents below are the primary sources for these findings. No credentials were read, no payment requests were made and no gateway settings were changed during this research. A later authenticated probe (20 December 2026) is recorded under [Authenticated probe of the configured gateway](#authenticated-probe-of-the-configured-gateway-20-december-2026-ticket-43).
 
 ## Confirmed public API capabilities
 
@@ -53,9 +53,55 @@ The official guide documents `mockgateway-cli` (Node 18+) and a separately gener
 
 These are available research inputs, not a committed acceptance-test suite. No scenario has been executed against this gateway.
 
+## Authenticated probe of the configured gateway (20 December 2026, ticket #43)
+
+Credentials came from `.env.local` (`MOCKGATEWAY_API_KEY` and `MOCKGATEWAY_API_SECRET`, 20 alphanumeric characters each, no whitespace or quotes; `MOCKGATEWAY_WEBHOOK_SECRET` blank). No credential value appears here, in fixtures or in logs. About 20 requests were made, well inside the 120/minute limit. No payment was created.
+
+| Request | Result |
+| --- | --- |
+| `POST /api/pg/razorpay-rtnzio/init`, no credentials | `401`, Razorpay-shaped error (below) |
+| Same, with `Authorization: Basic base64(key:secret)`, `Basic base64(secret:key)`, `Basic base64(key:)`, `Bearer key`, `Bearer secret`, `Bearer key:secret`, `X-API-Key: key`, `X-API-Key: secret`, `?api_key=key`; empty body and an INR body `{"amount":30000,"currency":"INR","receipt":"..."}` | `401`, same body every time |
+| `GET /api/pg/razorpay-rtnzio/verify/pay_doesnotexist`, Basic key:secret | `401`, same body |
+| `POST /api/pg/razorpay-rtnzio/oauth2/token`, Basic key:secret, `grant_type=client_credentials` | `401`, same body |
+| `POST /api/base/razorpay-rtnzio/v1/orders`, Basic key:secret | `404` `{"success":false,"message":"No matching endpoint for POST /v1/orders on gateway 'razorpay-rtnzio'"}` |
+| `POST /api/pg/razorpay-zzzzzz/init` (unknown slug) | `404` `{"error":"Gateway not found"}` |
+| `GET /mock-payment-gateways/razorpay-rtnzio/docs` | `302` to `/login` |
+
+The refusal body (recorded in `tests/fixtures/mockgateway/recorded-init-invalid-credentials.json`):
+
+```json
+{"error":{"code":"BAD_REQUEST_ERROR","description":"The api key/secret provided is invalid","source":"NA","step":"NA","reason":"NA","metadata":{}}}
+```
+
+What this establishes:
+
+- The `razorpay-rtnzio` gateway exists (an unknown slug answers `404 Gateway not found`, this one `401`).
+- Its error responses use a template error envelope `{"error":{"code","description","source","step","reason","metadata"}}`, not MockGateway's default `{"error","message"}`.
+- The supplied key and secret are refused under every documented scheme, including the OAuth token exchange that MockGateway accepts regardless of the configured scheme. So the credentials themselves are wrong, stale, regenerated, or belong to another gateway; a `401` cannot tell which. Auth runs before body validation, so no request or response field could be discovered.
+- There is no provider-style `/v1/orders` path for this gateway under `/api/base/`.
+
+Nothing else about the contract could be established. In particular it is still unknown which scheme the gateway uses, its init fields, amount unit, response fields, statuses, redirect behaviour and idempotency header.
+
+### Adapter state
+
+`lib/payments/mockgateway/` holds the server-only adapter (`initPayment`, `verifyPayment`, `checkVerifiedPayment`, `authenticateWebhook`). It is driven by a contract descriptor (`contract.ts`, `CONFIGURED_CONTRACT`) whose unknown parts are `null`, with `confirmed: false`. The adapter is off unless `MOCKGATEWAY_ENABLED=true` **and** the descriptor is complete and confirmed. Today it is off with reasons `contract_unconfirmed` and `contract_missing:auth|amountUnit|init|verify|statuses|checkoutOrigins`. Contract tests replay the recorded `401` and `404` above. Success paths use clearly labelled *controlled* fixtures in MockGateway's publicly documented default shape. Those test adapter mechanics only, and are not the configured gateway's contract.
+
+Webhooks are optional. The adapter authenticates a delivery by comparing a custom header we choose, `X-Chore-Swap-Webhook-Secret`, with `MOCKGATEWAY_WEBHOOK_SECRET` in constant time. This is MockGateway's own documented "custom API-key header" webhook option, not a provider signature. It deduplicates by `X-MockGateway-Event-Id` when present, else by a SHA-256 of the raw body. The payload is only a hint: the receiver must re-verify the payment server-side. With the secret blank, webhooks are disabled and purchases reconcile through verify only. Static header authentication gives no payload signature or replay protection; deduplication and re-verification cover that.
+
+### To enable the adapter (account holder, in the MockGateway dashboard)
+
+1. **Credentials.** On the gateway's Integration tab, copy the current API key (and secret, if shown) into `.env.local`. Regenerate them if unsure. Note the **auth scheme** shown there (Basic, Bearer, API-key header or query, and the header or parameter name).
+2. **Schema.** From the Schema tab or the API collection export, record (redacted): the init request fields for amount, currency and merchant reference; the **amount unit**; the init response fields for the payment ID and checkout URL; the verify response fields; and **every status value**, saying which means captured/paid and which means authorized only.
+3. **Idempotency.** In Settings, configure an idempotency header (for example `Idempotency-Key`) and note its name. Without one, a timed-out init cannot be safely retried.
+4. **Redirects.** In Settings, set the return URL to the app's purchase status page and note the method and query fields it appends. The app treats a return only as a signal to verify.
+5. **Webhooks (optional).** Create a webhook pointing at the future receiver (`POST /api/payments/mockgateway/webhook`, built in a later ticket). Use authentication "custom header", name `X-Chore-Swap-Webhook-Secret`, and a value of at least 32 random printable characters with no commas. Put the same value in `MOCKGATEWAY_WEBHOOK_SECRET`, then attach the webhook to the gateway. Record one redacted delivery payload so `webhook.paymentIdPath` can be filled in.
+6. **Scenarios.** List the enabled outcomes (success, failure, cancel, authorize-only) and whether Advanced failure testing is on. It controls `X-MockGateway-Event-Id` and retries.
+
+A developer then fills in `CONFIGURED_CONTRACT` from that evidence, records redacted init and verify fixtures, and runs `npm run smoke:mockgateway`, which initialises and verifies one simulated payment (2 requests). Then they complete the printed checkout URL with a success scenario and rerun with `MOCKGATEWAY_SMOKE_PAYMENT_ID` to see a `paid` verdict. Only then set `confirmed: true` and `MOCKGATEWAY_ENABLED=true`.
+
 ## What remains unknown, and minimum evidence needed
 
-Obtain the authenticated generated documentation or a redacted API collection/configuration export. Do not put API keys, passwords, CLI tokens or webhook credentials into research notes. The evidence should establish:
+As of 20 December 2026 all of the items below are still open. The supplied credentials were refused, so the API itself revealed nothing beyond the error envelope. Obtain the authenticated generated documentation or a redacted API collection/configuration export. Do not put API keys, passwords, CLI tokens or webhook credentials into research notes. The evidence should establish:
 
 1. **Authentication:** exact scheme, header names, credential roles and whether a separate secret is required.
 2. **Initialization:** required and optional fields, amount units/precision, currency, merchant reference/metadata support and request validation.
