@@ -36,13 +36,16 @@ import { UpgradePrompt } from "@/components/pro/upgrade-prompt";
 /** An occurrence the Member asked to skip, waiting for confirmation. */
 interface SkipDraft {
   schedule: ScheduleView;
+  /** The occurrence's original date: what the database is asked to skip. */
   occurrenceOn: IsoDate;
-  /** Whose turn it is (or would be); null: Unassigned. */
+  /** The date shown: a Chore's due date may have been moved since. */
+  date: IsoDate;
+  /** Whose turn it would be (a date still to come); null: Unassigned. */
   memberId: string | null;
-  /** It's a Chore on the board, which comes off it. */
-  onBoard: boolean;
-  /** The database said a pending request would be cancelled: confirming cancels it. */
-  cancelsRequest: boolean;
+  /** The Chore on the board, which comes off it; null for a date still to come. */
+  choreId: string | null;
+  /** The pending request the database said skipping would cancel: confirming cancels it. */
+  request: { id: string; kind: "swap" | "cover" } | null;
 }
 
 async function load(household: Pick<HouseholdSummary, "id" | "isDemo" | "timeZone">) {
@@ -112,22 +115,24 @@ export function SchedulesScreen() {
         today: data.today,
         scheduleId: skipping.schedule.id,
         occurrenceOn: skipping.occurrenceOn,
-        cancelRequests: skipping.cancelsRequest,
+        choreId: skipping.choreId,
+        cancelRequestId: skipping.request?.id ?? null,
       });
     } catch {
       result = { ok: false as const, code: "failed" };
     }
     setBusy(false);
     if (!result.ok) {
-      if (result.code === "skip_cancels_requests") {
-        setSkipping({ ...skipping, cancelsRequest: true });
-        return;
-      }
       setSkipError(scheduleActionError({ message: result.code }).message);
+      if (result.code === "occurrence_changed") void refetch();
+      return;
+    }
+    if (result.status === "confirm") {
+      setSkipping({ ...skipping, request: { id: result.requestId, kind: result.requestKind } });
       return;
     }
     showToast({
-      text: `${skipping.schedule.name} on ${shortDate(skipping.occurrenceOn)} is skipped${skipping.onBoard ? " and off the board" : ""}.`,
+      text: `${skipping.schedule.name} on ${shortDate(skipping.date)} is skipped${skipping.choreId ? " and off the board" : ""}.`,
     });
     setSkipping(null);
     void refetch();
@@ -217,9 +222,9 @@ export function SchedulesScreen() {
                     working={working}
                     onSkip={
                       canManage
-                        ? (occurrenceOn, memberId, onBoard) => {
+                        ? (draft) => {
                             setSkipError(null);
-                            setSkipping({ schedule: s, occurrenceOn, memberId, onBoard, cancelsRequest: false });
+                            setSkipping({ schedule: s, ...draft, request: null });
                           }
                         : undefined
                     }
@@ -333,9 +338,9 @@ export function SchedulesScreen() {
 
       <AlertDialog
         open={skipping !== null}
-        title={`Skip ${skipping?.schedule.name ?? "this chore"} on ${skipping ? shortDate(skipping.occurrenceOn) : ""}?`}
+        title={`Skip ${skipping?.schedule.name ?? "this chore"} on ${skipping ? shortDate(skipping.date) : ""}?`}
         cancelLabel="Keep it"
-        confirmLabel={skipping?.cancelsRequest ? "Skip and cancel the request" : "Skip it"}
+        confirmLabel={skipping?.request ? "Skip and cancel the request" : "Skip it"}
         busy={busy}
         onCancel={() => {
           setSkipping(null);
@@ -346,15 +351,15 @@ export function SchedulesScreen() {
         {skipping && (
           <>
             <p>
-              {skipping.onBoard ? "It comes off the board. " : "No chore is created for that date. "}
-              {skipping.memberId
-                ? `It counts as ${byId.get(skipping.memberId)?.displayName ?? "their"}'s turn, so the turns after it stay as they are.`
-                : "Nobody is available that day, so no turn is used up."}
+              {skipping.choreId
+                ? "It comes off the board. Its turn was counted when it was added, so the turns after it stay as they are."
+                : skipping.memberId
+                  ? `No chore is created for that date. It still counts as ${byId.get(skipping.memberId)?.displayName ?? "their"}'s turn, so the turns after it stay as they are.`
+                  : "No chore is created for that date. Nobody is available that day, so no turn is used up."}
             </p>
-            {skipping.cancelsRequest && (
+            {skipping.request && (
               <p className="mt-3 font-semibold">
-                This chore is in a pending swap or cover request. Skipping it cancels that request, and everyone in it
-                is told.
+                This chore is in a pending {skipping.request.kind} request. Skipping it cancels that request.
               </p>
             )}
           </>
@@ -398,7 +403,7 @@ function ScheduleCard({
   colourOf: (memberId: string) => string;
   onStop?: () => void;
   /** Household Pro only. */
-  onSkip?: (occurrenceOn: IsoDate, memberId: string | null, onBoard: boolean) => void;
+  onSkip?: (draft: { occurrenceOn: IsoDate; date: IsoDate; memberId: string | null; choreId: string | null }) => void;
   onUnskip?: (occurrenceOn: IsoDate) => void;
   onPause?: () => void;
   onResume?: () => void;
@@ -489,8 +494,12 @@ function ScheduleCard({
                   {shortDate(c.dueDate)}: {turnName(c.assigneeId)}
                   {c.done && " · done"}
                 </span>
-                {!c.done && (
-                  <button type="button" className={button.ghost} onClick={() => onSkip(c.occurrenceOn, c.assigneeId, true)}>
+                {!c.done && c.occurrenceOn >= today && (
+                  <button
+                    type="button"
+                    className={button.ghost}
+                    onClick={() => onSkip({ occurrenceOn: c.occurrenceOn, date: c.dueDate, memberId: c.assigneeId, choreId: c.choreId })}
+                  >
                     Skip
                   </button>
                 )}
@@ -520,7 +529,11 @@ function ScheduleCard({
                 {turn.skipped
                   ? undoButton(turn.date)
                   : onSkip && (
-                      <button type="button" className={button.ghost} onClick={() => onSkip(turn.date, turn.memberId, false)}>
+                      <button
+                        type="button"
+                        className={button.ghost}
+                        onClick={() => onSkip({ occurrenceOn: turn.date, date: turn.date, memberId: turn.memberId, choreId: null })}
+                      >
                         Skip
                       </button>
                     )}

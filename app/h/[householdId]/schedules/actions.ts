@@ -62,7 +62,8 @@ export async function skipOccurrenceAction(input: SkipInput): Promise<SkipResult
     !isText(input.today) ||
     !isText(input.scheduleId) ||
     !isText(input.occurrenceOn) ||
-    typeof input.cancelRequests !== "boolean"
+    !(input.choreId === null || isText(input.choreId)) ||
+    !(input.cancelRequestId === null || isText(input.cancelRequestId))
   ) {
     return BAD_INPUT;
   }
@@ -71,7 +72,8 @@ export async function skipOccurrenceAction(input: SkipInput): Promise<SkipResult
     today: input.today,
     scheduleId: input.scheduleId,
     occurrenceOn: input.occurrenceOn,
-    cancelRequests: input.cancelRequests,
+    choreId: input.choreId,
+    cancelRequestId: input.cancelRequestId,
   });
 }
 

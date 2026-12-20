@@ -935,7 +935,7 @@ isOneToOne: false
 { Args: { "p_actor": string,"p_schedule": string,"p_today": string }; Returns: undefined
                            },
 "skip_occurrence":
-{ Args: { "p_actor": string,"p_cancel_requests"?: boolean,"p_occurrence_on": string,"p_schedule": string,"p_today": string }; Returns: Json
+{ Args: { "p_actor": string,"p_cancel_request"?: string | null,"p_chore"?: string | null,"p_occurrence_on": string,"p_schedule": string,"p_today": string }; Returns: Json
                            },
 "unskip_occurrence":
 { Args: { "p_actor": string,"p_occurrence_on": string,"p_schedule": string,"p_today": string }; Returns: undefined

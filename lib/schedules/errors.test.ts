@@ -42,6 +42,9 @@ describe("scheduleActionError", () => {
     );
     expect(scheduleActionError({ message: "schedule_stopped" }).message).toBe("This Schedule is stopped.");
     expect(scheduleActionError({ message: "skip_not_found" }).message).toBe("This skip can no longer be undone.");
+    expect(scheduleActionError({ message: "occurrence_changed" }).message).toBe(
+      "This date changed on the board since you opened it. Check it and try again.",
+    );
   });
 
   it("falls back for anything else", () => {

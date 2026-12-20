@@ -13,8 +13,7 @@ export interface ScheduleError {
 /**
  * The codes create_schedule, preview_schedule, stop_schedule, skip_occurrence,
  * unskip_occurrence, pause_schedule, resume_schedule, add_unavailability and
- * remove_unavailability raise. skip_cancels_requests is not here: the skip
- * screen asks to confirm instead.
+ * remove_unavailability raise.
  */
 const BY_CODE: Record<string, ScheduleError> = {
   invalid_name: { field: "name", message: `Give this chore a name of up to ${INPUT_LIMITS.choreNameMax} characters.` },
@@ -34,6 +33,7 @@ const BY_CODE: Record<string, ScheduleError> = {
   schedule_stopped: { message: "This Schedule is stopped." },
   invalid_occurrence: { message: "Only an upcoming date of this Schedule, up to a year ahead, can be skipped." },
   occurrence_skipped: { message: "This date is already skipped." },
+  occurrence_changed: { message: "This date changed on the board since you opened it. Check it and try again." },
   chore_done: { message: "This chore is already done, so it stays on the board." },
   chore_exchanged: { message: "This chore changed hands by a swap or cover, so it stays on the board." },
   chore_deleted: { message: "This chore was deleted. Restore it from the Activity log first." },

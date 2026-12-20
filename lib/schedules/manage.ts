@@ -20,12 +20,21 @@ export interface OccurrenceInput {
 }
 
 export interface SkipInput extends OccurrenceInput {
-  /** Confirmed: cancel a pending swap or cover request on the Chore. */
-  cancelRequests: boolean;
+  /** The Chore on the board the Member saw for that date; null for a date still to come. */
+  choreId: string | null;
+  /** The pending swap or cover request on it the Member confirmed cancelling, if any. */
+  cancelRequestId: string | null;
 }
 
-/** choreId: the Chore the skip took off the board, or null for a future occurrence. */
-export type SkipResult = { ok: true; choreId: string | null } | { ok: false; code: string };
+/**
+ * skipped: done (choreId: the Chore taken off the board, or null). confirm:
+ * nothing changed; the Chore is in this pending request, which skipping
+ * would cancel, so ask and send its id back as cancelRequestId.
+ */
+export type SkipResult =
+  | { ok: true; status: "skipped"; choreId: string | null }
+  | { ok: true; status: "confirm"; requestId: string; requestKind: "swap" | "cover" }
+  | { ok: false; code: string };
 
 async function gate(supabase: SupabaseClient, actorId: string): Promise<{ ok: false; code: string } | null> {
   const access = await requireHouseholdPro(supabase, actorId);
@@ -34,7 +43,7 @@ async function gate(supabase: SupabaseClient, actorId: string): Promise<{ ok: fa
 
 const failure = (error: { message: string }) => ({ ok: false as const, code: errorCode(error) ?? "failed" });
 
-/** Skips one occurrence; a pending request on its Chore is cancelled only when `cancelRequests`. */
+/** Skips one occurrence; a pending request on its Chore is cancelled only once confirmed by id. */
 export async function skipOccurrence(supabase: SupabaseClient, input: SkipInput): Promise<SkipResult> {
   const refused = await gate(supabase, input.actorId);
   if (refused) return refused;
@@ -43,10 +52,16 @@ export async function skipOccurrence(supabase: SupabaseClient, input: SkipInput)
     p_today: input.today,
     p_schedule: input.scheduleId,
     p_occurrence_on: input.occurrenceOn,
-    p_cancel_requests: input.cancelRequests,
+    p_chore: input.choreId,
+    p_cancel_request: input.cancelRequestId,
   });
   if (error) return failure(error);
-  return { ok: true, choreId: (data as { chore_id?: string | null } | null)?.chore_id ?? null };
+  const result = data as { status?: string; chore_id?: string | null; request_id?: string; request_kind?: "swap" | "cover" } | null;
+  if (result?.status === "confirm" && result.request_id) {
+    return { ok: true, status: "confirm", requestId: result.request_id, requestKind: result.request_kind ?? "swap" };
+  }
+  if (result?.status !== "skipped") return { ok: false, code: "failed" };
+  return { ok: true, status: "skipped", choreId: result.chore_id ?? null };
 }
 
 /** Undoes a skip: a waiting one is removed, a removed Chore comes back. */

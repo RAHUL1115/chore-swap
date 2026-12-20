@@ -72,6 +72,12 @@ The order in which eligible Members take turns as Assignee for a Schedule. A gen
 **Rotation group**:
 A Rotation of chosen Members in a chosen order (Household Pro). Members who join later are never added.
 
+**Skip**:
+Cancelling one occurrence of a Schedule (Household Pro). It still counts as the turn of the Member it falls to, so later turns don't move. Completed and exchanged Chores can't be skipped.
+
+**Pause**:
+Stopping a Schedule from creating Chores for a while (Household Pro). Its next turn waits; when it resumes, the dates that passed are not made up.
+
 **Effort**:
 How much work a Chore is: 1 (Light), 2 (Medium) or 3 (Heavy) points.
 _Avoid_: Difficulty, weight, size

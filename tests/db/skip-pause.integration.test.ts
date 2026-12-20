@@ -97,13 +97,15 @@ async function schedule(who: Housemate, o: { startsOn?: string; weekdays?: numbe
 const generate = (who: Housemate, household: string) =>
   who.account.client.rpc("generate_schedule_chores", { p_household: household, p_today: today });
 
-const skip = (who: Housemate, scheduleId: string, on: string, cancelRequests = false) =>
+/** `chore`: the Chore on the board the caller saw for that date (null: none); `cancelRequest`: the pending request confirmed. */
+const skip = (who: Housemate, scheduleId: string, on: string, o: { chore?: string | null; cancelRequest?: string | null } = {}) =>
   who.account.client.rpc("skip_occurrence", {
     p_actor: who.member,
     p_today: today,
     p_schedule: scheduleId,
     p_occurrence_on: on,
-    p_cancel_requests: cancelRequests,
+    p_chore: o.chore ?? null,
+    p_cancel_request: o.cancelRequest ?? null,
   });
 
 const unskip = (who: Housemate, scheduleId: string, on: string) =>
@@ -195,7 +197,7 @@ describe("who may skip and pause", () => {
     expectRpcError(await skip(ada, proId, addDays(today, 14)), "pro_required");
     expectRpcError(
       await ada.account.client.rpc("skip_occurrence", {
-        p_actor: cy.member, p_today: today, p_schedule: proId, p_occurrence_on: addDays(today, 14), p_cancel_requests: false,
+        p_actor: cy.member, p_today: today, p_schedule: proId, p_occurrence_on: addDays(today, 14), p_chore: null, p_cancel_request: null,
       }),
       "not_allowed",
     );
@@ -208,7 +210,7 @@ describe("who may skip and pause", () => {
     const free = await flat("Server skip flat", ["Ada"], { pro: false });
     const [ada] = free.people;
     const id = await schedule(ada);
-    const input = { actorId: ada.member, today, scheduleId: id, occurrenceOn: addDays(today, 14), cancelRequests: false };
+    const input = { actorId: ada.member, today, scheduleId: id, occurrenceOn: addDays(today, 14), choreId: null, cancelRequestId: null };
     expect(await skipOccurrence(ada.account.client, input)).toEqual({ ok: false, code: "pro_required" });
     expect(await pauseSchedule(ada.account.client, { actorId: ada.member, scheduleId: id })).toEqual({ ok: false, code: "pro_required" });
 
@@ -235,7 +237,7 @@ describe("skipping a future occurrence", () => {
     const skipped = addDays(today, 14);
     const result = await skip(ben, id, skipped);
     expect(result.error).toBeNull();
-    expect(result.data).toEqual({ chore_id: null });
+    expect(result.data).toEqual({ status: "skipped", chore_id: null });
     expect((await previews(ada, f.id))[id]).toEqual([
       { date: skipped, member_id: cy.member, skipped: true },
       { date: addDays(today, 21), member_id: ada.member },
@@ -272,6 +274,11 @@ describe("skipping a future occurrence", () => {
     expectRpcError(await skip(ada, id, addDays(today, -7)), "invalid_occurrence");
     expectRpcError(await skip(ada, id, addDays(today, 7 * 60)), "invalid_occurrence");
     expectRpcError(await skip(ada, crypto.randomUUID(), skipped), "schedule_not_found");
+    // What the caller saw is checked: a Chore made since, or one that isn't there.
+    const [first] = await occurrences(id);
+    expectRpcError(await skip(ada, id, first.on), "occurrence_changed");
+    expectRpcError(await skip(ada, id, addDays(today, 21), { chore: first.id }), "occurrence_changed");
+    expect((await turns(id))[0]).toEqual({ on: today, who: ada.member });
   });
 });
 
@@ -283,9 +290,9 @@ describe("skipping a Chore already on the board", () => {
     const [, second] = await occurrences(id);
     expect(second.who).toBe(ben.member);
 
-    const result = await skip(cy, id, second.on);
+    const result = await skip(cy, id, second.on, { chore: second.id });
     expect(result.error).toBeNull();
-    expect(result.data).toEqual({ chore_id: second.id });
+    expect(result.data).toEqual({ status: "skipped", chore_id: second.id });
     expect(await turns(id)).toEqual([{ on: today, who: ada.member }]);
     expect((await generate(ada, f.id)).data).toEqual({ created: 0, more: false });
     // Ben's turn was taken when the Chore was made: the next one is Cy's.
@@ -294,7 +301,7 @@ describe("skipping a Chore already on the board", () => {
     // Restoring it undoes the skip; the turns stay as they are.
     expect((await ada.account.client.rpc("restore_chore", { p_actor: ada.member, p_chore: second.id })).error).toBeNull();
     expect((await turns(id)).map((t) => t.who)).toEqual([ada.member, ben.member]);
-    expect((await skip(cy, id, second.on)).error).toBeNull();
+    expect((await skip(cy, id, second.on, { chore: second.id })).error).toBeNull();
     // Undoing from the Schedule brings it back too.
     expect((await unskip(ada, id, second.on)).error).toBeNull();
     expect((await turns(id)).map((t) => t.who)).toEqual([ada.member, ben.member]);
@@ -310,17 +317,17 @@ describe("skipping a Chore already on the board", () => {
     const [first, second] = await occurrences(id);
 
     expect((await ada.account.client.rpc("set_done", { p_actor: ada.member, p_chore: first.id, p_done: true })).error).toBeNull();
-    expectRpcError(await skip(ada, id, first.on), "chore_done");
+    expectRpcError(await skip(ada, id, first.on, { chore: first.id }), "chore_done");
 
     const cover = await ben.account.client.rpc("request_cover", { p_actor: ben.member, p_chore: second.id, p_recipient: cy.member, p_note: null });
     expect(cover.error).toBeNull();
     expect((await cy.account.client.rpc("accept_cover", { p_actor: cy.member, p_request: cover.data as string })).error).toBeNull();
-    expectRpcError(await skip(ada, id, second.on), "chore_exchanged");
+    expectRpcError(await skip(ada, id, second.on, { chore: second.id }), "chore_exchanged");
 
     const other = await schedule(ada, { startsOn: addDays(today, 1) });
     const [third] = await occurrences(other);
     expect((await ada.account.client.rpc("delete_chore", { p_actor: ada.member, p_chore: third.id })).error).toBeNull();
-    expectRpcError(await skip(ada, other, third.on), "chore_deleted");
+    expectRpcError(await skip(ada, other, third.on, { chore: third.id }), "chore_deleted");
   });
 
   it("warns before cancelling a pending request, and cancels it once confirmed", async () => {
@@ -331,10 +338,17 @@ describe("skipping a Chore already on the board", () => {
     const cover = await ada.account.client.rpc("request_cover", { p_actor: ada.member, p_chore: first.id, p_recipient: ben.member, p_note: null });
     expect(cover.error).toBeNull();
 
-    expectRpcError(await skip(ben, id, first.on), "skip_cancels_requests");
+    const asked = await skip(ben, id, first.on, { chore: first.id });
+    expect(asked.error).toBeNull();
+    expect(asked.data).toEqual({ status: "confirm", request_id: cover.data, request_kind: "cover" });
+    // Confirming another request (say, one since replaced) asks again.
+    const stale = await skip(ben, id, first.on, { chore: first.id, cancelRequest: crypto.randomUUID() });
+    expect(stale.data).toMatchObject({ status: "confirm", request_id: cover.data });
     expect((await turns(id))[0]).toEqual({ on: today, who: ada.member });
 
-    expect((await skip(ben, id, first.on, true)).error).toBeNull();
+    const confirmed = await skip(ben, id, first.on, { chore: first.id, cancelRequest: cover.data as string });
+    expect(confirmed.error).toBeNull();
+    expect(confirmed.data).toEqual({ status: "skipped", chore_id: first.id });
     const { data: request } = await adminClient().from("swap_requests").select("status, cancel_reason").eq("id", cover.data as string).single();
     expect(request).toEqual({ status: "cancelled", cancel_reason: "chore_deleted" });
     expect((await occurrences(id))[0].deleted).toBe(true);
