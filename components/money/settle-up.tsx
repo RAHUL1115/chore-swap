@@ -253,7 +253,9 @@ export function Repayments({
 }) {
   const { busy, run } = useMoneyAction(onChanged);
   const [rejecting, setRejecting] = useState<SettlementView | null>(null);
-  if (data.settlements.length === 0) return null;
+  // Legs of a simplified repayment are shown, and answered, with it.
+  const repayments = data.settlements.filter((s) => s.simplifiedId === null);
+  if (repayments.length === 0) return null;
   const money = (s: SettlementView) => formatMoney(s.amount, s.currency);
   const who = (id: string) => (id === me ? "you" : name(id));
 
@@ -261,7 +263,7 @@ export function Repayments({
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-bold">Repayments</h2>
       <ul className="divide-y divide-line rounded-lg bg-surface inset-shadow-ring">
-        {data.settlements.map((s) => {
+        {repayments.map((s) => {
           const pending = s.status === "pending";
           const toMe = pending && s.recipientId === me;
           const fromMe = pending && s.payerId === me;

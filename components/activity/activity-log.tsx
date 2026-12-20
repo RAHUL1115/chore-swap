@@ -131,6 +131,10 @@ const BADGES: Record<string, { icon: IconName; className: string }> = {
   repayment_rejected: { icon: "x", className: "bg-subtle text-muted" },
   repayment_cancelled: { icon: "x", className: "bg-subtle text-muted" },
   repayment_reminded: { icon: "clock", className: "bg-subtle text-muted" },
+  simplified_repayment_recorded: { icon: "wallet", className: "bg-subtle text-muted" },
+  simplified_repayment_confirmed: { icon: "check", className: "bg-primary-tint text-primary" },
+  simplified_repayment_rejected: { icon: "x", className: "bg-subtle text-muted" },
+  simplified_repayment_cancelled: { icon: "x", className: "bg-subtle text-muted" },
   dispute_opened: { icon: "alert", className: "bg-subtle text-muted" },
   dispute_responded: { icon: "inbox", className: "bg-subtle text-muted" },
   dispute_resolved: { icon: "check", className: "bg-primary-tint text-primary" },
@@ -140,6 +144,9 @@ const BADGES: Record<string, { icon: IconName; className: string }> = {
   chore_scheduled: { icon: "repeat", className: "bg-subtle text-muted" },
   unavailability_added: { icon: "clock", className: "bg-subtle text-muted" },
   unavailability_removed: { icon: "clock", className: "bg-subtle text-muted" },
+  pro_purchase_confirmed: { icon: "wallet", className: "bg-subtle text-muted" },
+  pro_purchase_cancelled: { icon: "x", className: "bg-subtle text-muted" },
+  pro_checkout_started: { icon: "wallet", className: "bg-subtle text-muted" },
 };
 
 /** The Activity log: every change in the Household, newest first, grouped by day. */

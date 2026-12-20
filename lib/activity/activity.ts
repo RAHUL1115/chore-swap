@@ -50,6 +50,10 @@ export type ActivityKind =
   | "repayment_rejected"
   | "repayment_cancelled"
   | "repayment_reminded"
+  | "simplified_repayment_recorded"
+  | "simplified_repayment_confirmed"
+  | "simplified_repayment_rejected"
+  | "simplified_repayment_cancelled"
   | "dispute_opened"
   | "dispute_responded"
   | "dispute_resolved"
@@ -61,7 +65,10 @@ export type ActivityKind =
   | "unavailability_removed"
   | "goal_set"
   | "goal_stopped"
-  | "goal_reached";
+  | "goal_reached"
+  | "pro_purchase_confirmed"
+  | "pro_purchase_cancelled"
+  | "pro_checkout_started";
 
 /** One Activity log row as read from the database. */
 export interface ActivityRow {
