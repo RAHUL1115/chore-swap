@@ -13,6 +13,7 @@ import { button, iconButton } from "@/components/ui/styles";
 import { shortDate } from "@/lib/board";
 import { addDays, INPUT_LIMITS, isIsoDate, isoWeekday, ROOMS, type IsoDate } from "@/lib/rules";
 import {
+  currentGroup,
   describeRecurrence,
   MAX_INTERVAL_WEEKS,
   previewSchedule,
@@ -52,6 +53,7 @@ export function ScheduleForm({
   today,
   pro,
   members,
+  refreshKey = 0,
   onClose,
   onSaved,
 }: {
@@ -62,6 +64,8 @@ export function ScheduleForm({
   pro: boolean;
   /** The Household's current Members, in join order. */
   members: readonly HouseholdMember[];
+  /** Changes whenever the Household's data does (e.g. someone's unavailability): the preview reloads. */
+  refreshKey?: number;
   onClose: () => void;
   onSaved: (name: string) => void;
 }) {
@@ -84,10 +88,12 @@ export function ScheduleForm({
 
   const validStart = isIsoDate(startsOn) && startsOn >= today && startsOn <= addDays(today, 365);
   const weekdays = chosenDays ?? (isIsoDate(startsOn) ? [isoWeekday(startsOn)] : []);
-  const rotation = everyone ? null : group;
+  // Someone who left while this was open drops out of the group (the database would refuse them).
+  const liveGroup = currentGroup(group, members);
+  const rotation = everyone ? null : liveGroup;
   const nameOf = (id: string) => members.find((m) => m.id === id)?.displayName ?? "";
 
-  const draftKey = JSON.stringify([startsOn, weekdays, intervalWeeks, rotation]);
+  const draftKey = JSON.stringify([startsOn, weekdays, intervalWeeks, rotation, members.map((m) => m.id), refreshKey]);
   const canPreview = validStart && weekdays.length > 0 && (rotation === null || rotation.length > 0);
   useEffect(() => {
     if (!canPreview) return;
@@ -107,7 +113,7 @@ export function ScheduleForm({
       current = false;
       clearTimeout(timer);
     };
-    // draftKey stands for startsOn, weekdays, intervalWeeks and rotation.
+    // draftKey stands for startsOn, weekdays, intervalWeeks, rotation, the Members and refreshKey.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey, canPreview, householdId, today]);
   const shownPreview = canPreview && preview?.key === draftKey ? preview : null;
@@ -126,11 +132,11 @@ export function ScheduleForm({
   }
 
   function toggleMember(id: string, on: boolean) {
-    setGroup(on ? [...group, id] : group.filter((m) => m !== id));
+    setGroup(on ? [...liveGroup, id] : liveGroup.filter((m) => m !== id));
   }
 
   function move(index: number, by: -1 | 1) {
-    const next = [...group];
+    const next = [...liveGroup];
     [next[index], next[index + by]] = [next[index + by], next[index]];
     setGroup(next);
   }
@@ -343,7 +349,7 @@ export function ScheduleForm({
                       <input
                         type="checkbox"
                         className="size-5"
-                        checked={group.includes(m.id)}
+                        checked={liveGroup.includes(m.id)}
                         onChange={(e) => toggleMember(m.id, e.target.checked)}
                       />
                       <Avatar name={m.displayName} colour={m.colour} size={24} />
@@ -353,11 +359,11 @@ export function ScheduleForm({
                   </li>
                 ))}
               </ul>
-              {group.length > 1 && (
+              {liveGroup.length > 1 && (
                 <div>
                   <p className="mb-1 text-sm font-semibold">Turn order</p>
                   <ol className="flex flex-col gap-1">
-                    {group.map((id, i) => (
+                    {liveGroup.map((id, i) => (
                       <li key={id} className="flex items-center gap-2 text-sm">
                         <span className="w-5 text-right text-muted tabular-nums">{i + 1}.</span>
                         <span className="flex-1">{nameOf(id)}</span>
@@ -373,7 +379,7 @@ export function ScheduleForm({
                         <button
                           type="button"
                           className={iconButton}
-                          disabled={i === group.length - 1}
+                          disabled={i === liveGroup.length - 1}
                           aria-label={`Move ${nameOf(id)} later`}
                           onClick={() => move(i, 1)}
                         >

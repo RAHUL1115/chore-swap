@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useActingMember } from "@/components/household/acting-member";
 import { useLiveData } from "@/components/household/live-updates";
 import { UpgradePrompt } from "@/components/pro/upgrade-prompt";
@@ -13,6 +13,7 @@ import { saveWeeklyGoal } from "@/lib/goal/actions";
 import { goalActionError, goalDraft, loadGoalData, type GoalError } from "@/lib/goal";
 import {
   celebrationMoment,
+  shouldClaimCelebration,
   effectiveGoal,
   GOAL_LIMITS,
   goalProgress,
@@ -96,15 +97,20 @@ export function WeeklyGoal({
           prefersReducedMotion,
         })
       : null;
-  // Show it once: mark it seen for this Member (any device) as it appears.
-  // Duplicate live events re-run this harmlessly: it's already showing.
+  // Show it once: claim it for this Member (atomic across tabs and devices)
+  // and show it only if this tab won. A goal this tab already tried for is
+  // never tried again, so closing it or a repeated live event can't reopen it.
+  const consumed = useRef(new Set<string>());
   useEffect(() => {
-    if (!moment || !goal || !memberId || showing?.goalId === goal.id) return;
+    if (!goal || !memberId || !shouldClaimCelebration(moment, goal.id, consumed.current)) return;
+    const claimed = { goalId: goal.id, moment: moment! };
+    consumed.current.add(goal.id);
     void (async () => {
-      setShowing({ goalId: goal.id, moment });
-      await createClient().rpc("mark_celebration_seen", { p_actor: memberId, p_week_start: goal.weekStart });
+      const { data: won, error } = await createClient().rpc("claim_goal_celebration", { p_actor: memberId, p_week_start: goal.weekStart });
+      if (error) consumed.current.delete(claimed.goalId);
+      else if (won === true) setShowing(claimed);
     })();
-  }, [moment, goal, memberId, showing]);
+  }, [moment, goal, memberId]);
 
   if (!data) return null;
   // Once shown it stays until closed: an undo then redo in this tab never shows it twice.

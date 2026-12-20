@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   celebrationMoment,
+  shouldClaimCelebration,
   effectiveGoal,
   goalInputSchema,
   goalNeedsPro,
@@ -161,5 +162,15 @@ describe("shouldRecordReached", () => {
     expect(shouldRecordReached({ isCurrentWeek: false, active: true, reached: true, celebrated: false })).toBe(false);
     expect(shouldRecordReached({ isCurrentWeek: true, active: false, reached: true, celebrated: false })).toBe(false);
     expect(shouldRecordReached({ isCurrentWeek: true, active: true, reached: false, celebrated: false })).toBe(false);
+  });
+});
+
+describe("shouldClaimCelebration", () => {
+  it("claims a celebration once per tab: never again after closing it, and never without one to show", () => {
+    expect(shouldClaimCelebration("animated", "g1", new Set())).toBe(true);
+    expect(shouldClaimCelebration("still", "g1", new Set(["g1"]))).toBe(false);
+    expect(shouldClaimCelebration(null, "g1", new Set())).toBe(false);
+    expect(shouldClaimCelebration("animated", null, new Set())).toBe(false);
+    expect(shouldClaimCelebration("animated", "g2", new Set(["g1"]))).toBe(true);
   });
 });

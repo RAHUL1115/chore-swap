@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeRecurrence, isCustomSchedule } from "./recurrence";
+import { currentGroup, describeRecurrence, isCustomSchedule, skipWindow } from "./recurrence";
 
 // 2026-12-23 is a Wednesday (ISO weekday 3).
 const wednesday = "2026-12-23";
@@ -24,5 +24,24 @@ describe("describeRecurrence", () => {
     expect(describeRecurrence([1, 3, 5], 2)).toBe("Every 2 weeks on Mon, Wed and Fri");
     expect(describeRecurrence([7], 3)).toBe("Every 3 weeks on Sunday");
     expect(describeRecurrence([1, 2, 3, 4, 5, 6, 7], 1)).toBe("Every day");
+  });
+});
+
+describe("a Rotation group being drafted", () => {
+  it("drops someone who left while the form was open, keeping the order", () => {
+    expect(currentGroup(["c", "a", "b"], [{ id: "a" }, { id: "c" }])).toEqual(["c", "a"]);
+  });
+});
+
+describe("when an occurrence can be skipped", () => {
+  const today = "2026-12-20";
+  it("from today up to a year ahead, as the database allows", () => {
+    expect(skipWindow("2026-12-20", today)).toEqual({ canSkip: true });
+    expect(skipWindow("2027-12-20", today)).toEqual({ canSkip: true });
+  });
+
+  it("not in the past, and later dates say from when", () => {
+    expect(skipWindow("2026-12-19", today)).toEqual({ canSkip: false, opensOn: null });
+    expect(skipWindow("2027-12-27", today)).toEqual({ canSkip: false, opensOn: "2026-12-27" });
   });
 });

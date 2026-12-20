@@ -201,6 +201,20 @@ describe("simplified repayments", () => {
     );
   });
 
+  it("a recipient who leaves while it's pending still sees who paid them", async () => {
+    const { h, a, b, c } = await flat("Named flat");
+    await owe(bo.client, b, a, 100000);
+    await owe(chen.client, c, b, 100000);
+    const [suggestion] = plan(await simplification(asha.client, h));
+    expect((await record(asha.client, a, c, 50000, suggestion.legs)).error).toBeNull();
+    expect((await chen.client.rpc("leave_household", { p_actor: c })).error).toBeNull();
+    const { data, error } = await chen.client.rpc("former_household", { p_household: h });
+    expect(error).toBeNull();
+    const names = (data as { names: { id: string; display_name: string }[] }).names;
+    expect(names.map((n) => n.id).sort()).toEqual([a, c].sort());
+    expect(names.find((n) => n.id === a)?.display_name).toBe("Asha");
+  });
+
   it("leaves out disputed amounts, pairs with a pending repayment and Former Members", async () => {
     const { h, a, b, c, d } = await flat("Left out flat");
     await owe(bo.client, b, a, 100000); // Asha owes Bo ₹500

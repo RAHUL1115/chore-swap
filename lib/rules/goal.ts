@@ -105,6 +105,16 @@ export function celebrationMoment(s: {
   return s.reduceMotion || s.prefersReducedMotion ? "still" : "animated";
 }
 
+/**
+ * Whether this tab should try to claim a goal's celebration
+ * (claim_goal_celebration, atomic: only one tab or device wins). Once a tab
+ * has tried for a goal it never tries again, so closing the celebration, a
+ * stale "seen" list or a repeated live event can't bring it back.
+ */
+export function shouldClaimCelebration(moment: CelebrationMoment, goalId: string | null, consumed: ReadonlySet<string>): boolean {
+  return moment !== null && goalId !== null && !consumed.has(goalId);
+}
+
 /** Whether to ask the database to record that this week's active goal was reached (it checks again). */
 export function shouldRecordReached(s: {
   isCurrentWeek: boolean;

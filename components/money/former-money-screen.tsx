@@ -9,6 +9,7 @@ import { Panel } from "@/components/ui/panel";
 import { button } from "@/components/ui/styles";
 import { useToast } from "@/components/ui/toast";
 import { amountInput, expenseActionError, formatMoney, parseAmount } from "@/lib/money";
+import { formerNames } from "@/lib/money/former";
 import type { ExpenseView } from "@/lib/money/load";
 import { reductionPreview } from "@/lib/rules";
 import { Balances, Expenses, ReversePanel } from "./money-screen";
@@ -33,7 +34,7 @@ export function FormerMoneyScreen({ householdId, accountId }: { householdId: str
   const ready = value !== null && value !== "settled" ? value : null;
   const names = useMemo(() => {
     if (!ready) return new Map<string, { displayName: string; colour: string }>();
-    return new Map([ready.household.member, ...ready.household.counterparties].map((m) => [m.id, m]));
+    return formerNames(ready.household);
   }, [ready]);
   const name = (id: string) => names.get(id)?.displayName ?? "Someone";
   const me = ready?.household.member.id ?? null;

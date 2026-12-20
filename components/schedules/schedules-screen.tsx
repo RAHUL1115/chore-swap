@@ -24,6 +24,7 @@ import {
   generateScheduledChores,
   loadSchedules,
   scheduleActionError,
+  skipWindow,
   type BoardOccurrence,
   type ScheduleView,
   type SkipView,
@@ -303,6 +304,7 @@ export function SchedulesScreen() {
           today={data.today}
           pro={Boolean(household.pro)}
           members={active}
+          refreshKey={dataVersion}
           onClose={() => {
             setCreating(false);
             addButton.current?.focus();
@@ -421,6 +423,19 @@ function ScheduleCard({
   const otherSkips = skips.filter((k) => !previewDates.has(k.occurrenceOn));
   const undoable = new Map(skips.map((k) => [k.occurrenceOn, k.undoable]));
 
+  // Skip only what the database accepts: from today up to a year ahead; later dates say when.
+  const skipButton = (occurrenceOn: IsoDate, onClick: () => void) => {
+    const open = skipWindow(occurrenceOn, today);
+    if (open.canSkip) {
+      return (
+        <button type="button" className={button.ghost} onClick={onClick}>
+          Skip
+        </button>
+      );
+    }
+    return open.opensOn ? <span className="text-xs">Can be skipped from {shortDate(open.opensOn)}</span> : null;
+  };
+
   const undoButton = (date: IsoDate) =>
     onUnskip && undoable.get(date) ? (
       <button
@@ -494,15 +509,10 @@ function ScheduleCard({
                   {shortDate(c.dueDate)}: {turnName(c.assigneeId)}
                   {c.done && " · done"}
                 </span>
-                {!c.done && c.occurrenceOn >= today && (
-                  <button
-                    type="button"
-                    className={button.ghost}
-                    onClick={() => onSkip({ occurrenceOn: c.occurrenceOn, date: c.dueDate, memberId: c.assigneeId, choreId: c.choreId })}
-                  >
-                    Skip
-                  </button>
-                )}
+                {!c.done &&
+                  skipButton(c.occurrenceOn, () =>
+                    onSkip({ occurrenceOn: c.occurrenceOn, date: c.dueDate, memberId: c.assigneeId, choreId: c.choreId }),
+                  )}
               </li>
             ))}
             {otherSkips.map((k) => (
@@ -528,15 +538,7 @@ function ScheduleCard({
                 </span>
                 {turn.skipped
                   ? undoButton(turn.date)
-                  : onSkip && (
-                      <button
-                        type="button"
-                        className={button.ghost}
-                        onClick={() => onSkip({ occurrenceOn: turn.date, date: turn.date, memberId: turn.memberId, choreId: null })}
-                      >
-                        Skip
-                      </button>
-                    )}
+                  : onSkip && skipButton(turn.date, () => onSkip({ occurrenceOn: turn.date, date: turn.date, memberId: turn.memberId, choreId: null }))}
               </li>
             ))}
           </ul>
