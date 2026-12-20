@@ -13,12 +13,17 @@ One person's login: an email and a password that only that person sets. One Acco
 _Avoid_: User, login, profile
 
 **Member**:
-A person's place in one Household. An Account has one Member in each Household it belongs to. Members are equal for Chores and swaps.
+A person's place in one Household. Each Account has one Member identity per Household, with equal standing regardless of who created it.
 _Avoid_: User, roommate, housemate, person
 
-**Admin**:
-The Member who created a real Household. Their only extra right is creating and cancelling Invites.
-_Avoid_: Owner, manager, host
+**Former Member**:
+Someone who left or was removed from a Household. They can still resolve their own outstanding financial obligations without access to the Household.
+
+**Archived Household**:
+A Household whose daily work has stopped while its history, Household Pro and outstanding financial obligations are preserved.
+
+**Adminless Household**:
+A real Household in which any Member can invite others and purchase Household Pro. Creating the Household gives no special authority.
 
 **Invite**:
 A personal, single-use link for one email address to join a real Household. Expires after 7 days.
@@ -55,6 +60,15 @@ _Avoid_: Trade, offer, exchange
 **Unassigned chore**:
 A Chore that no Member has taken on yet. Its Effort is counted separately from every Member's weekly total.
 
+**Cover request**:
+An Assignee's request for another Member to take an unfinished Chore without giving one in return.
+
+**Schedule**:
+A repeating plan that creates individual dated Chores.
+
+**Rotation**:
+The order in which eligible Members take turns as Assignee for a Schedule.
+
 **Effort**:
 How much work a Chore is: 1 (Light), 2 (Medium) or 3 (Heavy) points.
 _Avoid_: Difficulty, weight, size
@@ -66,3 +80,29 @@ _Avoid_: Area, zone, location
 **Activity log**:
 The Household's permanent record of who changed what and when, including a deleted chore's full details. Members can read it but cannot change it. Resetting a Demo household clears its log; a real Household's log is never cleared.
 _Avoid_: Audit log, history, feed
+
+## Shared expenses
+
+**Shared expense**:
+An amount one Member paid that is split among participating Members of the Household.
+
+**Payer**:
+The Member who paid for a Shared expense.
+
+**Share**:
+The portion of a Shared expense allocated to one participating Member.
+
+**Repayment**:
+A record that one Member paid another back. It is pending until the recipient confirms it (it becomes a Settlement) or rejects it, and the payer can cancel it while pending. All repayments, whatever their status, live in the `settlements` table.
+
+**Settlement**:
+A repayment between Members that the recipient has confirmed. Only Settlements count in balances.
+_Avoid_: Calling a pending or rejected repayment a Settlement
+
+**Dispute**:
+A participant's objection to a Shared expense that keeps the whole expense out of actionable balances and suggested repayments until resolved, withdrawn or voided by a reversal.
+
+## Household upgrade
+
+**Household Pro**:
+A one-time upgrade that belongs to a real Household and stays with it when the purchasing Member leaves.

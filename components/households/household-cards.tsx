@@ -19,13 +19,11 @@ export function HouseholdCards({ cards }: { cards: HouseholdCard[] }) {
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <h2 className="text-lg leading-[26px] font-bold [overflow-wrap:anywhere]">{card.name}</h2>
+                {card.archived && (
+                  <span className="rounded-full bg-subtle px-2.5 text-pill leading-5 font-semibold text-muted">Archived</span>
+                )}
                 {card.isDemo && (
                   <span className="rounded-full bg-warn-tint px-2.5 text-pill leading-5 font-semibold text-warn">Demo</span>
-                )}
-                {card.isAdmin && (
-                  <span className="rounded-full bg-primary-tint px-2.5 text-pill leading-5 font-semibold text-primary">
-                    Admin
-                  </span>
                 )}
               </div>
               <span className="text-sm text-muted tabular-nums">

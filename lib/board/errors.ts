@@ -1,4 +1,4 @@
-import { byErrorCode, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
+import { byErrorCode, HOUSEHOLD_ARCHIVED, INVALID_TODAY, NOT_ALLOWED, SAVE_FAILED } from "@/lib/errors/codes";
 import { INPUT_LIMITS } from "@/lib/rules";
 
 export type ChoreField = "name" | "dueDate" | "effort" | "room" | "notes" | "assignee";
@@ -25,7 +25,8 @@ const BY_CODE: Record<string, ChoreSaveError> = {
   chore_deleted: { message: "This chore has been deleted, so it can't be changed." },
   chore_not_found: { message: "This chore has been deleted, so it can't be changed." },
   not_allowed: { message: NOT_ALLOWED },
-  invalid_today: { message: "Your device's date looks wrong. Check its date and time, then try again." },
+  household_archived: { message: HOUSEHOLD_ARCHIVED },
+  invalid_today: { message: INVALID_TODAY },
 };
 
 /** A readable reason for a failed Chore save, from the database's error (or a network failure). */

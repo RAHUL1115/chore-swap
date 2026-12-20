@@ -83,7 +83,7 @@ describe("real Households and Invites", () => {
   });
 
   describe("create_household", () => {
-    it("creates a real Household with the caller as its only Member, the Admin, named from their display name", async () => {
+    it("creates a real Household with the caller as its only Member, named from their display name, with no Admin", async () => {
       const { data: household } = await admin.client.from("households").select("*").eq("id", flat).single();
       expect(household).toMatchObject({ name: "Flat 5", is_demo: false, owner: null });
 
@@ -93,12 +93,13 @@ describe("real Households and Invites", () => {
         account_id: admin.id,
         display_name: "Rahul",
         colour: "m1",
-        is_admin: true,
+        is_admin: false,
+        left_at: null,
         demo_slot: null,
       });
     });
 
-    it("writes household_created by the new Admin", async () => {
+    it("writes household_created by its creator", async () => {
       expect(await activityKinds(admin.client, flat)).toEqual([
         { kind: "household_created", summary: "Rahul created Flat 5", actor_member_id: adminMember },
       ]);
@@ -124,7 +125,7 @@ describe("real Households and Invites", () => {
   });
 
   describe("create_invite and cancel_invite", () => {
-    it("lets the Admin invite an email (lower-cased, trimmed), returning the id and a token, and logs it without the token", async () => {
+    it("lets a Member invite an email (lower-cased, trimmed), returning the id and a token, and logs it without the token", async () => {
       const invite = await createInvite(admin.client, adminMember, "  New.Person@Example.TEST ");
       expect(invite.id).toMatch(/^[0-9a-f-]{36}$/);
       expect(invite.token).toMatch(/^[0-9a-f]{64}$/);
@@ -151,7 +152,7 @@ describe("real Households and Invites", () => {
       expect(JSON.stringify(all)).not.toContain(invite.token);
     });
 
-    it("cancels the earlier pending Invite for the same email when a new one is made", async () => {
+    it("cancels the creator's own earlier pending Invite for the same email when they make a new one", async () => {
       const first = await createInvite(admin.client, adminMember, "twice@example.test");
       const second = await createInvite(admin.client, adminMember, "Twice@example.test");
       const { data } = await admin.client
@@ -172,18 +173,16 @@ describe("real Households and Invites", () => {
       expectRpcError(await admin.client.rpc("create_invite", { p_actor: adminMember, p_email: "not an email" }), "invalid_email");
     });
 
-    it("lets only the Admin create or cancel Invites", async () => {
+    it("lets every Member create Invites, but only an Invite's creator cancel it", async () => {
       const invite = await createInvite(admin.client, adminMember, invitee.email);
       expect((await invitee.client.rpc("accept_invite", { p_token: invite.token })).error).toBeNull();
       const inviteeMember = (await myMember(invitee, flat)).id;
 
-      expectRpcError(
-        await invitee.client.rpc("create_invite", { p_actor: inviteeMember, p_email: "x@example.test" }),
-        "not_admin",
-      );
+      const theirs = await createInvite(invitee.client, inviteeMember, "x@example.test");
       const pending = await createInvite(admin.client, adminMember, "pending@example.test");
-      expectRpcError(await invitee.client.rpc("cancel_invite", { p_actor: inviteeMember, p_invite: pending.id }), "not_admin");
-      // Acting as the Admin from another Account is refused before anything else.
+      expectRpcError(await invitee.client.rpc("cancel_invite", { p_actor: inviteeMember, p_invite: pending.id }), "invite_not_found");
+      expectRpcError(await admin.client.rpc("cancel_invite", { p_actor: adminMember, p_invite: theirs.id }), "invite_not_found");
+      // Acting as another Member from another Account is refused before anything else.
       expectRpcError(
         await invitee.client.rpc("create_invite", { p_actor: adminMember, p_email: "x@example.test" }),
         "not_allowed",
@@ -217,21 +216,21 @@ describe("real Households and Invites", () => {
         .eq("household_id", demo)
         .eq("demo_slot", "you")
         .single();
-      expectRpcError(await admin.client.rpc("create_invite", { p_actor: you!.id, p_email: "demo@example.test" }), "not_admin");
+      expectRpcError(await admin.client.rpc("create_invite", { p_actor: you!.id, p_email: "demo@example.test" }), "not_allowed");
     });
   });
 
   describe("reading Invites", () => {
-    it("lets only the Admin read a Household's Invites, and nobody read token_hash", async () => {
+    it("lets only an Invite's creator read it, and nobody read token_hash", async () => {
       const invite = await createInvite(admin.client, adminMember, "readers@example.test");
       const { data: asAdmin } = await admin.client.from("invites").select("id").eq("id", invite.id);
       expect(asAdmin).toHaveLength(1);
 
-      // invitee is a Member (joined above) but not the Admin; stranger isn't a Member.
+      // invitee is a Member (joined above) but didn't create it; stranger isn't a Member.
       for (const reader of [invitee, stranger]) {
-        const { data, error } = await reader.client.from("invites").select("id").eq("household_id", flat);
+        const { data, error } = await reader.client.from("invites").select("id, created_by").eq("household_id", flat);
         expect(error).toBeNull();
-        expect(data).toEqual([]);
+        expect(data!.filter((i) => i.created_by === adminMember)).toEqual([]);
       }
       expect((await anonClient().from("invites").select("id")).error).not.toBeNull();
 
@@ -320,9 +319,10 @@ describe("real Households and Invites", () => {
         expect(other.data).not.toHaveProperty("household_id");
       }
 
-      // No longer a Member (their Member record no longer belongs to their Account): nothing extra either.
+      // A Former Member gets nothing extra either.
       const { error: removeError } = await adminClient()
-        .from("members").update({ account_id: null }).eq("household_id", house).eq("account_id", user.id);
+        .from("members").update({ left_at: new Date().toISOString(), left_reason: "left" })
+        .eq("household_id", house).eq("account_id", user.id);
       expect(removeError).toBeNull();
       expect((await user.client.rpc("invite_preview", { p_token: invite.token })).data).not.toHaveProperty("household_id");
     });
@@ -346,7 +346,7 @@ describe("real Households and Invites", () => {
       expect(data).toBe(house);
 
       const me = await myMember(joiner, house);
-      expect(me).toMatchObject({ display_name: "Priya Sharma", colour: "m2", is_admin: false, demo_slot: null });
+      expect(me).toMatchObject({ display_name: "Priya Sharma", colour: "m2", is_admin: false, left_at: null, demo_slot: null });
       const { data: row } = await admin.client.from("invites").select("used_at, used_by").eq("id", invite.id).single();
       expect(row!.used_at).not.toBeNull();
       expect(row!.used_by).toBe(joiner.id);
@@ -484,7 +484,7 @@ describe("real Households and Invites", () => {
       expect(eveSees).toEqual([]);
     });
 
-    it("lets nobody act as another Member in a real Household, including the Admin", async () => {
+    it("lets nobody act as another Member in a real Household, including its creator", async () => {
       const today = serverToday();
       const asOther = await admin.client.rpc("add_chore", {
         p_actor: otherMember, p_name: "Forged", p_due_date: today, p_effort: 1, p_today: today,
@@ -495,11 +495,6 @@ describe("real Households and Invites", () => {
         p_actor: inviteeInFlat, p_name: "Forged", p_due_date: today, p_effort: 1, p_today: today,
       });
       expectRpcError(asInvitee, "not_allowed");
-    });
-
-    it("keeps exactly one Admin per Household, the creator", async () => {
-      const { data } = await admin.client.from("members").select("account_id, is_admin").eq("household_id", other);
-      expect(data!.filter((m) => m.is_admin).map((m) => m.account_id)).toEqual([invitee.id]);
     });
   });
 });

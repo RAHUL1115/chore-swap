@@ -132,7 +132,7 @@ describe("activityEntry", () => {
     ["household_created", "Maya created Flat 4B", "created Flat 4B"],
     ["invite_created", "Maya invited sam@example.com", "invited sam@example.com"],
     ["invite_cancelled", "Maya cancelled the Invite for sam@example.com", "cancelled the Invite for sam@example.com"],
-  ])("shows %s with the Admin in bold", (kind, summary, text) => {
+  ])("shows %s with the acting Member in bold", (kind, summary, text) => {
     const entry = activityEntry(row({ kind, summary }), members);
     expect(entry.who).toEqual({ name: "Maya", colour: "m1" });
     expect(entry.lead).toBe("Maya");
@@ -146,6 +146,21 @@ describe("activityEntry", () => {
     expect(entry.who).toEqual({ name: "Sam", colour: "m4" });
     expect(entry.lead).toBe("Sam");
     expect(entry.text).toBe("joined Flat 4B");
+  });
+
+  it("shows a rejoin with the returning Member in bold", () => {
+    const entry = activityEntry(row({ kind: "member_rejoined", summary: "Sam rejoined Flat 4B", actorMemberId: SAM.id }), members);
+    expect(entry.lead).toBe("Sam");
+    expect(entry.text).toBe("rejoined Flat 4B");
+  });
+
+  it("shows the first choice of the Household's time zone", () => {
+    const entry = activityEntry(
+      row({ kind: "time_zone_set", summary: "Sam set the Household's time zone to Europe/Paris", actorMemberId: SAM.id }),
+      members,
+    );
+    expect(entry.lead).toBe("Sam");
+    expect(entry.text).toBe("set the Household's time zone to Europe/Paris");
   });
 });
 

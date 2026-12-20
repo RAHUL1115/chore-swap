@@ -9,6 +9,8 @@ import { AccountMenu } from "@/components/account/account-menu";
 import { HouseholdCards } from "@/components/households/household-cards";
 import { CreateDemo } from "@/components/households/create-demo";
 import { CreateHousehold } from "@/components/households/create-household";
+import { RestorableHouseholds } from "@/components/households/restorable-households";
+import { SettleUpHouseholds } from "@/components/households/settle-up-households";
 import { FormAlert } from "@/components/ui/field";
 import { Logo } from "@/components/ui/logo";
 
@@ -48,7 +50,11 @@ async function HouseholdList() {
   const accountId = auth?.claims?.sub;
   if (!accountId) redirect(SIGN_IN_PATH);
 
-  const households = await loadHouseholds(supabase, accountId, new Date());
+  const [households, restorable, settleUp] = await Promise.all([
+    loadHouseholds(supabase, new Date()),
+    supabase.rpc("restorable_households"),
+    supabase.rpc("former_households"),
+  ]);
   if (!households) {
     return <FormAlert>We couldn&apos;t load your Households. Check your connection and reload the page.</FormAlert>;
   }
@@ -58,6 +64,8 @@ async function HouseholdList() {
     <div className="flex flex-col gap-6">
       {view.offerDemo && <CreateDemo />}
       <HouseholdCards cards={view.cards} />
+      <SettleUpHouseholds households={(settleUp.data ?? []).map((h) => ({ id: h.id, name: h.name }))} />
+      <RestorableHouseholds households={(restorable.data ?? []).map((h) => ({ id: h.id, name: h.name }))} />
       <CreateHousehold />
     </div>
   );

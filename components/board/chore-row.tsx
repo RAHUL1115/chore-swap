@@ -8,7 +8,7 @@ import { button, iconButton, menuItem } from "@/components/ui/styles";
 import { points, type BoardRow } from "@/lib/board";
 import { TOUR_HOOK } from "@/lib/tour";
 
-export type RowAction = "details" | "edit" | "assign" | "toggle-done" | "delete" | "request-swap";
+export type RowAction = "details" | "edit" | "assign" | "toggle-done" | "delete" | "request-swap" | "request-cover";
 
 const pill = "inline-flex items-center gap-1 rounded-full px-2 text-pill font-semibold";
 
@@ -17,6 +17,7 @@ export function ChoreRow({
   row,
   busy,
   canRequestSwap,
+  canRequestCover = false,
   requestHref,
   tourHook,
   onAction,
@@ -27,6 +28,8 @@ export function ChoreRow({
   busy: boolean;
   /** T8 turns this on once the swap flow exists. */
   canRequestSwap: boolean;
+  /** The Cover request flow exists: the Assignee may ask for cover on an unfinished Chore in no pending request. */
+  canRequestCover?: boolean;
   /** Where a "Swap pending" badge links to; plain text until Requests exists. */
   requestHref?: (requestId: string) => string;
   onAction: (action: RowAction, returnFocusTo: HTMLElement | null) => void;
@@ -34,6 +37,7 @@ export function ChoreRow({
   const { chore, assignee, isMine, canComplete, overdue, badge } = row;
   const moreRef = useRef<HTMLButtonElement>(null);
   const swappable = canRequestSwap && !chore.done && assignee !== null && badge === null;
+  const coverable = canRequestCover && isMine && !chore.done && badge === null;
   const who = assignee ? `${assignee.displayName}${isMine ? " (you)" : ""}` : "Unassigned";
 
   return (
@@ -142,6 +146,7 @@ export function ChoreRow({
         row={row}
         busy={busy}
         swappable={swappable}
+        coverable={coverable}
         triggerRef={moreRef}
         onAction={(action) => onAction(action, moreRef.current)}
       />
@@ -149,7 +154,7 @@ export function ChoreRow({
   );
 }
 
-function Badge({ kind, href }: { kind: "needs-reply" | "swap-pending"; href?: string }) {
+function Badge({ kind, href }: { kind: "needs-reply" | "swap-pending" | "cover-pending"; href?: string }) {
   const content =
     kind === "needs-reply" ? (
       <>
@@ -159,7 +164,7 @@ function Badge({ kind, href }: { kind: "needs-reply" | "swap-pending"; href?: st
     ) : (
       <>
         <Icon name="clock" small />
-        Swap pending
+        {kind === "cover-pending" ? "Cover pending" : "Swap pending"}
       </>
     );
   const tone = kind === "needs-reply" ? "bg-info-tint text-info" : "bg-warn-tint text-warn";
@@ -176,12 +181,14 @@ function RowMenu({
   row,
   busy,
   swappable,
+  coverable,
   triggerRef,
   onAction,
 }: {
   row: BoardRow;
   busy: boolean;
   swappable: boolean;
+  coverable: boolean;
   triggerRef: React.RefObject<HTMLButtonElement | null>;
   onAction: (action: RowAction) => void;
 }) {
@@ -226,6 +233,7 @@ function RowMenu({
           },
         ]
       : []),
+    ...(coverable ? [{ action: "request-cover" as const, icon: "cover" as const, label: "Ask for cover" }] : []),
     ...(canComplete
       ? [
           chore.done

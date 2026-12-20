@@ -6,8 +6,8 @@ export interface HouseholdMember {
   accountId: string | null;
   /** A Demo member's fixed place in the sample data; null for real Members. */
   demoSlot: DemoSlot | null;
-  /** True for a real Household's Admin, who alone creates and cancels Invites. */
-  isAdmin: boolean;
+  /** Left or was removed: still named in history, never offered as an Assignee or recipient. */
+  former?: boolean;
 }
 
 export type DemoSlot = "you" | "dev" | "priya" | "sam";

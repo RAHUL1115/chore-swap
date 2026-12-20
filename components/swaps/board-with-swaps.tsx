@@ -9,13 +9,18 @@ import { button } from "@/components/ui/styles";
 import { useToast } from "@/components/ui/toast";
 import type { BoardChore } from "@/lib/board";
 import { requestHash, requestsPath } from "@/lib/requests";
+import { CoverFlow } from "./cover-flow";
 import { SwapFlow } from "./swap-flow";
 
-/** The board with the swap flow wired in: Swap buttons, the edit panel's entry, and badges linking to Requests. */
+/**
+ * The board with the swap and cover flows wired in: Swap buttons, "Ask for
+ * cover" in a row's menu, the edit panel's entry, and badges linking to Requests.
+ */
 export function BoardWithSwaps() {
   const { household, refetchAll } = useActingMember();
   const router = useRouter();
   const [start, setStart] = useState<BoardChore | null>(null);
+  const [coverChore, setCoverChore] = useState<BoardChore | null>(null);
   const toast = useToast();
   const returnFocus = useRef<HTMLElement | null>(null);
 
@@ -25,8 +30,15 @@ export function BoardWithSwaps() {
     setStart(chore);
   }, [toast]);
 
+  const openCover = useCallback((chore: BoardChore, from: HTMLElement | null) => {
+    returnFocus.current = from;
+    toast.dismiss();
+    setCoverChore(chore);
+  }, [toast]);
+
   function close(sent = false) {
     setStart(null);
+    setCoverChore(null);
     // Once sent, the row shows "Swap pending" instead of its Swap button.
     const target = sent ? null : returnFocus.current;
     requestAnimationFrame(() => {
@@ -41,6 +53,7 @@ export function BoardWithSwaps() {
     <>
       <Board
         onRequestSwap={open}
+        onRequestCover={openCover}
         requestHref={requestHref}
         renderSwapEntry={(chore) => (
           <button type="button" className={button.ghost} onClick={(e) => open(chore, e.currentTarget)}>
@@ -60,6 +73,21 @@ export function BoardWithSwaps() {
             refetchAll();
             toast.show({
               text: `Request sent to ${recipientName}. Nothing changes until ${recipientName} accepts.`,
+              action: { label: "View", onClick: () => router.push(requestHref(requestId)) },
+            });
+          }}
+        />
+      )}
+      {coverChore && (
+        <CoverFlow
+          key={coverChore.id}
+          chore={coverChore}
+          onClose={() => close()}
+          onSent={({ requestId, recipientName }) => {
+            close(true);
+            refetchAll();
+            toast.show({
+              text: `Cover request sent to ${recipientName}. Nothing changes until ${recipientName} accepts.`,
               action: { label: "View", onClick: () => router.push(requestHref(requestId)) },
             });
           }}

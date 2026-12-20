@@ -3,12 +3,14 @@
 import { useCallback } from "react";
 import { useLiveData, type LiveDataState } from "@/components/household/live-updates";
 import { createClient } from "@/lib/supabase/client";
-import { localToday } from "@/lib/household/today";
+import { householdToday } from "@/lib/household/today";
+import { generateScheduledChores } from "@/lib/schedules";
+import type { HouseholdSummary } from "@/components/household/acting-member";
 import { boardWeeks, type BoardChore, type BoardPendingRequest } from "@/lib/board";
 import { addDays, type Effort, type IsoDate } from "@/lib/rules";
 
 export interface BoardData {
-  /** The browser's local date when the data was loaded. */
+  /** The Household's date when the data was loaded (its time zone; the browser's date in a Demo). */
   today: IsoDate;
   /** Non-deleted Chores due in This week or Next week. */
   chores: BoardChore[];
@@ -17,10 +19,13 @@ export interface BoardData {
 
 export type BoardDataState = LiveDataState<BoardData>;
 
-async function load(householdId: string): Promise<BoardData> {
+async function load(household: Pick<HouseholdSummary, "id" | "isDemo" | "timeZone">): Promise<BoardData> {
+  const householdId = household.id;
   const supabase = createClient();
-  const today = localToday();
+  const today = householdToday(household);
   const { thisWeek, nextWeek } = boardWeeks(today);
+  // Weekly Schedules' Chores for This week and Next week, before reading them.
+  await generateScheduledChores(supabase, householdId, today);
   // Row-level security limits both reads to Households this person can see.
   const [chores, requests] = await Promise.all([
     supabase
@@ -35,7 +40,7 @@ async function load(householdId: string): Promise<BoardData> {
       .order("id"),
     supabase
       .from("swap_requests")
-      .select("id, sender_id, recipient_id, offered_chore_id, requested_chore_id")
+      .select("id, kind, sender_id, recipient_id, offered_chore_id, requested_chore_id")
       .eq("household_id", householdId)
       .eq("status", "pending"),
   ]);
@@ -55,6 +60,7 @@ async function load(householdId: string): Promise<BoardData> {
     })),
     pendingRequests: requests.data.map((r) => ({
       id: r.id,
+      kind: r.kind === "cover" ? ("cover" as const) : ("swap" as const),
       senderId: r.sender_id,
       recipientId: r.recipient_id,
       offeredChoreId: r.offered_chore_id,
@@ -70,9 +76,10 @@ async function load(householdId: string): Promise<BoardData> {
  * never overwrite newer ones. A failed refetch keeps the last good data on
  * screen.
  */
-export function useBoardData(householdId: string, dataVersion: number) {
+export function useBoardData(household: HouseholdSummary, dataVersion: number) {
+  const { id, isDemo, timeZone } = household;
   return useLiveData(
-    useCallback(() => load(householdId), [householdId]),
+    useCallback(() => load({ id, isDemo, timeZone }), [id, isDemo, timeZone]),
     dataVersion,
   );
 }

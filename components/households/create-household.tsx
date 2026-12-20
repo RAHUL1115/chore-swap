@@ -7,11 +7,12 @@ import { householdPath, SIGN_IN_PATH } from "@/lib/auth/routes";
 import { hasErrorCode } from "@/lib/errors/codes";
 import { householdActionError } from "@/lib/household/errors";
 import { checkHouseholdName } from "@/lib/household/households";
+import { browserTimeZone } from "@/lib/household/today";
 import { Field, FormAlert } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icons";
 import { button } from "@/components/ui/styles";
 
-/** "Create a Household": the person becomes its Admin and lands on its empty board. */
+/** "Create a Household": the person becomes its first Member and lands on its empty board. */
 export function CreateHousehold() {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -30,7 +31,12 @@ export function CreateHousehold() {
     }
     setNameError(undefined);
     setBusy(true);
-    const { data, error } = await createClient().rpc("create_household", { p_name: checked.name });
+    // The Household's calendar starts in its creator's time zone (UTC if the browser can't say).
+    const timeZone = browserTimeZone();
+    const { data, error } = await createClient().rpc(
+      "create_household",
+      timeZone ? { p_name: checked.name, p_time_zone: timeZone } : { p_name: checked.name },
+    );
     if (error || !data) {
       setBusy(false);
       if (hasErrorCode(error, "not_allowed")) return router.replace(SIGN_IN_PATH);
@@ -50,7 +56,7 @@ export function CreateHousehold() {
           Create a Household
         </h2>
         <p className="text-muted">
-          For the Household you share. You&apos;ll be its Admin and can invite the people you live with.
+          For the Household you share. Invite the people you live with: everyone in it can invite others too.
         </p>
       </div>
       <form noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">

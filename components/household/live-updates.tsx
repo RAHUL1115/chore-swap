@@ -27,6 +27,17 @@ interface LiveUpdates {
 
 const LiveUpdatesContext = createContext<LiveUpdates | null>(null);
 
+// Activity and notification kinds that change the server-rendered frame.
+const FRAME_KINDS = new Set([
+  "household_renamed",
+  "time_zone_changed",
+  "time_zone_set",
+  "member_left",
+  "member_removed",
+  "household_archived",
+  "household_restored",
+]);
+
 // Coalesce the burst of events one save causes (e.g. chore + activity rows).
 const DEBOUNCE_MS = 150;
 // supabase.channel() reuses a channel with the same topic, so every
@@ -36,10 +47,12 @@ let subscriptionCount = 0;
 
 /**
  * Live updates for one Household: a single Realtime subscription on chores,
- * swap requests, activity and members, filtered to the Household. Any change
+ * Schedules, unavailable dates, swap requests, activity, Invites, votes, notifications, members and the
+ * Household's own row, filtered to the Household. Any change
  * re-fetches every screen that registered with `useLiveRefetch`. Also
  * re-fetches after subscribing, after reconnecting and when the window
- * regains focus, and shows a connection-lost message with Retry. If the
+ * regains focus (then also checks the Household is still readable, in case
+ * a removal was missed), and shows a connection-lost message with Retry. If the
  * channel can't be signed in, it says the connection is lost and tries again
  * with backoff.
  */
@@ -56,6 +69,15 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
     const results = await Promise.all([...refetchers.current].map((refetch) => refetch().catch(() => false)));
     dispatch({ type: "refetched", ok: results.every(Boolean) });
   }, []);
+
+  // After a gap (reconnecting, focus, back online) the removal notification
+  // may have been missed: if the Household is no longer readable, re-render
+  // the frame, which then shows it's gone instead of the cached screens.
+  const revalidateAccess = useCallback(async () => {
+    const { data, error } = await createClient().from("households").select("id").eq("id", householdId).maybeSingle();
+    if (!error && !data) router.refresh();
+  }, [householdId, router]);
+  const wasDisconnected = useRef(false);
 
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const scheduleRefetch = useCallback(() => {
@@ -94,8 +116,37 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
         .on("postgres_changes", { event: "*", schema: "public", table: "chores", filter }, scheduleRefetch)
         .on("postgres_changes", { event: "*", schema: "public", table: "swap_requests", filter }, scheduleRefetch)
         .on("postgres_changes", { event: "*", schema: "public", table: "activity", filter }, scheduleRefetch)
-        // Only the Admin can read Invites, so only the Admin gets these.
+        // Each Member reads only the Invites they created, so they get only those.
         .on("postgres_changes", { event: "*", schema: "public", table: "invites", filter }, scheduleRefetch)
+        // The Household's own row (its time zone) also comes from the frame.
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "households", filter: `id=eq.${householdId}` },
+          () => {
+            router.refresh();
+            scheduleRefetch();
+          },
+        )
+        // Weekly Schedules and unavailable dates (the Schedules screen). Rotations
+        // aren't published (Realtime would send their DELETEs to everyone): they
+        // change only with a Schedule or a membership change, both listened to here.
+        .on("postgres_changes", { event: "*", schema: "public", table: "schedules", filter }, scheduleRefetch)
+        .on("postgres_changes", { event: "*", schema: "public", table: "unavailability", filter }, scheduleRefetch)
+        // Votes and their ballots (the Household screen).
+        .on("postgres_changes", { event: "*", schema: "public", table: "proposals", filter }, scheduleRefetch)
+        .on("postgres_changes", { event: "*", schema: "public", table: "proposal_votes", filter }, scheduleRefetch)
+        // Each Account reads only its own notifications, so it gets only those.
+        .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter }, scheduleRefetch)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "activity", filter }, (change) => {
+          // The Household's name, time zone and archive state come from the server-rendered frame.
+          if (FRAME_KINDS.has((change.new as { kind?: string }).kind ?? "")) router.refresh();
+        })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter }, (change) => {
+          // Leaving (in another tab) or being removed: this Account can no longer
+          // read the Household, so no other change reaches it. Re-render the
+          // frame, which then shows the Household is gone instead of stale data.
+          if (FRAME_KINDS.has((change.new as { kind?: string }).kind ?? "")) router.refresh();
+        })
         .on("postgres_changes", { event: "*", schema: "public", table: "members", filter }, () => {
           // The Member list comes from the server-rendered frame.
           router.refresh();
@@ -107,9 +158,12 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
             failures.current = 0;
             dispatch({ type: "subscribed" });
             void refetchAll();
+            if (wasDisconnected.current) void revalidateAccess();
+            wasDisconnected.current = false;
           } else {
             // CHANNEL_ERROR, TIMED_OUT or CLOSED: Realtime retries by itself
             // and reports SUBSCRIBED again once it's back.
+            wasDisconnected.current = true;
             dispatch({ type: "disconnected" });
           }
         });
@@ -120,7 +174,7 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
       clearTimeout(again);
       if (channel) void supabase.removeChannel(channel);
     };
-  }, [householdId, attempt, router, scheduleRefetch, refetchAll]);
+  }, [householdId, attempt, router, scheduleRefetch, refetchAll, revalidateAccess]);
 
   const retry = useCallback(() => {
     dispatch({ type: "retry" });
@@ -129,9 +183,13 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
   }, [refetchAll]);
 
   useEffect(() => {
-    const onFocus = () => void refetchAll();
+    const onFocus = () => {
+      void refetchAll();
+      void revalidateAccess();
+    };
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
+      void revalidateAccess();
       // A background tab's socket can die quietly: subscribe again if it's gone.
       if (!createClient().realtime.isConnected()) {
         dispatch({ type: "disconnected" });
@@ -141,6 +199,7 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
     };
     const onOffline = () => dispatch({ type: "offline" });
     const onOnline = () => {
+      wasDisconnected.current = true;
       dispatch({ type: "online" });
       setAttempt((a) => a + 1);
       void refetchAll();
@@ -155,7 +214,7 @@ export function LiveUpdatesProvider({ householdId, children }: { householdId: st
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("online", onOnline);
     };
-  }, [refetchAll]);
+  }, [refetchAll, revalidateAccess]);
 
   const value = useMemo<LiveUpdates>(
     () => ({

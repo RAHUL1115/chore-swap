@@ -9,12 +9,14 @@ import { TOUR_HOOK, type TourHook } from "@/lib/tour";
 import { useActingMember } from "./acting-member";
 
 interface NavItem {
-  /** The guided tour's hook on this link. */
-  tour: TourHook;
+  /** The guided tour's hook on this link, if it has one. */
+  tour?: TourHook;
   href: string;
   label: string;
   icon: IconName;
   count?: number;
+  /** Header only: the phone's tab bar has no room, so the board links to it instead. */
+  headerOnly?: boolean;
 }
 
 function useNavItems(): { items: NavItem[]; current: string; boardHref: string } {
@@ -28,7 +30,13 @@ function useNavItems(): { items: NavItem[]; current: string; boardHref: string }
     items: [
       { tour: TOUR_HOOK.boardLink, href: base, label: "Board", icon: "board" },
       { tour: TOUR_HOOK.requestsLink, href: `${base}/requests`, label: "Requests", icon: "inbox", count: needsReply },
+      { href: `${base}/schedules`, label: "Schedules", icon: "repeat", headerOnly: true },
+      { href: `${base}/money`, label: "Money", icon: "wallet" },
       { tour: TOUR_HOOK.activityLink, href: `${base}/activity`, label: "Activity", icon: "hist" },
+      // Rename and votes: real Households only.
+      ...(household.isDemo
+        ? []
+        : [{ href: `${base}/household`, label: "Household", icon: "household" } satisfies NavItem]),
     ],
   };
 }
@@ -45,7 +53,7 @@ function CountBadge({ count, className = "" }: { count: number; className?: stri
   );
 }
 
-/** Desktop: Board / Requests / Activity in the header. */
+/** Desktop: Board / Requests / Schedules / Money / Activity / Household in the header. */
 export function HeaderNav() {
   const { items, current } = useNavItems();
   return (
@@ -74,7 +82,8 @@ export function HeaderNav() {
 
 /** Phone: the bottom tab bar. On the board it leaves room for the Add chore button. */
 export function BottomNav() {
-  const { items, current, boardHref } = useNavItems();
+  const { items: all, current, boardHref } = useNavItems();
+  const items = all.filter((item) => !item.headerOnly);
   return (
     <nav
       aria-label="Main"

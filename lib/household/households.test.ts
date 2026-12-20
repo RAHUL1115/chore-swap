@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { adminsRealHousehold, checkHouseholdName, householdsView } from "./households";
+import { canInvite, checkHouseholdName, householdsView } from "./households";
 
-const demo = { id: "d1", name: "Rahul's Demo household", isDemo: true, memberCount: 4, isAdmin: false, pendingInviteCount: 0 };
+const demo = { id: "d1", name: "Rahul's Demo household", isDemo: true, memberCount: 4, pendingInviteCount: 0 };
 
 describe("householdsView", () => {
   it("shows a Demo household with its name, Member count, badge and board link", () => {
@@ -13,7 +13,7 @@ describe("householdsView", () => {
           name: "Rahul's Demo household",
           membersLabel: "4 Members",
           isDemo: true,
-          isAdmin: false,
+          archived: false,
           pendingInvitesLabel: null,
         },
       ],
@@ -22,9 +22,18 @@ describe("householdsView", () => {
   });
 });
 
+describe("householdsView: archived", () => {
+  it("marks an archived Household and leaves its Invites count out (archiving closed them)", () => {
+    const view = householdsView([
+      { id: "h1", name: "Old flat", isDemo: false, memberCount: 2, pendingInviteCount: 0, archived: true },
+    ]);
+    expect(view.cards[0]).toMatchObject({ archived: true, membersLabel: "2 Members", pendingInvitesLabel: null });
+  });
+});
+
 describe("householdsView: Member count", () => {
   it("says 1 Member for a Household of one", () => {
-    const view = householdsView([{ id: "h1", name: "Flat 2", isDemo: false, memberCount: 1, isAdmin: true, pendingInviteCount: 0 }]);
+    const view = householdsView([{ id: "h1", name: "Flat 2", isDemo: false, memberCount: 1, pendingInviteCount: 0 }]);
     expect(view.cards[0].membersLabel).toBe("1 Member");
   });
 });
@@ -32,42 +41,25 @@ describe("householdsView: Member count", () => {
 describe("householdsView: no Demo household", () => {
   it("offers to create a Demo household when the person has none", () => {
     expect(householdsView([])).toEqual({ cards: [], offerDemo: true });
-    expect(householdsView([{ id: "h1", name: "Flat 2", isDemo: false, memberCount: 3, isAdmin: false, pendingInviteCount: 0 }]).offerDemo).toBe(true);
+    expect(householdsView([{ id: "h1", name: "Flat 2", isDemo: false, memberCount: 3, pendingInviteCount: 0 }]).offerDemo).toBe(true);
   });
 });
 
 describe("householdsView: order", () => {
   it("lists the Demo household first, then the rest by name", () => {
     const view = householdsView([
-      { id: "b", name: "flat 2", isDemo: false, memberCount: 2, isAdmin: false, pendingInviteCount: 0 },
-      { id: "a", name: "Allotment", isDemo: false, memberCount: 2, isAdmin: false, pendingInviteCount: 0 },
+      { id: "b", name: "flat 2", isDemo: false, memberCount: 2, pendingInviteCount: 0 },
+      { id: "a", name: "Allotment", isDemo: false, memberCount: 2, pendingInviteCount: 0 },
       demo,
     ]);
     expect(view.cards.map((c) => c.id)).toEqual(["d1", "a", "b"]);
   });
 });
 
-describe("householdsView: Admin mark", () => {
-  it("marks the real Households the person is Admin of", () => {
-    const view = householdsView([
-      { id: "mine", name: "Flat 2", isDemo: false, memberCount: 3, isAdmin: true, pendingInviteCount: 0 },
-      { id: "theirs", name: "Flat 9", isDemo: false, memberCount: 2, isAdmin: false, pendingInviteCount: 0 },
-    ]);
-    expect(view.cards.map((c) => [c.id, c.isAdmin])).toEqual([
-      ["mine", true],
-      ["theirs", false],
-    ]);
-  });
-
-  it("never marks a Demo household", () => {
-    expect(householdsView([{ ...demo, isAdmin: true }]).cards[0].isAdmin).toBe(false);
-  });
-});
-
 describe("householdsView: pending Invites", () => {
-  const flat = { id: "h1", name: "Flat 2", isDemo: false, memberCount: 2, isAdmin: true };
+  const flat = { id: "h1", name: "Flat 2", isDemo: false, memberCount: 2 };
 
-  it("tells the Admin how many Invites are pending, and nothing when there are none", () => {
+  it("tells the person how many of their own Invites are pending, and nothing when there are none", () => {
     const label = (pendingInviteCount: number) =>
       householdsView([{ ...flat, pendingInviteCount }]).cards[0].pendingInvitesLabel;
     expect(label(2)).toBe("2 pending Invites");
@@ -75,18 +67,21 @@ describe("householdsView: pending Invites", () => {
     expect(label(0)).toBeNull();
   });
 
-  it("shows no count to anyone but the Admin of a real Household", () => {
-    expect(householdsView([{ ...flat, isAdmin: false, pendingInviteCount: 3 }]).cards[0].pendingInvitesLabel).toBeNull();
-    expect(householdsView([{ ...demo, isAdmin: true, pendingInviteCount: 3 }]).cards[0].pendingInvitesLabel).toBeNull();
+  it("shows no count on a Demo household", () => {
+    expect(householdsView([{ ...demo, pendingInviteCount: 3 }]).cards[0].pendingInvitesLabel).toBeNull();
   });
 });
 
-describe("adminsRealHousehold", () => {
-  it("is true only for the Admin of a real Household", () => {
-    expect(adminsRealHousehold({ isDemo: false }, { isAdmin: true })).toBe(true);
-    expect(adminsRealHousehold({ isDemo: false }, { isAdmin: false })).toBe(false);
-    expect(adminsRealHousehold({ isDemo: true }, { isAdmin: true })).toBe(false);
-    expect(adminsRealHousehold({ isDemo: false }, null)).toBe(false);
+describe("canInvite", () => {
+  it("is true for any Member of a real Household, creator or not", () => {
+    expect(canInvite({ isDemo: false }, { id: "m1" })).toBe(true);
+    expect(canInvite({ isDemo: true }, { id: "m1" })).toBe(false);
+    expect(canInvite({ isDemo: false }, null)).toBe(false);
+  });
+
+  it("is false while the Household is archived", () => {
+    expect(canInvite({ isDemo: false, archivedAt: "2026-12-19T10:00:00Z" }, { id: "m1" })).toBe(false);
+    expect(canInvite({ isDemo: false, archivedAt: null }, { id: "m1" })).toBe(true);
   });
 });
 

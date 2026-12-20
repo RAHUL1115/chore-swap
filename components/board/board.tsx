@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useActingMember } from "@/components/household/acting-member";
 import { useInvites } from "@/components/household/invites";
+import { TimeZonePrompt } from "@/components/household/time-zone-prompt";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import { FormAlert } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icons";
@@ -24,6 +26,7 @@ import {
   type Whose,
 } from "@/lib/board";
 import { weekStart, type IsoDate } from "@/lib/rules";
+import { calendarZoneLabel } from "@/lib/household/today";
 import { choreHooks } from "@/lib/tour";
 import { AssignForm } from "./assign-form";
 import { ChoreForm, type SavedChore } from "./chore-form";
@@ -44,16 +47,21 @@ export interface BoardProps {
    * with the Chore to start from. While it's missing, no swap controls show.
    */
   onRequestSwap?: (chore: BoardChore, returnFocusTo: HTMLElement | null) => void;
-  /** Where a "Swap pending" / "Needs your reply" badge links (T8's Requests). */
+  /**
+   * The Cover request flow's entry point: called from the menu of one of the
+   * acting Member's unfinished Chores. While it's missing, no cover controls show.
+   */
+  onRequestCover?: (chore: BoardChore, returnFocusTo: HTMLElement | null) => void;
+  /** Where a "Swap pending" / "Cover pending" / "Needs your reply" badge links (Requests). */
   requestHref?: (requestId: string) => string;
   /** T8: a "Request a swap" control for the edit panel's "Who's doing it" box. */
   renderSwapEntry?: (chore: BoardChore) => ReactNode;
 }
 
 /** The board: the week's Chores by day, the Unassigned group and everyone's Weekly totals. */
-export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProps) {
+export function Board({ onRequestSwap, onRequestCover, requestHref, renderSwapEntry }: BoardProps) {
   const { household, members: householdMembers, member, dataVersion } = useActingMember();
-  const { status, data, refetch } = useBoardData(household.id, dataVersion);
+  const { status, data, refetch } = useBoardData(household, dataVersion);
   const invites = useInvites();
 
   const [whose, setWhose] = useState<Whose>("everyone");
@@ -66,10 +74,11 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
   const heading = useRef<HTMLHeadingElement>(null);
 
   const members = useMemo<BoardMember[]>(
-    () => householdMembers.map((m) => ({ id: m.id, displayName: m.displayName, colour: m.colour })),
+    () => householdMembers.map((m) => ({ id: m.id, displayName: m.displayName, colour: m.colour, former: m.former })),
     [householdMembers],
   );
   const actingMemberId = member?.id ?? null;
+  const archived = Boolean(household.archivedAt);
 
   if (!data) {
     return (
@@ -97,6 +106,7 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
       ? chosenWeek
       : initialWeek({ isDemo: household.isDemo, today, choreDates: data.chores.map((c) => c.dueDate) });
   const weekLabel = week === thisWeek ? "This week" : "Next week";
+  const zoneLabel = calendarZoneLabel(household);
   const board = buildBoard({
     chores: data.chores,
     members,
@@ -191,6 +201,8 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
         return open({ kind: "delete", choreId: chore.id }, from);
       case "request-swap":
         return onRequestSwap?.(chore, from);
+      case "request-cover":
+        return onRequestCover?.(chore, from);
       case "toggle-done":
         // Completing a Chore in a pending request cancels it: say so first.
         if (!chore.done && row.badge) return open({ kind: "confirm-complete", choreId: chore.id }, from);
@@ -214,6 +226,7 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
     row,
     busy: busyChore === row.chore.id,
     canRequestSwap: Boolean(onRequestSwap),
+    canRequestCover: Boolean(onRequestCover),
     requestHref,
     tourHook: tourHooks[row.chore.id],
     onAction: (action: RowAction, from: HTMLElement | null) => onRowAction(row, action, from),
@@ -226,6 +239,7 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
   return (
     <BoardMain>
       <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,1fr)_320px] md:gap-x-8 md:gap-y-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <TimeZonePrompt />
         {/* Week header */}
         <section className="flex flex-col gap-4 md:col-start-1">
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -233,7 +247,18 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
               <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold md:text-3xl">
                 {weekLabel}
               </h1>
-              <p className="text-muted">{weekRange(week)}</p>
+              <p className="text-muted">
+                {weekRange(week)}
+                {zoneLabel && <span className="whitespace-nowrap"> · {zoneLabel}</span>}
+              </p>
+              {/* The phone's tab bar has no room for Schedules. */}
+              <Link
+                href={`/h/${household.id}/schedules`}
+                className="mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary md:hidden"
+              >
+                <Icon name="repeat" small />
+                Weekly schedules
+              </Link>
             </div>
             <div className="flex items-center gap-3">
               <div role="group" aria-label="Week" className="flex rounded-sm bg-subtle p-1">
@@ -256,13 +281,20 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
                 type="button"
                 className={`${button.primary} max-md:hidden`}
                 onClick={(e) => open({ kind: "add" }, e.currentTarget)}
-                disabled={!actingMemberId}
+                disabled={!actingMemberId || archived}
               >
                 <Icon name="plus" />
                 Add chore
               </button>
             </div>
           </div>
+
+          {archived && (
+            <p role="status" className="rounded-lg bg-subtle p-4 font-semibold">
+              This Household is archived: its history stays, and nothing new can be added until everyone agrees to
+              restore it on the Household screen.
+            </p>
+          )}
 
           {board.progress.count > 0 && (
             <div>
@@ -466,7 +498,7 @@ export function Board({ onRequestSwap, requestHref, renderSwapEntry }: BoardProp
         aria-label="Add chore"
         className="fixed right-4 bottom-[max(20px,env(safe-area-inset-bottom))] z-20 inline-flex h-13 w-16 items-center justify-center rounded-lg bg-primary text-white shadow-toast md:hidden"
         onClick={(e) => open({ kind: "add" }, e.currentTarget)}
-        disabled={!actingMemberId}
+        disabled={!actingMemberId || archived}
       >
         <Icon name="plus" />
       </button>

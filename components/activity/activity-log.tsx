@@ -11,6 +11,7 @@ import { Icon, type IconName } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { button } from "@/components/ui/styles";
 import { choreSaveError } from "@/lib/board/errors";
+import { hasErrorCode } from "@/lib/errors/codes";
 import { activityEntries, groupByDay, type ActivityEntry, type ActivityRow } from "@/lib/activity/activity";
 
 // Entries per "Load older".
@@ -91,11 +92,51 @@ const BADGES: Record<string, { icon: IconName; className: string }> = {
   swap_requested: { icon: "swap", className: "bg-subtle text-muted" },
   swap_declined: { icon: "x", className: "bg-subtle text-muted" },
   swap_cancelled: { icon: "x", className: "bg-subtle text-muted" },
+  cover_requested: { icon: "cover", className: "bg-subtle text-muted" },
+  cover_accepted: { icon: "cover", className: "bg-accent text-ink" },
+  cover_declined: { icon: "x", className: "bg-subtle text-muted" },
+  cover_cancelled: { icon: "x", className: "bg-subtle text-muted" },
   demo_reset: { icon: "hist", className: "bg-subtle text-muted" },
   household_created: { icon: "household", className: "bg-subtle text-muted" },
   invite_created: { icon: "plus", className: "bg-subtle text-muted" },
   invite_cancelled: { icon: "x", className: "bg-subtle text-muted" },
   member_joined: { icon: "user", className: "bg-subtle text-muted" },
+  member_rejoined: { icon: "user", className: "bg-subtle text-muted" },
+  time_zone_set: { icon: "household", className: "bg-subtle text-muted" },
+  household_renamed: { icon: "pen", className: "bg-subtle text-muted" },
+  vote_proposed: { icon: "inbox", className: "bg-subtle text-muted" },
+  vote_passed: { icon: "check", className: "bg-primary-tint text-primary" },
+  vote_rejected: { icon: "x", className: "bg-subtle text-muted" },
+  vote_expired: { icon: "clock", className: "bg-subtle text-muted" },
+  vote_invalidated: { icon: "x", className: "bg-subtle text-muted" },
+  vote_withdrawn: { icon: "x", className: "bg-subtle text-muted" },
+  time_zone_changed: { icon: "clock", className: "bg-subtle text-muted" },
+  member_removed: { icon: "user", className: "bg-subtle text-muted" },
+  member_left: { icon: "user", className: "bg-subtle text-muted" },
+  household_archived: { icon: "household", className: "bg-subtle text-muted" },
+  household_restored: { icon: "household", className: "bg-primary-tint text-primary" },
+  currency_set: { icon: "wallet", className: "bg-subtle text-muted" },
+  expense_added: { icon: "wallet", className: "bg-subtle text-muted" },
+  expense_edited: { icon: "pen", className: "bg-subtle text-muted" },
+  expense_reversed: { icon: "undo", className: "bg-subtle text-muted" },
+  expense_proposed: { icon: "wallet", className: "bg-subtle text-muted" },
+  expense_consent_given: { icon: "check", className: "bg-primary-tint text-primary" },
+  expense_consent_declined: { icon: "x", className: "bg-subtle text-muted" },
+  expense_proposal_withdrawn: { icon: "x", className: "bg-subtle text-muted" },
+  repayment_recorded: { icon: "wallet", className: "bg-subtle text-muted" },
+  repayment_confirmed: { icon: "check", className: "bg-primary-tint text-primary" },
+  repayment_rejected: { icon: "x", className: "bg-subtle text-muted" },
+  repayment_cancelled: { icon: "x", className: "bg-subtle text-muted" },
+  repayment_reminded: { icon: "clock", className: "bg-subtle text-muted" },
+  dispute_opened: { icon: "alert", className: "bg-subtle text-muted" },
+  dispute_responded: { icon: "inbox", className: "bg-subtle text-muted" },
+  dispute_resolved: { icon: "check", className: "bg-primary-tint text-primary" },
+  dispute_withdrawn: { icon: "x", className: "bg-subtle text-muted" },
+  schedule_created: { icon: "repeat", className: "bg-subtle text-muted" },
+  schedule_stopped: { icon: "x", className: "bg-subtle text-muted" },
+  chore_scheduled: { icon: "repeat", className: "bg-subtle text-muted" },
+  unavailability_added: { icon: "clock", className: "bg-subtle text-muted" },
+  unavailability_removed: { icon: "clock", className: "bg-subtle text-muted" },
 };
 
 /** The Activity log: every change in the Household, newest first, grouped by day. */
@@ -136,7 +177,7 @@ export function ActivityLog() {
     setRestoring(null);
     if (error) {
       const text =
-        error.message === "not_allowed" || error.message === "invalid_today"
+        hasErrorCode(error, "not_allowed", "invalid_today")
           ? choreSaveError(error).message
           : `We couldn't restore ${choreName}. Check your connection and try again.`;
       showToast({ tone: "error", text, action: { label: "Try again", onClick: () => void restore(choreId, choreName) } });

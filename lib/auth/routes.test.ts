@@ -28,6 +28,11 @@ describe("redirectFor: entry pages", () => {
     expect(redirectFor("/account/password", true)).toBeNull();
   });
 
+  it("sends a signed-out visitor who opens a Former Member's settle-up page to sign-in", () => {
+    expect(redirectFor("/settle/3f1c0000-0000-0000-0000-000000000000", false)).toBe("/sign-in");
+    expect(redirectFor("/settle/3f1c0000-0000-0000-0000-000000000000", true)).toBeNull();
+  });
+
   it("lets anyone open an Invite page, signed in or not", () => {
     const invite = `/invite/${"a".repeat(64)}`;
     expect(redirectFor(invite, false)).toBeNull();
@@ -46,5 +51,18 @@ describe("redirectFor: entry pages", () => {
   it("does not treat look-alike paths as Household pages", () => {
     expect(redirectFor("/help", false)).toBeNull();
     expect(redirectFor("/h", false)).toBe("/sign-in");
+  });
+});
+
+describe("redirectFor: password recovery", () => {
+  it("lets a signed-out visitor request a link, open it and choose a new password", () => {
+    expect(redirectFor("/forgot-password", false)).toBeNull();
+    expect(redirectFor("/auth/recovery", false)).toBeNull();
+    expect(redirectFor("/reset-password", false)).toBeNull();
+  });
+
+  it("does not bounce a recovery session away from choosing a new password", () => {
+    expect(redirectFor("/auth/recovery", true)).toBeNull();
+    expect(redirectFor("/reset-password", true)).toBeNull();
   });
 });

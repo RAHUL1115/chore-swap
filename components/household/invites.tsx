@@ -4,7 +4,7 @@ import { createContext, use, useCallback, useId, useMemo, useRef, useState, type
 import { createClient } from "@/lib/supabase/client";
 import { hasErrorCode } from "@/lib/errors/codes";
 import { householdActionError } from "@/lib/household/errors";
-import { adminsRealHousehold } from "@/lib/household/households";
+import { canInvite as canInviteIn } from "@/lib/household/households";
 import { expiresLabel, INVITE_LIST_COLUMNS, inviteLink, pendingInvites, type PendingInvite } from "@/lib/household/invites";
 import { Field, FormAlert } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icons";
@@ -14,7 +14,7 @@ import { useActingMember } from "./acting-member";
 import { useLiveData } from "./live-updates";
 
 interface Invites {
-  /** True for the Admin of a real Household: the only person who sees any Invites UI. */
+  /** True for any Member of a real Household: a Demo household has no Invites UI. */
   canInvite: boolean;
   /** Opens the Invites panel. Focus goes back to `returnFocusTo` when it closes. */
   open: (returnFocusTo: HTMLElement | null) => void;
@@ -30,13 +30,13 @@ export function useInvites(): Invites {
 }
 
 /**
- * The Admin's Invites panel: invite by email, copy the link once, and see and
- * cancel pending Invites. Nobody else in the Household, and nobody in a Demo
- * household, gets any of it.
+ * The Invites panel: invite by email, copy the link once, and see and cancel
+ * your own pending Invites. Every Member of a real Household gets it; each
+ * sees only the Invites they created. A Demo household has none of it.
  */
 export function InvitesProvider({ children }: { children: ReactNode }) {
   const { household, member } = useActingMember();
-  const canInvite = adminsRealHousehold(household, member);
+  const canInvite = canInviteIn(household, member);
   const [isOpen, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -73,7 +73,7 @@ export function InvitesProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** The header's Invite button, for the Admin of a real Household only. */
+/** The header's Invite button, for any Member of a real Household. */
 export function InvitesButton() {
   const { canInvite, open } = useInvites();
   const ref = useRef<HTMLButtonElement>(null);
@@ -214,7 +214,7 @@ function InvitesBody({
 
       <section aria-labelledby={listHeading} className="flex flex-col gap-3">
         <h3 id={listHeading} className="text-lg font-bold">
-          Pending Invites
+          Your pending Invites
         </h3>
         <div role="status">
           {notice && (
@@ -238,7 +238,7 @@ function InvitesBody({
             </button>
           </div>
         ) : list.data.invites.length === 0 ? (
-          <p className="text-muted">No pending Invites. Used, cancelled and expired ones drop off this list.</p>
+          <p className="text-muted">No pending Invites from you. Only you see the Invites you create; used, cancelled and expired ones drop off this list.</p>
         ) : (
           <ul className="divide-y divide-line rounded-lg bg-surface inset-shadow-ring">
             {list.data.invites.map((invite) => (

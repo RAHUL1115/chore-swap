@@ -1,10 +1,13 @@
 import { sameWeek } from "./dates";
 import type { RuleChore } from "./types";
 
-/** A Swap request that is still pending: only its two Chores matter here. */
+/**
+ * A pending request of either kind: only its Chores matter here. A Cover
+ * request has no requested Chore.
+ */
 export interface PendingSwap {
   offeredChoreId: string;
-  requestedChoreId: string;
+  requestedChoreId: string | null;
 }
 
 export type SwapIneligibleReason =

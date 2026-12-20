@@ -30,17 +30,19 @@ export function assigneeHint(input: {
   effort: number | null;
   excludeChoreId?: string;
 }): AssigneeHint {
+  // Only current Members can take on work.
+  const members = input.members.filter((m) => !m.former);
   const chores = input.chores.map(toRuleChore);
-  const ruleMembers = input.members.map((m) => ({ id: m.id, name: m.displayName }));
+  const ruleMembers = members.map((m) => ({ id: m.id, name: m.displayName }));
   const options = { excludeChoreId: input.excludeChoreId };
   const { byMember } = weeklyTotals(chores, ruleMembers, input.dueDate, options);
   const lightest = lightestLoad(chores, ruleMembers, input.dueDate, options);
   const when = sameWeek(input.dueDate, input.today) ? "this week" : "next week";
 
-  const names = input.members.filter((m) => lightest.memberIds.includes(m.id)).map((m) => m.displayName);
+  const names = members.filter((m) => lightest.memberIds.includes(m.id)).map((m) => m.displayName);
   const after = input.effort ? points(lightest.total + input.effort) : null;
   let tip: string;
-  if (names.length === input.members.length) tip = `Everyone has the same load ${when}.`;
+  if (names.length === members.length) tip = `Everyone has the same load ${when}.`;
   else if (names.length > 1)
     tip = `${listNames(names)} are tied for the lightest load ${when}.${
       after ? ` This chore would bring ${names.length === 2 ? "either" : "any of them"} to ${after}.` : ""
@@ -49,7 +51,7 @@ export function assigneeHint(input: {
     tip = `${names[0]} has the lightest load ${when}.${after ? ` This chore would bring ${names[0]} to ${after}.` : ""}`;
 
   return {
-    options: input.members.map((member) => ({
+    options: members.map((member) => ({
       member,
       total: byMember[member.id].total,
       lightest: lightest.memberIds.includes(member.id),

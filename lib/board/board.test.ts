@@ -126,7 +126,7 @@ describe("chore rows", () => {
   it("shows 'Needs your reply' to the recipient on both Chores and 'Swap pending' to everyone else", () => {
     const chores = [chore({ id: "oven", assigneeId: "dev" }), chore({ id: "towels" }), chore({ id: "free" })];
     const pendingRequests = [
-      { id: "r1", senderId: "dev", recipientId: "maya", offeredChoreId: "oven", requestedChoreId: "towels" },
+      { id: "r1", kind: "swap" as const, senderId: "dev", recipientId: "maya", offeredChoreId: "oven", requestedChoreId: "towels" },
     ];
 
     const asRecipient = board({ chores, pendingRequests, actingMemberId: "maya" });
@@ -137,6 +137,22 @@ describe("chore rows", () => {
     const asSender = board({ chores, pendingRequests, actingMemberId: "dev" });
     expect(rowOf(asSender, "oven").badge).toEqual({ kind: "swap-pending", requestId: "r1" });
     expect(rowOf(asSender, "towels").badge).toEqual({ kind: "swap-pending", requestId: "r1" });
+  });
+
+  it("shows 'Cover pending' on a Chore in a Cover request to all but the recipient", () => {
+    const chores = [chore({ id: "bins" }), chore({ id: "free" })];
+    const pendingRequests = [
+      { id: "c1", kind: "cover" as const, senderId: "maya", recipientId: "dev", offeredChoreId: "bins", requestedChoreId: null },
+    ];
+    expect(rowOf(board({ chores, pendingRequests, actingMemberId: "maya" }), "bins").badge).toEqual({
+      kind: "cover-pending",
+      requestId: "c1",
+    });
+    expect(rowOf(board({ chores, pendingRequests, actingMemberId: "dev" }), "bins").badge).toEqual({
+      kind: "needs-reply",
+      requestId: "c1",
+    });
+    expect(rowOf(board({ chores, pendingRequests, actingMemberId: "maya" }), "free").badge).toBeNull();
   });
 
   it("lets only the Assignee complete or undo, and names the Assignee", () => {
@@ -170,6 +186,20 @@ describe("workload and progress", () => {
       { member: dev, total: 0, done: 0, toDo: 0 },
     ]);
     expect(b.progress).toEqual({ done: 1, count: 3, effortAssigned: 5 });
+  });
+  it("leaves a Former Member out of the workload unless they have Chores in the week, and keeps their name on them", () => {
+    const sam: BoardMember = { id: "sam", displayName: "Sam", colour: "m3", former: true };
+    const quiet = board({ members: [maya, dev, sam] });
+    expect(quiet.workload.map((w) => w.member.id)).toEqual(["maya", "dev"]);
+
+    const busy = board({ members: [maya, dev, sam], chores: [chore({ id: "a", assigneeId: "sam", done: true, effort: 2 })] });
+    expect(busy.workload.map((w) => w.member.id)).toEqual(["maya", "dev", "sam"]);
+    expect(busy.days[0].rows[0].assignee?.displayName).toBe("Sam");
+  });
+
+  it("doesn't count a Former Member as someone who has joined", () => {
+    const sam: BoardMember = { id: "sam", displayName: "Sam", colour: "m3", former: true };
+    expect(board({ members: [maya, sam] }).empty).toBe("new-household");
   });
 });
 
