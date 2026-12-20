@@ -295,6 +295,42 @@ isOneToOne: false
       referencedColumns: ["household_id","id"]
     }
                   ]
+                },"household_goals": {
+                  Row: {
+                    "active": boolean,"celebrated_at": string | null,"household_id": string,"id": string,"reward": string | null,"set_by": string,"target_percent": number,"updated_at": string,"week_start": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"celebrated_at"?: string | null,"household_id": string,"id"?: string,"reward"?: string | null,"set_by": string,"target_percent"?: number,"updated_at"?: string,"week_start": string
+                  }
+                  Update: {
+                    "active"?: boolean,"celebrated_at"?: string | null,"household_id"?: string,"id"?: string,"reward"?: string | null,"set_by"?: string,"target_percent"?: number,"updated_at"?: string,"week_start"?: string
+                  }
+                  Relationships: []
+                },"goal_celebrations_seen": {
+                  Row: {
+                    "goal_id": string,"household_id": string,"member_id": string,"seen_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "goal_id": string,"household_id": string,"member_id": string,"seen_at"?: string
+                  }
+                  Update: {
+                    "goal_id"?: string,"household_id"?: string,"member_id"?: string,"seen_at"?: string
+                  }
+                  Relationships: []
+                },"celebration_preferences": {
+                  Row: {
+                    "household_id": string,"member_id": string,"reduce_motion": boolean,"show_celebrations": boolean,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "household_id": string,"member_id": string,"reduce_motion"?: boolean,"show_celebrations"?: boolean,"updated_at"?: string
+                  }
+                  Update: {
+                    "household_id"?: string,"member_id"?: string,"reduce_motion"?: boolean,"show_celebrations"?: boolean,"updated_at"?: string
+                  }
+                  Relationships: []
                 },"household_entitlements": {
                   Row: {
                     "granted_at": string,"household_id": string,"product": string,"purchase_id": string | null,"source": string
@@ -771,6 +807,24 @@ isOneToOne: false
                            },
 "edit_chore":
 { Args: { "p_actor": string,"p_chore": string,"p_due_date": string,"p_effort": number,"p_name": string,"p_notes": string,"p_room": string,"p_today": string }; Returns: undefined
+                           },
+"set_weekly_goal":
+{ Args: { "p_actor": string,"p_reward": string | null,"p_target_percent": number,"p_today": string,"p_week_start": string }; Returns: Json
+                           },
+"stop_weekly_goal":
+{ Args: { "p_actor": string,"p_today": string,"p_week_start": string }; Returns: undefined
+                           },
+"record_goal_reached":
+{ Args: { "p_actor": string,"p_today": string }; Returns: Json
+                           },
+"mark_celebration_seen":
+{ Args: { "p_actor": string,"p_week_start": string }; Returns: undefined
+                           },
+"set_celebration_preferences":
+{ Args: { "p_actor": string,"p_reduce_motion": boolean,"p_show_celebrations": boolean }; Returns: undefined
+                           },
+"weekly_goal_progress":
+{ Args: { "p_household": string,"p_week_start": string }; Returns: Json
                            },
 "household_pro_status":
 { Args: { "p_household": string }; Returns: Json
