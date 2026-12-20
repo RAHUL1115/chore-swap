@@ -21,7 +21,10 @@ export interface GoalProgress {
   empty: boolean;
 }
 
-export function goalProgress(chores: readonly RuleChore[], weekStart: IsoDate, targetPercent: number): GoalProgress {
+/** The parts of a Chore progress looks at (board Chores are never deleted). */
+export type GoalChore = Pick<RuleChore, "dueDate" | "effort" | "done"> & { deleted?: boolean };
+
+export function goalProgress(chores: readonly GoalChore[], weekStart: IsoDate, targetPercent: number): GoalProgress {
   let done = 0;
   let total = 0;
   for (const c of chores) {
