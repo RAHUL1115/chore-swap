@@ -683,6 +683,42 @@ describe("Edge cases found in review", () => {
     expect(await openIssues(order.id)).toEqual(["payment_id_conflict"]);
     expect((await status(h.people[0], h.id)).history[0].status).toBe("finalized");
     expect((await linkedRecords(h.id)).expenses).toHaveLength(1);
+
+    // Refunding the second payment leaves the first one's evidence alone, and
+    // seeing the second payment again doesn't raise it again.
+    const db = adminClient();
+    const { data: issue } = await db.from("pro_payment_issues").select("id").eq("order_id", order.id).is("resolved_at", null).single();
+    await db.rpc("resolve_pro_issue", { p_issue: issue!.id, p_operator: "ops", p_resolution: "refunded", p_note: "second payment returned" });
+    const { data: attempt } = await db.from("pro_payment_attempts").select("refunded_at").eq("order_id", order.id).single();
+    expect(attempt!.refunded_at).toBeNull();
+    await webhook(d, second.id);
+    expect(await openIssues(order.id)).toEqual([]);
+    expect((await status(h.people[0], h.id)).pro).toBe(true);
+  });
+
+  it("a reconciled late success is finalized once no other purchase is under way", async () => {
+    const gateway = new FakeGateway();
+    const d = deps(gateway);
+    const h = await household("Late flat", ["Asha", "Bo"]);
+    const first = await checkout(gateway, d, h.people[0], h.id);
+    gateway.set(first.payment.id, { status: "failed" });
+    await refresh(d, h.id);
+    const next = await confirmEqual(h.people[1], h.id);
+    gateway.set(first.payment.id, { status: "captured" });
+    await webhook(d, first.payment.id);
+    expect(await openIssues(first.order.id)).toEqual(["late_success"]);
+    expect((await status(h.people[0], h.id)).history.find((o) => o.id === first.order.id)!.status).toBe("failed");
+
+    const db = adminClient();
+    const { data: issue } = await db.from("pro_payment_issues").select("id").eq("order_id", first.order.id).is("resolved_at", null).single();
+    const early = await db.rpc("resolve_pro_issue", { p_issue: issue!.id, p_operator: "ops", p_resolution: "reconciled", p_note: "payment is good" });
+    expect(early.error?.message).toBe("other_purchase_unresolved");
+    expect((await h.people[1].account.client.rpc("cancel_pro_order", { p_actor: h.people[1].member, p_order: next.id })).error).toBeNull();
+    const done = await db.rpc("resolve_pro_issue", { p_issue: issue!.id, p_operator: "ops", p_resolution: "reconciled", p_note: "payment is good" });
+    expect(done.data).toMatchObject({ status: "finalized" });
+    const records = await linkedRecords(h.id);
+    expect(records.expenses).toHaveLength(1);
+    expect(records.expenses[0].payer_id).toBe(h.people[0].member);
   });
 
   it("a webhook that beats the init answer doesn't lose the checkout page", async () => {
