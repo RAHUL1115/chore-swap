@@ -33,6 +33,7 @@ import { ChoreForm, type SavedChore } from "./chore-form";
 import { ChoreRow, type RowAction } from "./chore-row";
 import { useBoardData } from "./use-board-data";
 import { WorkloadPanel } from "./workload-panel";
+import { Badges } from "@/components/badges/badges";
 import { WeeklyGoal } from "@/components/goal/weekly-goal";
 
 type Dialog =
@@ -298,6 +299,7 @@ export function Board({ onRequestSwap, onRequestCover, requestHref, renderSwapEn
           )}
 
           <WeeklyGoal chores={data.chores} week={week} thisWeek={thisWeek} today={today} />
+          <Badges />
 
           {board.progress.count > 0 && (
             <div>

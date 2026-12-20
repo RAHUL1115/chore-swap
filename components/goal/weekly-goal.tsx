@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useActingMember } from "@/components/household/acting-member";
 import { useLiveData } from "@/components/household/live-updates";
 import { UpgradePrompt } from "@/components/pro/upgrade-prompt";
+import { Burst, usePrefersReducedMotion } from "@/components/ui/celebration";
 import { FormAlert } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icons";
 import { button } from "@/components/ui/styles";
@@ -23,21 +24,6 @@ import {
 
 /** Targets a Pro Household can pick from (the database accepts any whole percent from 1 to 100). */
 const TARGETS = [50, 60, 70, 75, 80, 85, 90, 95, 100];
-
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
-function subscribeMotion(onChange: () => void) {
-  const query = window.matchMedia(REDUCED_MOTION);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(
-    subscribeMotion,
-    () => window.matchMedia(REDUCED_MOTION).matches,
-    // Server render: assume reduced motion, so nothing moves before the browser says it may.
-    () => true,
-  );
-}
 
 /**
  * The weekly goal on the board (stories 20–22, 24): opt in once per week,
@@ -214,17 +200,6 @@ function GoalProgress({
   );
 }
 
-const BURST = [
-  { x: "-120px", y: "-40px", c: "bg-m1-fg" },
-  { x: "-70px", y: "-70px", c: "bg-m2-fg" },
-  { x: "0px", y: "-84px", c: "bg-m3-fg" },
-  { x: "70px", y: "-70px", c: "bg-m4-fg" },
-  { x: "120px", y: "-40px", c: "bg-m5-fg" },
-  { x: "-100px", y: "30px", c: "bg-m6-fg" },
-  { x: "100px", y: "30px", c: "bg-m7-fg" },
-  { x: "0px", y: "50px", c: "bg-m8-fg" },
-];
-
 /** The celebration moment: text first, a short burst only when motion is welcome. */
 function Celebration({
   moment,
@@ -242,17 +217,7 @@ function Celebration({
         moment === "animated" ? "animate-pop-late" : ""
       }`}
     >
-      {moment === "animated" && (
-        <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-1/2">
-          {BURST.map((d) => (
-            <span
-              key={`${d.x}${d.y}`}
-              className={`absolute size-2 rounded-full ${d.c} animate-burst`}
-              style={{ "--x": d.x, "--y": d.y } as React.CSSProperties}
-            />
-          ))}
-        </span>
-      )}
+      {moment === "animated" && <Burst />}
       <Icon name="done" />
       <div className="flex-1">
         <p className="font-bold">You reached this week&apos;s goal together!</p>
