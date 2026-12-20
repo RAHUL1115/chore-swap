@@ -643,11 +643,11 @@ describe("Edge cases found in review", () => {
     gateway.set(payment.id, { status: "captured" });
     await refresh(d, h.id);
     expect(await openIssues(order.id)).toEqual(["member_left"]);
-    // An operator-level conflict on top (arranged directly), refunded out of band.
+    // An operator-level issue about the same payment (arranged directly), refunded out of band.
     const db = adminClient();
     const dup = await db
       .from("pro_payment_issues")
-      .insert({ household_id: h.id, order_id: order.id, kind: "duplicate_payment", provider_payment_id: randomUUID() })
+      .insert({ household_id: h.id, order_id: order.id, kind: "verification_exhausted", provider_payment_id: payment.id })
       .select("id")
       .single();
     const refunded = await db.rpc("resolve_pro_issue", { p_issue: dup.data!.id, p_operator: "ops", p_resolution: "refunded", p_note: "returned the payment" });
